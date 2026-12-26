@@ -1,63 +1,12 @@
-// Adapted from official Forge 1.20.1 MDK
-plugins {
-    id 'eclipse'
-    id 'idea'
-    id 'java'
-    id 'maven-publish'
-    id 'net.minecraftforge.gradle' version '[7.0,8)'
-    id 'net.minecraftforge.renamer' version '1.1.8+'
-}
-
-version = mod_version
-group = mod_group_id
-base.archivesName = mod_id
-
-java.toolchain.languageVersion = JavaLanguageVersion.of(17)
-
-minecraft {
-    mappings channel: mapping_channel, version: mapping_version
-
-    runs {
-        configureEach {
-            workingDir.convention layout.projectDirectory.dir('run')
-        }
-        register('client') {
-            systemProperty 'forge.enabledGameTestNamespaces', mod_id
-        }
-        register('server') {
-            systemProperty 'forge.enabledGameTestNamespaces', mod_id
-            args '--nogui'
-        }
-    }
-}
-
 repositories {
     minecraft.mavenizer(it)
     maven fg.forgeMaven
     maven fg.minecraftLibsMaven
-    flatDir { dirs 'libs' } // place azurelib-neo-1.20.1-3.2.16.jar and fancytabsections here
+    flatDir { dirs 'libs' }
 }
 
 dependencies {
     implementation minecraft.dependency("net.minecraftforge:forge:$minecraft_version-$forge_version")
-    // compileOnly fg.deobf(files("libs/azurelib-neo-1.20.1-3.2.16.jar"))
-    // compileOnly fg.deobf(files("libs/fancytabsections-7.0-FORGE-1.20.1.jar"))
-}
-
-tasks.named('processResources', ProcessResources) {
-    var replaceProperties = [
-            minecraft_version: minecraft_version, minecraft_version_range: minecraft_version_range,
-            forge_version: forge_version, forge_version_range: forge_version_range,
-            loader_version_range: loader_version_range,
-            mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version,
-            mod_authors: mod_authors, mod_description: mod_description,
-    ]
-    inputs.property('replaceProperties', replaceProperties)
-    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
-        expand replaceProperties
-    }
-}
-
-tasks.withType(JavaCompile).configureEach {
-    options.encoding = 'UTF-8'
+    compileOnly fg.deobf(files("libs/azurelib-neo-1.20.1-3.2.16.jar"))
+    compileOnly fg.deobf(files("libs/fancytabsections-7.0-FORGE-1.20.1.jar"))
 }
