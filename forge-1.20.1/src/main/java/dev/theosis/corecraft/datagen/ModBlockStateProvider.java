@@ -12,8 +12,9 @@ public class ModBlockStateProvider extends BlockStateProvider {
 
     @Override
     protected void registerStatesAndModels() {
-        // Example for one block; full gen will loop over BlockRegistry or a list
-        simpleBlock(BlockRegistry.ACACIA_CANDLE_STAND.get());
-        // simpleBlockItem(BlockRegistry.ACACIA_CANDLE_STAND.get(), models().getExistingFile(modLoc("block/acacia_candle_stand")));
+        // Auto-generate simple cube models for all registered blocks
+        BlockRegistry.BLOCKS.getEntries().forEach(ro -> {
+            simpleBlock(ro.get());
+        });
     }
 }
