@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Added (Wave 3)
+- Villager soldier recruitment: sneaking and interacting with an Advanced Villager while holding an eligible non-legendary weapon (bows, crossbows, swords, axes, tridents, spears, slingshots, `#corecraft:soldier_weapons`, or `extraSoldierWeapons`) converts it into an Advanced Soldier at the same position, equipped with that weapon. Survival players spend one weapon. Legendary items (`#corecraft:legendary_weapons`, the `corecraft_legendary` item data flag, or `legendaryWeapons`) are excluded.
+- Soldiers pick up nearby dropped armor every second and equip a piece only when its defense plus toughness beats the worn piece, dropping the replaced piece so no item is lost.
+- Goat horn rally: using a goat horn rallies friendly Core Craft soldiers within `goatHornRallyRadius` (default 32, clamped 8-96). Rallied soldiers move their guard anchor to the player and follow for 30 seconds.
+- `selfTest` extended to 71 checks covering weapon eligibility, legendary exclusion, armor upgrade scoring, and rally radius filtering.
+
 ### Added (Wave 2)
 - `tools/import_bedrock_pack.py`: ingests Bedrock BP/RP directories, `.zip`, `.mcpack`, and `.mcaddon` archives; writes schema-versioned, sorted `data/identifiers.json`; generates blockstates, block/item models, lang, textures, and loader-specific recipes/loot tables; prints a coverage summary. Covered by `tools/test_import_bedrock_pack.py`.
 - Persistent `PortalSystem`: portal positions and cross-dimension links stored in world SavedData, restored on level load, with per-entity teleport cooldowns and safe destination checks.

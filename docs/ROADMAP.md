@@ -29,3 +29,8 @@ The earlier stage notes marked phases 1-50 complete. That status was not accurat
 - Import the real Bedrock BP/RP once provided and review generated assets.
 - Bulk block/item/entity registration from `data/identifiers.json`.
 - Soldier assignment interaction (sneak + weapon on Advanced Villager), quest content, worldgen.
+
+## Wave 3 (soldier recruitment, armor pickup, goat horn rally)
+- Sneak + eligible non-legendary weapon converts an Advanced Villager into an Advanced Soldier.
+- Soldiers equip better dropped armor and drop the replaced piece.
+- Goat horn rallies nearby soldiers within `goatHornRallyRadius`.

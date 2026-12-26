@@ -2,6 +2,7 @@ package dev.theosis.corecraft.config;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -12,6 +13,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Core Craft configuration persisted as JSON at {@code config/corecraft.json}.
@@ -39,6 +42,12 @@ public final class CoreCraftConfig {
         public double particleDensity = 1.0D;
         public boolean enableFtbQuestsBridge = true;
         public boolean enableFancyTabSections = true;
+        /** Radius in blocks within which a goat horn rallies friendly Core Craft soldiers (clamped 8..96). */
+        public int goatHornRallyRadius = 32;
+        /** Item ids that can never be used to recruit soldiers, in addition to #corecraft:legendary_weapons. */
+        public List<String> legendaryWeapons = new ArrayList<>();
+        /** Extra item ids accepted for soldier recruitment, in addition to #corecraft:soldier_weapons. */
+        public List<String> extraSoldierWeapons = new ArrayList<>();
 
         public Values copy() {
             Values v = new Values();
@@ -51,6 +60,9 @@ public final class CoreCraftConfig {
             v.particleDensity = particleDensity;
             v.enableFtbQuestsBridge = enableFtbQuestsBridge;
             v.enableFancyTabSections = enableFancyTabSections;
+            v.goatHornRallyRadius = goatHornRallyRadius;
+            v.legendaryWeapons = new ArrayList<>(legendaryWeapons);
+            v.extraSoldierWeapons = new ArrayList<>(extraSoldierWeapons);
             return v;
         }
 
@@ -61,6 +73,9 @@ public final class CoreCraftConfig {
             soldierPatrolRadius = Math.max(2, Math.min(64, soldierPatrolRadius));
             portalCooldownTicks = Math.max(0, Math.min(20 * 60 * 10, portalCooldownTicks));
             particleDensity = clampDouble(particleDensity, 0.0D, 4.0D, 1.0D);
+            goatHornRallyRadius = Math.max(8, Math.min(96, goatHornRallyRadius));
+            legendaryWeapons = cleanIds(legendaryWeapons);
+            extraSoldierWeapons = cleanIds(extraSoldierWeapons);
         }
     }
 
@@ -73,6 +88,34 @@ public final class CoreCraftConfig {
 
     public static Values get() {
         return current;
+    }
+
+    /** Alias used by gameplay code. */
+    public static Values values() {
+        return current;
+    }
+
+    /** Replaces the active values (used by /corecraft reload and tests). */
+    public static void set(Values v) {
+        v.clamp();
+        current = v;
+    }
+
+    static List<String> cleanIds(List<String> ids) {
+        List<String> out = new ArrayList<>();
+        if (ids == null) {
+            return out;
+        }
+        for (String id : ids) {
+            if (id == null) {
+                continue;
+            }
+            String t = id.trim().toLowerCase(java.util.Locale.ROOT);
+            if (!t.isEmpty() && !out.contains(t)) {
+                out.add(t);
+            }
+        }
+        return out;
     }
 
     public static Path defaultPath() {
@@ -129,6 +172,9 @@ public final class CoreCraftConfig {
         v.particleDensity = getDouble(o, "particleDensity", v.particleDensity);
         v.enableFtbQuestsBridge = getBool(o, "enableFtbQuestsBridge", v.enableFtbQuestsBridge);
         v.enableFancyTabSections = getBool(o, "enableFancyTabSections", v.enableFancyTabSections);
+        v.goatHornRallyRadius = (int) getDouble(o, "goatHornRallyRadius", v.goatHornRallyRadius);
+        v.legendaryWeapons = getStrings(o, "legendaryWeapons");
+        v.extraSoldierWeapons = getStrings(o, "extraSoldierWeapons");
         v.clamp();
         return v;
     }
@@ -144,6 +190,9 @@ public final class CoreCraftConfig {
         o.addProperty("particleDensity", v.particleDensity);
         o.addProperty("enableFtbQuestsBridge", v.enableFtbQuestsBridge);
         o.addProperty("enableFancyTabSections", v.enableFancyTabSections);
+        o.addProperty("goatHornRallyRadius", v.goatHornRallyRadius);
+        o.add("legendaryWeapons", strings(v.legendaryWeapons));
+        o.add("extraSoldierWeapons", strings(v.extraSoldierWeapons));
         return GSON.toJson(o) + "\n";
     }
 
@@ -161,6 +210,28 @@ public final class CoreCraftConfig {
             return fallback;
         }
         return e.getAsDouble();
+    }
+
+    private static List<String> getStrings(JsonObject o, String key) {
+        List<String> out = new ArrayList<>();
+        JsonElement e = o.get(key);
+        if (e == null || !e.isJsonArray()) {
+            return out;
+        }
+        for (JsonElement el : e.getAsJsonArray()) {
+            if (el.isJsonPrimitive() && el.getAsJsonPrimitive().isString()) {
+                out.add(el.getAsString());
+            }
+        }
+        return out;
+    }
+
+    private static JsonArray strings(List<String> ids) {
+        JsonArray arr = new JsonArray();
+        for (String id : ids) {
+            arr.add(id);
+        }
+        return arr;
     }
 
     private static boolean getBool(JsonObject o, String key, boolean fallback) {

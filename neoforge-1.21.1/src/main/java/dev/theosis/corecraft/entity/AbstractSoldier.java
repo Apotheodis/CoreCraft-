@@ -17,8 +17,16 @@ import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import dev.theosis.corecraft.systems.SoldierRules;
+
+import java.util.List;
+import java.util.UUID;
 
 /**
  * Shared soldier behavior: guards and patrols around a persistent home position, retaliates
@@ -31,8 +39,17 @@ public abstract class AbstractSoldier extends PathfinderMob {
     public static final double BASE_DAMAGE = 4.0D;
     public static final double BASE_FOLLOW_RANGE = 24.0D;
     private static final String HOME_TAG = "CoreCraftHome";
+    private static final String RALLY_OWNER_TAG = "CoreCraftRallyOwner";
+    private static final int ARMOR_SCAN_INTERVAL = 20;
+    private static final double ARMOR_SCAN_RADIUS = 6.0D;
+    private static final EquipmentSlot[] ARMOR_SLOTS = {
+        EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
+    };
 
     private BlockPos home;
+    private UUID rallyOwner;
+    private int rallyTicks;
+    private int armorScanCooldown;
 
     protected AbstractSoldier(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -97,9 +114,110 @@ public abstract class AbstractSoldier extends PathfinderMob {
     @Override
     public void tick() {
         super.tick();
-        if (!this.level().isClientSide && home == null) {
+        if (this.level().isClientSide) {
+            return;
+        }
+        if (home == null) {
             setHome(this.blockPosition());
         }
+        if (rallyTicks > 0) {
+            tickRally();
+        }
+        if (--armorScanCooldown <= 0) {
+            armorScanCooldown = ARMOR_SCAN_INTERVAL;
+            scanForArmor();
+        }
+    }
+
+    /** Goat horn rally: guard anchor moves to the player's position and the soldier follows briefly. */
+    public void rallyTo(Player player) {
+        setHome(player.blockPosition());
+        this.rallyOwner = player.getUUID();
+        this.rallyTicks = SoldierRules.RALLY_FOLLOW_TICKS;
+        this.setTarget(null);
+    }
+
+    public boolean isRallying() {
+        return rallyTicks > 0;
+    }
+
+    private void tickRally() {
+        rallyTicks--;
+        if (rallyTicks <= 0 || rallyOwner == null) {
+            rallyOwner = null;
+            rallyTicks = 0;
+            return;
+        }
+        if (this.getTarget() != null || this.tickCount % 10 != 0) {
+            return;
+        }
+        Player owner = this.level().getPlayerByUUID(rallyOwner);
+        if (owner == null || !owner.isAlive()) {
+            rallyOwner = null;
+            rallyTicks = 0;
+            return;
+        }
+        if (this.distanceToSqr(owner) > 9.0D) {
+            this.getNavigation().moveTo(owner, 1.15D);
+        }
+        setHome(owner.blockPosition());
+    }
+
+    /** Picks up nearby dropped armor and equips it when it is strictly better than the worn piece. */
+    private void scanForArmor() {
+        List<ItemEntity> drops = this.level().getEntitiesOfClass(ItemEntity.class,
+            this.getBoundingBox().inflate(ARMOR_SCAN_RADIUS, 2.0D, ARMOR_SCAN_RADIUS),
+            e -> e.isAlive() && !e.hasPickUpDelay() && e.getItem().getItem() instanceof ArmorItem);
+        for (ItemEntity drop : drops) {
+            tryEquipArmor(drop);
+        }
+    }
+
+    private void tryEquipArmor(ItemEntity drop) {
+        ItemStack stack = drop.getItem();
+        if (!(stack.getItem() instanceof ArmorItem armor) || stack.isEmpty()) {
+            return;
+        }
+        EquipmentSlot slot = armor.getEquipmentSlot();
+        if (!isArmorSlot(slot)) {
+            return;
+        }
+        ItemStack current = this.getItemBySlot(slot);
+        double currentScore = armorScore(current);
+        double candidateScore = armorScore(stack);
+        if (!SoldierRules.isArmorUpgrade(currentScore, candidateScore)) {
+            return;
+        }
+        ItemStack equipped = stack.copy();
+        equipped.setCount(1);
+        ItemStack previous = current.copy();
+        this.setItemSlot(slot, equipped);
+        stack.shrink(1);
+        if (stack.isEmpty()) {
+            drop.discard();
+        } else {
+            drop.setItem(stack);
+        }
+        if (!previous.isEmpty()) {
+            this.spawnAtLocation(previous, 0.5F);
+        }
+        this.playSound(net.minecraft.sounds.SoundEvents.ITEM_PICKUP, 0.4F, 1.2F);
+    }
+
+    private static boolean isArmorSlot(EquipmentSlot slot) {
+        for (EquipmentSlot s : ARMOR_SLOTS) {
+            if (s == slot) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static double armorScore(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || !(stack.getItem() instanceof ArmorItem armor)) {
+            return 0.0D;
+        }
+        return SoldierRules.armorScore(armor.getDefense(), armor.getToughness());
     }
 
     @Override
@@ -107,6 +225,10 @@ public abstract class AbstractSoldier extends PathfinderMob {
         super.addAdditionalSaveData(tag);
         if (home != null) {
             tag.putLong(HOME_TAG, home.asLong());
+        }
+        if (rallyOwner != null && rallyTicks > 0) {
+            tag.putUUID(RALLY_OWNER_TAG, rallyOwner);
+            tag.putInt("CoreCraftRallyTicks", rallyTicks);
         }
     }
 
@@ -116,6 +238,10 @@ public abstract class AbstractSoldier extends PathfinderMob {
         if (tag.contains(HOME_TAG)) {
             this.home = BlockPos.of(tag.getLong(HOME_TAG));
             applyRestriction();
+        }
+        if (tag.hasUUID(RALLY_OWNER_TAG)) {
+            this.rallyOwner = tag.getUUID(RALLY_OWNER_TAG);
+            this.rallyTicks = Math.max(0, tag.getInt("CoreCraftRallyTicks"));
         }
         applyConfiguredStats();
     }
