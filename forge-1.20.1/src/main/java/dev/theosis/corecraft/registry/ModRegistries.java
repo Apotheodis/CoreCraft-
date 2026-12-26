@@ -6,6 +6,7 @@ public class ModRegistries {
     public static void register(IEventBus bus) {
         BlockRegistry.BLOCKS.register(bus);
         BlockRegistry.ITEMS.register(bus);
+        EntityRegistry.ENTITIES.register(bus);
         ModCreativeTabs.TABS.register(bus);
     }
 }
