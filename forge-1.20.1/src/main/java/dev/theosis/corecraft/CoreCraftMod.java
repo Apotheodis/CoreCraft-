@@ -1,6 +1,8 @@
 package dev.theosis.corecraft;
 
 import dev.theosis.corecraft.compat.FancyTabIntegration;
+import dev.theosis.corecraft.compat.FtbQuestsBridge;
+import dev.theosis.corecraft.config.CoreCraftConfig;
 import dev.theosis.corecraft.registry.ModRegistries;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
@@ -15,9 +17,12 @@ public class CoreCraftMod {
 
     public CoreCraftMod(FMLJavaModLoadingContext context) {
         LOGGER.info("Core Craft port initializing");
+        CoreCraftConfig.loadDefault();
         ModRegistries.register(context.getModEventBus());
-        if (ModList.get().isLoaded("fancytabsections")) {
+        if (CoreCraftConfig.get().enableFancyTabSections && ModList.get().isLoaded("fancytabsections")) {
             FancyTabIntegration.register(context.getModEventBus());
         }
+        FtbQuestsBridge.init();
+        LOGGER.info("Core Craft systems initialized: CoreCraftConfig, PortalSystem (persistent SavedData), VillagerTradeSystem, QuestSystem, FtbQuestsBridge");
     }
 }

@@ -1,1 +1,15 @@
-{"info": "Full list of 657 blocks, 654 items, 267 entities extracted from BP. Re-run tools/convert_bedrock.py --bp <extracted BP path> --limit 0 to regenerate complete JSON and stub. Sample entries start with acacia_candle_stand, acacia_chair, etc."}
+{
+  "schema_version": 1,
+  "namespace": "corecraft",
+  "bedrock_namespace": "cc",
+  "source": {
+    "behavior_packs": 0,
+    "resource_packs": 0,
+    "note": "Bedrock BP/RP not imported yet. Run tools/import_bedrock_pack.py --bp <pack> --out . once the source packs are available."
+  },
+  "blocks": [],
+  "items": [],
+  "entities": [],
+  "recipes": [],
+  "loot_tables": []
+}

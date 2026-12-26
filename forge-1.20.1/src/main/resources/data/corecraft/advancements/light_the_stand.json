@@ -1,0 +1,28 @@
+{
+  "parent": "corecraft:furnish_home",
+  "display": {
+    "icon": {
+      "item": "corecraft:acacia_candle_stand"
+    },
+    "title": {
+      "translate": "advancements.corecraft.light_the_stand.title"
+    },
+    "description": {
+      "translate": "advancements.corecraft.light_the_stand.description"
+    }
+  },
+  "criteria": {
+    "has_stand": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "corecraft:acacia_candle_stand"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
