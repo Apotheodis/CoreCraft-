@@ -1,6 +1,6 @@
 package dev.theosis.corecraft.entity;
 
-import dev.theosis.corecraft.systems.CoreCraftTrades;
+import dev.theosis.corecraft.systems.VillagerTradeSystem;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerTrades.ItemListing;
@@ -20,7 +20,7 @@ public class AdvancedVillager extends Villager {
     protected void updateTrades() {
         super.updateTrades();
         MerchantOffers offers = this.getOffers();
-        ItemListing[] listings = CoreCraftTrades.listingsFor(this.getType());
+        ItemListing[] listings = VillagerTradeSystem.listingsFor(this.getType());
         for (ItemListing listing : listings) {
             MerchantOffer offer = listing.getOffer(this, this.random);
             if (offer != null && !containsSameResult(offers, offer)) {

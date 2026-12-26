@@ -6,5 +6,13 @@
   "entity.corecraft.advanced_arctic_soldier": "Advanced Arctic Soldier",
   "entity.corecraft.animated_soldier": "Animated Soldier",
   "entity.corecraft.advanced_arctic_villager": "Advanced Arctic Villager",
-  "entity.corecraft.advanced_mesa_villager": "Advanced Mesa Villager"
+  "entity.corecraft.advanced_mesa_villager": "Advanced Mesa Villager",
+  "advancements.corecraft.root.title": "Core Craft",
+  "advancements.corecraft.root.description": "Begin your Core Craft journey",
+  "advancements.corecraft.furnish_home.title": "Furnish Your Home",
+  "advancements.corecraft.furnish_home.description": "Obtain an Acacia Chair",
+  "advancements.corecraft.light_the_stand.title": "Light the Stand",
+  "advancements.corecraft.light_the_stand.description": "Obtain an Acacia Candle Stand",
+  "advancements.corecraft.enter_the_end.title": "Beyond the Portal",
+  "advancements.corecraft.enter_the_end.description": "Travel through a portal to the End"
 }
