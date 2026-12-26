@@ -35,13 +35,13 @@ repositories {
     minecraft.mavenizer(it)
     maven fg.forgeMaven
     maven fg.minecraftLibsMaven
-    flatDir { dirs 'libs' } // place fancytabsections-7.0-FORGE-1.20.1.jar here
+    flatDir { dirs 'libs' } // place azurelib-neo-1.20.1-3.2.16.jar and fancytabsections here
 }
 
 dependencies {
     implementation minecraft.dependency("net.minecraftforge:forge:$minecraft_version-$forge_version")
+    // compileOnly fg.deobf(files("libs/azurelib-neo-1.20.1-3.2.16.jar"))
     // compileOnly fg.deobf(files("libs/fancytabsections-7.0-FORGE-1.20.1.jar"))
-    // Uncomment and adjust after placing the JAR in libs/
 }
 
 tasks.named('processResources', ProcessResources) {
