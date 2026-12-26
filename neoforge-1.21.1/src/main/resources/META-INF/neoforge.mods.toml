@@ -23,10 +23,9 @@ versionRange="${minecraft_version_range}"
 ordering="NONE"
 side="BOTH"
 
-# Optional compatibility with attached mods
 [[dependencies.corecraft]]
 modId="fancytabsections"
-mandatory=false
+mandatory=true
 versionRange="[7.0,)"
 ordering="NONE"
 side="BOTH"
