@@ -7,6 +7,7 @@ public class ModRegistries {
         BlockRegistry.BLOCKS.register(bus);
         BlockRegistry.ITEMS.register(bus);
         EntityRegistry.ENTITIES.register(bus);
+        ParticleRegistry.PARTICLES.register(bus);
         ModCreativeTabs.TABS.register(bus);
     }
 }
