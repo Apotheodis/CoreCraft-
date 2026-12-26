@@ -4,6 +4,7 @@ import com.google.gson.JsonParser;
 import dev.theosis.corecraft.config.CoreCraftConfig;
 import dev.theosis.corecraft.data.IdentifiersSchema;
 import dev.theosis.corecraft.systems.PortalLogic;
+import dev.theosis.corecraft.systems.SoldierRules;
 import dev.theosis.corecraft.systems.VillagerTradeSystem;
 import net.minecraft.core.BlockPos;
 
@@ -28,6 +29,7 @@ public final class SelfTest {
         configChecks();
         portalChecks();
         tradeChecks();
+        soldierChecks();
         identifierChecks(args.length > 0 ? Path.of(args[0]) : Path.of("..", "data", "identifiers.json"));
         System.out.println("Core Craft selfTest: " + checks + " checks, " + failures + " failures");
         if (failures > 0) {
@@ -145,6 +147,44 @@ public final class SelfTest {
         }
         check(threw, "trade table rejects non-object root");
         check(VillagerTradeSystem.parse(JsonParser.parseString("{}")).isEmpty(), "trade table without tables is empty");
+    }
+
+    private static void soldierChecks() {
+        List<String> none = List.of();
+        check(SoldierRules.isEligibleWeapon("minecraft:bow", false, false, false, none, none), "recruit: bow eligible");
+        check(SoldierRules.isEligibleWeapon("minecraft:iron_sword", false, false, false, none, none), "recruit: sword eligible");
+        check(SoldierRules.isEligibleWeapon("minecraft:diamond_axe", false, false, false, none, none), "recruit: axe eligible");
+        check(SoldierRules.isEligibleWeapon("minecraft:trident", false, false, false, none, none), "recruit: trident eligible");
+        check(SoldierRules.isEligibleWeapon("minecraft:crossbow", false, false, false, none, none), "recruit: crossbow eligible");
+        check(!SoldierRules.isEligibleWeapon("minecraft:iron_pickaxe", false, false, false, none, none), "recruit: pickaxe not a weapon");
+        check(!SoldierRules.isEligibleWeapon("minecraft:wheat", false, false, false, none, none), "recruit: non-weapon rejected");
+        check(!SoldierRules.isEligibleWeapon("minecraft:air", false, false, false, none, none), "recruit: empty hand rejected");
+        check(SoldierRules.isEligibleWeapon("examplemod:war_hammer", true, false, false, none, none), "recruit: tagged modded weapon eligible");
+        check(SoldierRules.isEligibleWeapon("examplemod:club", false, false, false, none, List.of("examplemod:club")), "recruit: configured extra weapon eligible");
+        check(!SoldierRules.isEligibleWeapon("minecraft:netherite_sword", false, true, false, none, none), "recruit: legendary tag excluded");
+        check(!SoldierRules.isEligibleWeapon("minecraft:netherite_sword", false, false, true, none, none), "recruit: legendary NBT/data excluded");
+        check(!SoldierRules.isEligibleWeapon("minecraft:diamond_sword", true, false, false, List.of("Minecraft:Diamond_Sword"), none), "recruit: configured legendary excluded");
+
+        check(SoldierRules.armorScore(0, 0) == 0.0D, "armor: empty score is zero");
+        check(SoldierRules.armorScore(3, 2) == 5.0D, "armor: score is defense + toughness");
+        check(SoldierRules.isArmorUpgrade(0.0D, SoldierRules.armorScore(2, 0)), "armor: any piece upgrades empty slot");
+        check(SoldierRules.isArmorUpgrade(SoldierRules.armorScore(6, 0), SoldierRules.armorScore(8, 2)), "armor: diamond upgrades iron");
+        check(!SoldierRules.isArmorUpgrade(SoldierRules.armorScore(8, 2), SoldierRules.armorScore(6, 0)), "armor: iron does not replace diamond");
+        check(!SoldierRules.isArmorUpgrade(5.0D, 5.0D), "armor: equal score is not an upgrade");
+        check(!SoldierRules.isArmorUpgrade(3.0D, 0.0D), "armor: empty candidate never upgrades");
+
+        check(SoldierRules.clampRallyRadius(32) == 32, "rally: default radius unchanged");
+        check(SoldierRules.clampRallyRadius(1) == 8 && SoldierRules.clampRallyRadius(500) == 96, "rally: radius clamped to [8, 96]");
+        check(SoldierRules.withinRallyRadius(32.0D * 32.0D, 32), "rally: soldier at radius edge included");
+        check(!SoldierRules.withinRallyRadius(32.5D * 32.5D, 32), "rally: soldier beyond radius excluded");
+        check(!SoldierRules.withinRallyRadius(20.0D * 20.0D, 4), "rally: radius below minimum clamps to 8");
+        check(SoldierRules.withinRallyRadius(90.0D * 90.0D, 1000), "rally: radius above maximum clamps to 96");
+        CoreCraftConfig.Values rc = CoreCraftConfig.fromJson("{\"goatHornRallyRadius\": 200, \"legendaryWeapons\": [\"ExampleMod:Blade\", \"\"], \"extraSoldierWeapons\": [\"a:b\", \"a:b\"]}");
+        check(rc.goatHornRallyRadius == 96, "config clamps goat horn rally radius high");
+        check(rc.legendaryWeapons.equals(List.of("examplemod:blade")), "config normalizes legendary weapon ids");
+        check(rc.extraSoldierWeapons.equals(List.of("a:b")), "config deduplicates extra weapon ids");
+        check(CoreCraftConfig.fromJson("{\"goatHornRallyRadius\": 2}").goatHornRallyRadius == 8, "config clamps goat horn rally radius low");
+        check(new CoreCraftConfig.Values().goatHornRallyRadius == 32, "config goat horn rally radius default");
     }
 
     private static void identifierChecks(Path path) throws Exception {
