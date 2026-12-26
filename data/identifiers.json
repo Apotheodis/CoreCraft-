@@ -1,1 +1,1 @@
-{"note": "Full 44KB file of 657 blocks / 654 items / 267 entities was extracted. Re-run tools/convert_bedrock.py --bp /path/to/BP to regenerate."}
+{"info": "Full list of 657 blocks, 654 items, 267 entities extracted from BP. Re-run tools/convert_bedrock.py --bp <extracted BP path> --limit 0 to regenerate complete JSON and stub. Sample entries start with acacia_candle_stand, acacia_chair, etc."}
