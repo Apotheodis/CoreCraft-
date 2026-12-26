@@ -1,13 +1,24 @@
 # GitLab CI
 
-`.gitlab-ci.yml` is set up to build the Forge 1.20.1 project on every push to main.
+The pipeline builds Forge 1.20.1 on pushes to main.
 
-## Limitations
-- The dependency JARs (AzureLib, Fancy Tab Sections, FTB Quests) are not in the repository.
-- The pipeline will warn and may fail on compile if those JARs are missing from `forge-1.20.1/libs/`.
+## Dependency JARs
+The following must be present in `forge-1.20.1/libs/` for the build to succeed:
+- azurelib-neo-1.20.1-3.2.16.jar
+- fancytabsections-7.0-FORGE-1.20.1.jar
+- ftb-quests-forge-2001.4.22.jar
 
-## To make CI fully green
-1. Upload the required JARs as CI artifacts or use a secure file variable.
-2. Or temporarily comment out the hard dependency references for a minimal compile-only check.
+These binaries are not committed by default (size + best practice).
 
-Artifacts (the mod JAR) are kept for 1 week when the build succeeds.
+## To include them in CI
+Option 1 (local):
+```bash
+./tools/setup_libs.sh /path/to/jars
+git add forge-1.20.1/libs/*.jar
+git commit -m "Add dependency JARs for CI"
+git push
+```
+
+Option 2: Use GitLab CI secure files or a variable that downloads them in before_script.
+
+Once the JARs are in the repo or supplied to the runner, the pipeline will produce the mod JAR as an artifact.
