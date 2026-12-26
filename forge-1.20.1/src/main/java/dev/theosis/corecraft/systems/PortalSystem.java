@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -20,9 +21,20 @@ public class PortalSystem {
         if (event.getPlacedBlock().getBlock() == Blocks.END_PORTAL && event.getLevel() instanceof ServerLevel level) {
             BlockPos pos = event.getPos();
             ACTIVE_PORTALS.add(pos);
-            level.sendParticles(ParticleRegistry.PORTAL_FIRE_FLY.get(), pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, 5, 0.2, 0.2, 0.2, 0.01);
-            level.sendParticles(ParticleRegistry.PORTAL_X.get(), pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 2, 3, 0, 0, 0, 0);
-            level.sendParticles(ParticleRegistry.PORTAL_Z.get(), pos.getX() + 2, pos.getY() + 1, pos.getZ() + 0.5, 3, 0, 0, 0, 0);
+            spawnPortalParticles(level, pos);
         }
+    }
+
+    @SubscribeEvent
+    public static void onTick(TickEvent.LevelTickEvent event) {
+        if (event.phase == TickEvent.Phase.END && event.level instanceof ServerLevel level && level.getGameTime() % 10 == 0) {
+            for (BlockPos pos : ACTIVE_PORTALS) {
+                spawnPortalParticles(level, pos);
+            }
+        }
+    }
+
+    private static void spawnPortalParticles(ServerLevel level, BlockPos pos) {
+        level.sendParticles(ParticleRegistry.PORTAL_FIRE_FLY.get(), pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, 3, 0.2, 0.2, 0.2, 0.01);
     }
 }
