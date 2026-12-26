@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "adventure_common",
+  "profession": "adventure",
+  "tier": "common",
+  "title": "Night Watch",
+  "objective": {
+    "type": "kill",
+    "target": "minecraft:zombie",
+    "count": 10
+  },
+  "reward_rubies": 2
+}

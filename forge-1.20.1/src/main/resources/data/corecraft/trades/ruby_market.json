@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "tables": {
+    "ruby_market": [
+      {
+        "buy": {
+          "item": "corecraft:ruby",
+          "count": 2
+        },
+        "sell": {
+          "item": "minecraft:bread",
+          "count": 6
+        },
+        "max_uses": 16,
+        "xp": 1
+      },
+      {
+        "buy": {
+          "item": "corecraft:ruby",
+          "count": 3
+        },
+        "sell": {
+          "item": "minecraft:iron_ingot",
+          "count": 4
+        },
+        "max_uses": 12,
+        "xp": 2
+      },
+      {
+        "buy": {
+          "item": "corecraft:ruby",
+          "count": 4
+        },
+        "sell": {
+          "item": "minecraft:emerald",
+          "count": 3
+        },
+        "max_uses": 12,
+        "xp": 2
+      },
+      {
+        "buy": {
+          "item": "corecraft:ruby",
+          "count": 6
+        },
+        "sell": {
+          "item": "minecraft:golden_apple",
+          "count": 1
+        },
+        "max_uses": 8,
+        "xp": 3
+      },
+      {
+        "buy": {
+          "item": "corecraft:ruby",
+          "count": 8
+        },
+        "sell": {
+          "item": "minecraft:diamond",
+          "count": 1
+        },
+        "max_uses": 8,
+        "xp": 4
+      },
+      {
+        "buy": {
+          "item": "corecraft:ruby",
+          "count": 12
+        },
+        "sell": {
+          "item": "minecraft:experience_bottle",
+          "count": 4
+        },
+        "max_uses": 8,
+        "xp": 3
+      },
+      {
+        "buy": {
+          "item": "corecraft:ruby",
+          "count": 32
+        },
+        "sell": {
+          "item": "minecraft:netherite_scrap",
+          "count": 1
+        },
+        "max_uses": 4,
+        "xp": 8
+      }
+    ]
+  }
+}

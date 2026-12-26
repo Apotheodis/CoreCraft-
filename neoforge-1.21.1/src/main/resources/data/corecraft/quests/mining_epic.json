@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "mining_epic",
+  "profession": "mining",
+  "tier": "epic",
+  "title": "Diamond Hunter",
+  "objective": {
+    "type": "collect",
+    "target": "minecraft:diamond",
+    "count": 5
+  },
+  "reward_rubies": 12
+}

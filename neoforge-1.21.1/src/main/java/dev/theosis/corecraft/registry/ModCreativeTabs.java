@@ -13,7 +13,7 @@ public final class ModCreativeTabs {
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> CORECRAFT = TABS.register("corecraft",
         () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.corecraft"))
-            .icon(() -> new ItemStack(BlockRegistry.ACACIA_CANDLE_STAND_ITEM.get()))
+            .icon(() -> new ItemStack(BlockRegistry.RUBY.get()))
             .displayItems((params, output) -> BlockRegistry.ITEMS.getEntries().forEach(item -> output.accept(item.get())))
             .build());
 

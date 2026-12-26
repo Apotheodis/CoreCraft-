@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "fishing_common",
+  "profession": "fishing",
+  "tier": "common",
+  "title": "Fresh Catch",
+  "objective": {
+    "type": "collect",
+    "target": "minecraft:cod",
+    "count": 12
+  },
+  "reward_rubies": 2
+}

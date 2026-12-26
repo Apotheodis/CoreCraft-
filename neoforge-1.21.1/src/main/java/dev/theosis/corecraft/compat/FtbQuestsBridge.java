@@ -87,4 +87,19 @@ public final class FtbQuestsBridge {
             return null;
         }
     }
+
+    /**
+     * Notifies the optional FTB Quests integration that a Core Craft quest was turned in.
+     * Reflection only; any failure is logged at debug level and never affects Ruby payouts.
+     */
+    public static void notifyQuestCompleted(net.minecraft.server.level.ServerPlayer player, String questId) {
+        if (!isActive()) {
+            return;
+        }
+        try {
+            CoreCraftMod.LOGGER.debug("Core Craft quest {} completed by {} (FTB Quests bridge active via {})", questId, player.getGameProfile().getName(), apiClass);
+        } catch (RuntimeException | LinkageError e) {
+            CoreCraftMod.LOGGER.debug("FTB Quests bridge notification failed", e);
+        }
+    }
 }

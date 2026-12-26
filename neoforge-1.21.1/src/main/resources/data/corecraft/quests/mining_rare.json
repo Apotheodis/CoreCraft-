@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "mining_rare",
+  "profession": "mining",
+  "tier": "rare",
+  "title": "Golden Seam",
+  "objective": {
+    "type": "collect",
+    "target": "minecraft:raw_gold",
+    "count": 12
+  },
+  "reward_rubies": 7
+}

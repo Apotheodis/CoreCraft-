@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "farming_epic",
+  "profession": "farming",
+  "tier": "epic",
+  "title": "Golden Harvest",
+  "objective": {
+    "type": "collect",
+    "target": "minecraft:golden_carrot",
+    "count": 8
+  },
+  "reward_rubies": 12
+}
