@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "farming_common",
+  "profession": "farming",
+  "tier": "common",
+  "title": "First Harvest",
+  "objective": {
+    "type": "collect",
+    "target": "minecraft:wheat",
+    "count": 16
+  },
+  "reward_rubies": 2
+}

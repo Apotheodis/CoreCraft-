@@ -4,6 +4,8 @@ import com.google.gson.JsonParser;
 import dev.theosis.corecraft.config.CoreCraftConfig;
 import dev.theosis.corecraft.data.IdentifiersSchema;
 import dev.theosis.corecraft.systems.PortalLogic;
+import dev.theosis.corecraft.systems.QuestRegistry;
+import dev.theosis.corecraft.systems.QuestSavedData;
 import dev.theosis.corecraft.systems.SoldierRules;
 import dev.theosis.corecraft.systems.VillagerTradeSystem;
 import net.minecraft.core.BlockPos;
@@ -30,6 +32,7 @@ public final class SelfTest {
         portalChecks();
         tradeChecks();
         soldierChecks();
+        questChecks(args.length > 1 ? Path.of(args[1]) : Path.of("src", "main", "resources", "data", "corecraft"));
         identifierChecks(args.length > 0 ? Path.of(args[0]) : Path.of("..", "data", "identifiers.json"));
         System.out.println("Core Craft selfTest: " + checks + " checks, " + failures + " failures");
         if (failures > 0) {
@@ -185,6 +188,115 @@ public final class SelfTest {
         check(rc.extraSoldierWeapons.equals(List.of("a:b")), "config deduplicates extra weapon ids");
         check(CoreCraftConfig.fromJson("{\"goatHornRallyRadius\": 2}").goatHornRallyRadius == 8, "config clamps goat horn rally radius low");
         check(new CoreCraftConfig.Values().goatHornRallyRadius == 32, "config goat horn rally radius default");
+    }
+
+    private static void questChecks(Path dataDir) throws Exception {
+        Path questDir = dataDir.resolve("quests");
+        Map<String, QuestRegistry.QuestDef> loaded = new java.util.TreeMap<>();
+        int files = 0;
+        if (Files.isDirectory(questDir)) {
+            try (java.util.stream.Stream<Path> stream = Files.list(questDir)) {
+                for (Path f : stream.sorted().toList()) {
+                    if (!f.getFileName().toString().endsWith(".json")) {
+                        continue;
+                    }
+                    files++;
+                    QuestRegistry.QuestDef def = QuestRegistry.parse(JsonParser.parseString(Files.readString(f, StandardCharsets.UTF_8)));
+                    if (def != null) {
+                        loaded.put(def.id(), def);
+                    }
+                }
+            }
+        }
+        check(files == 20, "quests: 20 quest files present in " + questDir);
+        check(loaded.size() == 20, "quests: all 20 quest files parse");
+        List<String> problems = QuestRegistry.validateMatrix(loaded.values());
+        for (String pr : problems) {
+            System.out.println("    quests: " + pr);
+        }
+        check(problems.isEmpty(), "quests: 4 professions x 5 tiers complete with strictly rising rewards");
+        check(QuestRegistry.builtin().size() == 20 && QuestRegistry.validateMatrix(QuestRegistry.builtin().values()).isEmpty(), "quests: built-in fallback set is a valid 4x5 matrix");
+        boolean same = loaded.size() == QuestRegistry.builtin().size();
+        for (Map.Entry<String, QuestRegistry.QuestDef> e : QuestRegistry.builtin().entrySet()) {
+            same &= e.getValue().equals(loaded.get(e.getKey()));
+        }
+        check(same, "quests: data files match built-in fallback definitions");
+        int professions = 0;
+        for (String prof : QuestRegistry.PROFESSIONS) {
+            int n = 0;
+            for (QuestRegistry.QuestDef d : loaded.values()) {
+                if (d.profession().equals(prof)) {
+                    n++;
+                }
+            }
+            if (n == 5) {
+                professions++;
+            }
+        }
+        check(professions == 4, "quests: each of 4 professions has 5 tiers");
+        boolean monotonic = true;
+        for (String prof : QuestRegistry.PROFESSIONS) {
+            int prev = 0;
+            for (String tier : QuestRegistry.TIERS) {
+                QuestRegistry.QuestDef d = loaded.get(prof + "_" + tier);
+                monotonic &= d != null && d.rewardRubies() > prev;
+                prev = d == null ? prev : d.rewardRubies();
+            }
+        }
+        check(monotonic, "quests: tier Ruby rewards scale monotonically");
+        int kills = 0;
+        for (QuestRegistry.QuestDef d : loaded.values()) {
+            if (d.type() == QuestRegistry.ObjectiveType.KILL) {
+                kills++;
+            }
+        }
+        check(kills == 5, "quests: adventure profession uses kill objectives");
+        check(QuestRegistry.parse(JsonParser.parseString("{\"id\": \"x\", \"profession\": \"cooking\", \"tier\": \"common\", \"objective\": {\"type\": \"collect\", \"target\": \"minecraft:wheat\", \"count\": 1}, \"reward_rubies\": 1}")) == null,
+            "quests: unknown profession rejected");
+        check(QuestRegistry.parse(JsonParser.parseString("{\"id\": \"x\", \"profession\": \"farming\", \"tier\": \"mythic\", \"objective\": {\"type\": \"collect\", \"target\": \"minecraft:wheat\", \"count\": 1}, \"reward_rubies\": 1}")) == null,
+            "quests: unknown tier rejected");
+        check(QuestRegistry.parse(JsonParser.parseString("{\"id\": \"x\", \"profession\": \"farming\", \"tier\": \"common\", \"objective\": {\"type\": \"collect\", \"target\": \"bad id\", \"count\": 1}, \"reward_rubies\": 1}")) == null,
+            "quests: invalid target id rejected");
+        check(QuestRegistry.parse(JsonParser.parseString("[]")) == null, "quests: non-object root rejected");
+        Map<String, QuestRegistry.QuestDef> broken = new java.util.TreeMap<>(loaded);
+        broken.remove("mining_legendary");
+        check(!QuestRegistry.validateMatrix(broken.values()).isEmpty(), "quests: matrix validation detects missing tier");
+
+        UUID player = new UUID(7L, 9L);
+        UUID other = new UUID(8L, 10L);
+        QuestSavedData fresh = new QuestSavedData();
+        check(fresh.accept(player, "farming_common"), "quest data: accept new quest");
+        check(!fresh.accept(player, "farming_common"), "quest data: duplicate accept rejected");
+        fresh.accept(player, "adventure_common");
+        check(fresh.addProgress(player, "adventure_common", 4, 10) == 4, "quest data: kill progress increments");
+        check(fresh.addProgress(player, "adventure_common", 50, 10) == 10, "quest data: progress capped at objective count");
+        check(fresh.complete(player, "farming_common") && fresh.isCompleted(player, "farming_common") && !fresh.isActive(player, "farming_common"), "quest data: completion moves quest to completed");
+        check(!fresh.accept(player, "farming_common"), "quest data: completed quest cannot be re-accepted");
+        check(!fresh.complete(player, "mining_epic"), "quest data: completing inactive quest fails");
+        fresh.accept(other, "fishing_common");
+        net.minecraft.nbt.CompoundTag savedTag = fresh.save(new net.minecraft.nbt.CompoundTag(), null);
+        QuestSavedData restored = QuestSavedData.load(savedTag, null);
+        check(restored.isCompleted(player, "farming_common") && restored.isActive(player, "adventure_common") && restored.progress(player, "adventure_common") == 10,
+            "quest data: NBT round-trip preserves active, progress, completed");
+        check(restored.isActive(other, "fishing_common") && restored.playerCount() == 2, "quest data: NBT round-trip keeps players separate");
+        net.minecraft.nbt.CompoundTag again = restored.save(new net.minecraft.nbt.CompoundTag(), null);
+        check(savedTag.equals(again), "quest data: NBT serialization deterministic");
+        check(new QuestSavedData().playerCount() == QuestSavedData.load(new net.minecraft.nbt.CompoundTag(), null).playerCount(), "quest data: empty NBT loads empty state");
+
+        Path market = dataDir.resolve("trades").resolve("ruby_market.json");
+        check(Files.isRegularFile(market), "ruby market: ruby_market.json present");
+        if (Files.isRegularFile(market)) {
+            Map<String, List<VillagerTradeSystem.TradeDef>> parsed = VillagerTradeSystem.parse(JsonParser.parseString(Files.readString(market, StandardCharsets.UTF_8)));
+            List<VillagerTradeSystem.TradeDef> offers = parsed.get("ruby_market");
+            check(offers != null && offers.size() == 7, "ruby market: 7 offers parsed");
+            boolean rubyCosts = offers != null && !offers.isEmpty();
+            if (offers != null) {
+                for (VillagerTradeSystem.TradeDef d : offers) {
+                    rubyCosts &= "corecraft:ruby".equals(d.buy());
+                }
+            }
+            check(rubyCosts, "ruby market: every offer is bought with corecraft:ruby");
+        }
     }
 
     private static void identifierChecks(Path path) throws Exception {

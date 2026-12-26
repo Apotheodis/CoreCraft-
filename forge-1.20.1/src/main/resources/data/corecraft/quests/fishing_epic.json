@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "fishing_epic",
+  "profession": "fishing",
+  "tier": "epic",
+  "title": "Ink Collector",
+  "objective": {
+    "type": "collect",
+    "target": "minecraft:ink_sac",
+    "count": 16
+  },
+  "reward_rubies": 12
+}

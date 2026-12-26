@@ -3,6 +3,7 @@ package dev.theosis.corecraft.registry;
 import dev.theosis.corecraft.entity.AdvancedSoldier;
 import dev.theosis.corecraft.entity.AdvancedVillager;
 import dev.theosis.corecraft.entity.AnimatedSoldier;
+import dev.theosis.corecraft.entity.QuestMasterEntity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraftforge.registries.DeferredRegister;
@@ -23,6 +24,9 @@ public final class EntityRegistry {
 
     public static final RegistryObject<EntityType<AdvancedVillager>> ADVANCED_MESA_VILLAGER = ENTITIES.register("advanced_mesa_villager",
         () -> EntityType.Builder.<AdvancedVillager>of(AdvancedVillager::new, MobCategory.CREATURE).sized(0.6F, 1.95F).clientTrackingRange(10).build("advanced_mesa_villager"));
+
+    public static final RegistryObject<EntityType<QuestMasterEntity>> QUEST_MASTER = ENTITIES.register("quest_master",
+        () -> EntityType.Builder.<QuestMasterEntity>of(QuestMasterEntity::new, MobCategory.CREATURE).sized(0.6F, 1.95F).clientTrackingRange(10).build("quest_master"));
 
     private EntityRegistry() {}
 }

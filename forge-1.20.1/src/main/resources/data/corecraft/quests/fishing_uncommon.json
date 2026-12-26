@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "fishing_uncommon",
+  "profession": "fishing",
+  "tier": "uncommon",
+  "title": "Salmon Run",
+  "objective": {
+    "type": "collect",
+    "target": "minecraft:salmon",
+    "count": 12
+  },
+  "reward_rubies": 4
+}

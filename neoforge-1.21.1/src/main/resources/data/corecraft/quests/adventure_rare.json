@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "adventure_rare",
+  "profession": "adventure",
+  "tier": "rare",
+  "title": "Web Cutter",
+  "objective": {
+    "type": "kill",
+    "target": "minecraft:spider",
+    "count": 12
+  },
+  "reward_rubies": 7
+}

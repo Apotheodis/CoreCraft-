@@ -20,6 +20,7 @@ public final class ModEntityAttributes {
             event.put(EntityRegistry.ANIMATED_SOLDIER.get(), AnimatedSoldier.createAttributes().build());
             event.put(EntityRegistry.ADVANCED_ARCTIC_VILLAGER.get(), Villager.createAttributes().build());
             event.put(EntityRegistry.ADVANCED_MESA_VILLAGER.get(), Villager.createAttributes().build());
+            event.put(EntityRegistry.QUEST_MASTER.get(), Villager.createAttributes().build());
         }
     }
 

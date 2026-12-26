@@ -70,7 +70,7 @@ tasks.register('selfTest', JavaExec) {
     dependsOn tasks.named('classes')
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'dev.theosis.corecraft.SelfTest'
-    args rootProject.file('../data/identifiers.json').absolutePath
+    args rootProject.file('../data/identifiers.json').absolutePath, project.file('src/main/resources/data/corecraft').absolutePath
     workingDir = project.projectDir
 }
 

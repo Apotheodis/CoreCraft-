@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "fishing_legendary",
+  "profession": "fishing",
+  "tier": "legendary",
+  "title": "Heart of the Sea",
+  "objective": {
+    "type": "collect",
+    "target": "minecraft:heart_of_the_sea",
+    "count": 1
+  },
+  "reward_rubies": 20
+}

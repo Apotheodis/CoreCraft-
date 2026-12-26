@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "mining_uncommon",
+  "profession": "mining",
+  "tier": "uncommon",
+  "title": "Iron Veins",
+  "objective": {
+    "type": "collect",
+    "target": "minecraft:raw_iron",
+    "count": 16
+  },
+  "reward_rubies": 4
+}

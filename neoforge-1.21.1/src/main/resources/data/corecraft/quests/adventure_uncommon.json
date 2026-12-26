@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "adventure_uncommon",
+  "profession": "adventure",
+  "tier": "uncommon",
+  "title": "Bone Collector",
+  "objective": {
+    "type": "kill",
+    "target": "minecraft:skeleton",
+    "count": 12
+  },
+  "reward_rubies": 4
+}

@@ -34,3 +34,8 @@ The earlier stage notes marked phases 1-50 complete. That status was not accurat
 - Sneak + eligible non-legendary weapon converts an Advanced Villager into an Advanced Soldier.
 - Soldiers equip better dropped armor and drop the replaced piece.
 - Goat horn rallies nearby soldiers within `goatHornRallyRadius`.
+
+## Wave 4 (quests, Quest Master, Rubies, Ruby Market, /corecraft)
+- 4x5 data-driven quests with world-saved per-player progress.
+- Ruby currency, Quest Master turn-in and Ruby Market.
+- /corecraft status, quests, portals, reload commands.
