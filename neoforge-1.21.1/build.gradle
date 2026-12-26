@@ -63,3 +63,15 @@ tasks.named('processResources', ProcessResources).configure {
     inputs.properties props
     filesMatching(['META-INF/neoforge.mods.toml', 'pack.mcmeta']) { expand props }
 }
+
+tasks.register('selfTest', JavaExec) {
+    group = 'verification'
+    description = 'Runs deterministic Core Craft self-tests (config, portals, trades, identifiers schema).'
+    dependsOn tasks.named('classes')
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dev.theosis.corecraft.SelfTest'
+    args rootProject.file('../data/identifiers.json').absolutePath
+    workingDir = project.projectDir
+}
+
+tasks.named('check') { dependsOn tasks.named('selfTest') }

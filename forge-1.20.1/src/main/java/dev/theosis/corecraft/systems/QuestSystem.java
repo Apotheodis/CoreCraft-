@@ -1,22 +1,25 @@
 package dev.theosis.corecraft.systems;
 
+import dev.theosis.corecraft.CoreCraftMod;
+import dev.theosis.corecraft.compat.FtbQuestsBridge;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * Quest system now uses FTB Quests instead of the original Bedrock quest modules.
- * FTB Quests is a hard dependency.
- * Quest chapters, tasks, and rewards are defined in config/ftbquests/ or via the FTB Quests editor.
+ * Progression entry point. Standalone progression uses vanilla advancements under
+ * {@code data/corecraft/advancements/}. FTB Quests is optional and reached only through
+ * {@link FtbQuestsBridge}.
  */
 @Mod.EventBusSubscriber(modid = "corecraft")
-public class QuestSystem {
+public final class QuestSystem {
+    private QuestSystem() {}
+
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) {
-            // FTB Quests handles progression automatically.
-            // Optional: grant starting quests or check chapter progress via FTB Quests API.
+        if (event.getEntity() instanceof ServerPlayer) {
+            CoreCraftMod.LOGGER.debug("Core Craft progression active (advancements; FTB Quests bridge: {})", FtbQuestsBridge.state());
         }
     }
 }

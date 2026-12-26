@@ -1,0 +1,28 @@
+{
+  "parent": "corecraft:root",
+  "display": {
+    "icon": {
+      "item": "corecraft:acacia_chair"
+    },
+    "title": {
+      "translate": "advancements.corecraft.furnish_home.title"
+    },
+    "description": {
+      "translate": "advancements.corecraft.furnish_home.description"
+    }
+  },
+  "criteria": {
+    "has_chair": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "corecraft:acacia_chair"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

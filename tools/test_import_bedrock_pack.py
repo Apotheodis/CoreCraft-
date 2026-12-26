@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+"""Unit tests for tools/import_bedrock_pack.py using synthetic mini BP/RP fixtures."""
+import json
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import import_bedrock_pack as imp  # noqa: E402
+
+PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
+    "0000000d4944415478da63fcffff3f0300050001a5f645400000000049454e44ae426082"
+)
+
+
+def write(path: Path, content) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if isinstance(content, bytes):
+        path.write_bytes(content)
+    elif isinstance(content, str):
+        path.write_text(content, encoding="utf-8")
+    else:
+        path.write_text(json.dumps(content), encoding="utf-8")
+
+
+def make_bp(root: Path) -> Path:
+    bp = root / "CoreCraft_BP"
+    write(bp / "manifest.json", {"format_version": 2, "header": {"name": "BP", "uuid": "a", "version": [1, 0, 0]},
+                                 "modules": [{"type": "data", "uuid": "b", "version": [1, 0, 0]}]})
+    write(bp / "blocks" / "furniture" / "acacia_chair.json", {
+        "format_version": "1.20.0",
+        "minecraft:block": {
+            "description": {"identifier": "cc:acacia_chair"},
+            "components": {"minecraft:material_instances": {"*": {"texture": "acacia_chair"}}},
+        },
+    })
+    # Block with a comment and trailing content style Bedrock tolerates.
+    write(bp / "blocks" / "ruby_block.json", """{
+      // ruby block
+      "format_version": "1.20.0",
+      "minecraft:block": {
+        "description": {"identifier": "cc:ruby_block"},
+        "components": {"minecraft:material_instances": {"*": {"texture": "ruby_block"}}}
+      }
+    }""")
+    write(bp / "blocks" / "vanilla_override.json", {"minecraft:block": {"description": {"identifier": "minecraft:stone"}}})
+    write(bp / "items" / "ruby.json", {
+        "format_version": "1.20.0",
+        "minecraft:item": {"description": {"identifier": "cc:ruby"}, "components": {"minecraft:icon": "ruby"}},
+    })
+    write(bp / "items" / "quest_book.json", {
+        "format_version": "1.20.0",
+        "minecraft:item": {"description": {"identifier": "cc:quest_book"},
+                           "components": {"minecraft:icon": {"textures": {"default": "quest_book"}}}},
+    })
+    write(bp / "entities" / "soldier.json", {
+        "format_version": "1.16.0",
+        "minecraft:entity": {"description": {"identifier": "cc:advanced_arctic_soldier"}},
+    })
+    write(bp / "recipes" / "ruby_block.json", {
+        "format_version": "1.20.10",
+        "minecraft:recipe_shaped": {
+            "description": {"identifier": "cc:ruby_block"},
+            "tags": ["crafting_table"],
+            "pattern": ["RR", "RR"],
+            "key": {"R": {"item": "cc:ruby"}},
+            "result": {"item": "cc:ruby_block"},
+        },
+    })
+    write(bp / "recipes" / "ruby.json", {
+        "format_version": "1.20.10",
+        "minecraft:recipe_shapeless": {
+            "description": {"identifier": "cc:ruby_from_block"},
+            "tags": ["crafting_table"],
+            "ingredients": [{"item": "cc:ruby_block"}],
+            "result": {"item": "cc:ruby", "count": 4},
+        },
+    })
+    write(bp / "recipes" / "brew.json", {
+        "format_version": "1.20.10",
+        "minecraft:recipe_brewing_mix": {"description": {"identifier": "cc:brew"}, "input": "minecraft:potion",
+                                         "reagent": "cc:ruby", "output": "minecraft:potion"},
+    })
+    write(bp / "loot_tables" / "entities" / "soldier.json", {"pools": [{"rolls": 1, "entries": []}]})
+    write(bp / "texts" / "en_US.lang", "\n".join([
+        "## comment",
+        "tile.cc:acacia_chair.name=Acacia Chair BP",
+        "tile.cc:ruby_block.name=Ruby Block",
+        "item.cc:ruby.name=Ruby",
+        "entity.cc:advanced_arctic_soldier.name=Advanced Arctic Soldier",
+        "item.spawn_egg.entity.cc:advanced_arctic_soldier.name=Spawn Soldier",
+        "tile.stone.name=Stone",
+        "",
+    ]))
+    return bp
+
+
+def make_rp(root: Path) -> Path:
+    rp = root / "CoreCraft_RP"
+    write(rp / "manifest.json", {"format_version": 2, "header": {"name": "RP", "uuid": "c", "version": [1, 0, 0]},
+                                 "modules": [{"type": "resources", "uuid": "d", "version": [1, 0, 0]}]})
+    write(rp / "textures" / "terrain_texture.json", {"texture_data": {
+        "acacia_chair": {"textures": "textures/blocks/furniture/acacia_chair"},
+        "ruby_block": {"textures": ["textures/blocks/ruby_block"]},
+    }})
+    write(rp / "textures" / "item_texture.json", {"texture_data": {
+        "ruby": {"textures": "textures/items/ruby"},
+        "quest_book": {"textures": "textures/items/quest_book"},
+    }})
+    write(rp / "textures" / "blocks" / "furniture" / "acacia_chair.png", PNG)
+    write(rp / "textures" / "blocks" / "ruby_block.png", PNG)
+    write(rp / "textures" / "items" / "ruby.png", PNG)
+    write(rp / "textures" / "items" / "quest_book.png", PNG)
+    write(rp / "texts" / "en_US.lang", "tile.cc:acacia_chair.name=Acacia Chair\nitem.cc:quest_book.name=Quest Book\n")
+    return rp
+
+
+def zip_dir(src: Path, dest: Path, prefix: str = "") -> Path:
+    with zipfile.ZipFile(dest, "w") as zf:
+        for f in sorted(src.rglob("*")):
+            if f.is_file():
+                zf.write(f, prefix + f.relative_to(src).as_posix())
+    return dest
+
+
+def snapshot(root: Path) -> dict[str, bytes]:
+    return {f.relative_to(root).as_posix(): f.read_bytes() for f in sorted(root.rglob("*")) if f.is_file()}
+
+
+class ImporterTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.bp = make_bp(self.tmp / "src")
+        self.rp = make_rp(self.tmp / "src")
+        self.out = self.tmp / "out"
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def identifiers(self, out=None):
+        return json.loads(((out or self.out) / "data" / "identifiers.json").read_text())
+
+    def test_directory_parsing_and_identifiers(self):
+        cov = imp.run_import(self.bp, self.rp, self.out)
+        ids = self.identifiers()
+        self.assertEqual(ids["schema_version"], 1)
+        self.assertEqual(ids["namespace"], "corecraft")
+        self.assertEqual([b["id"] for b in ids["blocks"]], ["acacia_chair", "ruby_block"])
+        self.assertEqual([b["bedrock_identifier"] for b in ids["blocks"]], ["cc:acacia_chair", "cc:ruby_block"])
+        self.assertEqual([i["java_id"] for i in ids["items"]], ["corecraft:quest_book", "corecraft:ruby"])
+        self.assertEqual([e["id"] for e in ids["entities"]], ["advanced_arctic_soldier"])
+        self.assertEqual(len(ids["recipes"]), 3)
+        self.assertEqual(ids["loot_tables"], ["entities/soldier.json"])
+        self.assertEqual(cov["skipped_vanilla_overrides"]["blocks"], 1)
+        self.assertEqual(cov["blocks"]["with_texture"], 2)
+        self.assertEqual(cov["items"]["with_texture"], 2)
+
+    def test_generated_assets(self):
+        imp.run_import(self.bp, self.rp, self.out)
+        a = self.out / "generated" / "bedrock-import" / "assets" / "corecraft"
+        self.assertEqual(json.loads((a / "blockstates" / "acacia_chair.json").read_text()),
+                         {"variants": {"": {"model": "corecraft:block/acacia_chair"}}})
+        self.assertEqual(json.loads((a / "models" / "block" / "ruby_block.json").read_text())["textures"]["all"],
+                         "corecraft:block/ruby_block")
+        self.assertEqual(json.loads((a / "models" / "item" / "acacia_chair.json").read_text()),
+                         {"parent": "corecraft:block/acacia_chair"})
+        self.assertEqual(json.loads((a / "models" / "item" / "ruby.json").read_text())["textures"]["layer0"],
+                         "corecraft:item/ruby")
+        self.assertEqual((a / "textures" / "block" / "acacia_chair.png").read_bytes(), PNG)
+        self.assertEqual((a / "textures" / "item" / "quest_book.png").read_bytes(), PNG)
+
+    def test_lang_merging_rp_overrides_bp(self):
+        imp.run_import(self.bp, self.rp, self.out)
+        lang = json.loads((self.out / "generated" / "bedrock-import" / "assets" / "corecraft" / "lang" / "en_us.json").read_text())
+        self.assertEqual(lang["block.corecraft.acacia_chair"], "Acacia Chair")
+        self.assertEqual(lang["block.corecraft.ruby_block"], "Ruby Block")
+        self.assertEqual(lang["item.corecraft.ruby"], "Ruby")
+        self.assertEqual(lang["item.corecraft.quest_book"], "Quest Book")
+        self.assertEqual(lang["entity.corecraft.advanced_arctic_soldier"], "Advanced Arctic Soldier")
+        self.assertEqual(lang["item.corecraft.advanced_arctic_soldier_spawn_egg"], "Spawn Soldier")
+        self.assertNotIn("block.minecraft.stone", lang)
+
+    def test_recipe_conversion_both_loaders(self):
+        cov = imp.run_import(self.bp, self.rp, self.out)
+        gen = self.out / "generated" / "bedrock-import"
+        forge = json.loads((gen / "forge-1.20.1" / "data" / "corecraft" / "recipes" / "ruby_block.json").read_text())
+        self.assertEqual(forge["type"], "minecraft:crafting_shaped")
+        self.assertEqual(forge["key"]["R"], {"item": "corecraft:ruby"})
+        self.assertEqual(forge["result"], {"item": "corecraft:ruby_block", "count": 1})
+        neo = json.loads((gen / "neoforge-1.21.1" / "data" / "corecraft" / "recipe" / "ruby_block.json").read_text())
+        self.assertEqual(neo["result"], {"id": "corecraft:ruby_block", "count": 1})
+        shapeless = json.loads((gen / "forge-1.20.1" / "data" / "corecraft" / "recipes" / "ruby_from_block.json").read_text())
+        self.assertEqual(shapeless["result"]["count"], 4)
+        self.assertEqual(cov["recipes"], {"found": 3, "converted": 2, "unconverted": 1})
+        self.assertTrue((gen / "bedrock" / "recipes" / "brew.json").is_file())
+        self.assertTrue((gen / "forge-1.20.1" / "data" / "corecraft" / "loot_tables" / "entities" / "soldier.json").is_file())
+        self.assertTrue((gen / "neoforge-1.21.1" / "data" / "corecraft" / "loot_table" / "entities" / "soldier.json").is_file())
+
+    def test_zip_and_mcpack_inputs(self):
+        bp_zip = zip_dir(self.bp, self.tmp / "bp.mcpack")
+        rp_zip = zip_dir(self.rp, self.tmp / "rp.zip", prefix="CoreCraft_RP/")
+        out = self.tmp / "out_zip"
+        imp.run_import(bp_zip, rp_zip, out)
+        self.assertEqual(snapshot(out), snapshot_after(self.bp, self.rp, self.tmp / "out_dir"))
+
+    def test_mcaddon_autodetects_both_packs(self):
+        addon = self.tmp / "core.mcaddon"
+        bp_pack = zip_dir(self.bp, self.tmp / "inner_bp.mcpack")
+        rp_pack = zip_dir(self.rp, self.tmp / "inner_rp.mcpack")
+        with zipfile.ZipFile(addon, "w") as zf:
+            zf.write(bp_pack, "inner_bp.mcpack")
+            zf.write(rp_pack, "inner_rp.mcpack")
+        out = self.tmp / "out_addon"
+        cov = imp.run_import(addon, None, out)
+        self.assertEqual(cov["behavior_packs"], 1)
+        self.assertEqual(cov["resource_packs"], 1)
+        self.assertEqual(cov["blocks"]["with_texture"], 2)
+        self.assertEqual(snapshot(out), snapshot_after(self.bp, self.rp, self.tmp / "out_dir2"))
+
+    def test_idempotent_and_deterministic(self):
+        imp.run_import(self.bp, self.rp, self.out)
+        first = snapshot(self.out)
+        mtimes = {f: f.stat().st_mtime_ns for f in self.out.rglob("*") if f.is_file()}
+        cov = imp.run_import(self.bp, self.rp, self.out)
+        self.assertEqual(cov["_files_changed"], 0)
+        self.assertEqual(snapshot(self.out), first)
+        self.assertEqual({f: f.stat().st_mtime_ns for f in self.out.rglob("*") if f.is_file()}, mtimes)
+        other = self.tmp / "other"
+        imp.run_import(self.bp, self.rp, other)
+        self.assertEqual(snapshot(other), first)
+
+    def test_sorted_output_keys(self):
+        imp.run_import(self.bp, self.rp, self.out)
+        text = (self.out / "data" / "identifiers.json").read_text()
+        parsed = json.loads(text)
+        self.assertEqual(text, json.dumps(parsed, indent=2, sort_keys=True) + "\n")
+        ids = [b["id"] for b in parsed["blocks"]]
+        self.assertEqual(ids, sorted(ids))
+
+    def test_zip_slip_rejected(self):
+        bad = self.tmp / "bad.mcpack"
+        with zipfile.ZipFile(bad, "w") as zf:
+            zf.writestr("../escape.json", "{}")
+        with self.assertRaises(imp.ImportError_):
+            imp.run_import(bad, None, self.out)
+
+    def test_missing_input_fails(self):
+        self.assertEqual(imp.main(["--bp", str(self.tmp / "nope"), "--out", str(self.out)]), 2)
+
+    def test_cli_runs(self):
+        self.assertEqual(imp.main(["--bp", str(self.bp), "--rp", str(self.rp), "--out", str(self.out), "--json"]), 0)
+        self.assertTrue((self.out / "generated" / "bedrock-import" / "coverage.json").is_file())
+
+    def test_bp_without_rp(self):
+        cov = imp.run_import(self.bp, None, self.out)
+        self.assertEqual(cov["blocks"]["found"], 2)
+        self.assertEqual(cov["blocks"]["with_texture"], 0)
+        self.assertTrue((self.out / "generated" / "bedrock-import" / "assets" / "corecraft" / "blockstates" / "ruby_block.json").is_file())
+
+
+def snapshot_after(bp, rp, out):
+    imp.run_import(bp, rp, out)
+    return snapshot(out)
+
+
+if __name__ == "__main__":
+    unittest.main()

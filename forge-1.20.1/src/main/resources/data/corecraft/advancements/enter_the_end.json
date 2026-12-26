@@ -1,0 +1,22 @@
+{
+  "parent": "corecraft:root",
+  "display": {
+    "icon": {
+      "item": "minecraft:ender_eye"
+    },
+    "title": {
+      "translate": "advancements.corecraft.enter_the_end.title"
+    },
+    "description": {
+      "translate": "advancements.corecraft.enter_the_end.description"
+    }
+  },
+  "criteria": {
+    "entered_end": {
+      "trigger": "minecraft:changed_dimension",
+      "conditions": {
+        "to": "minecraft:the_end"
+      }
+    }
+  }
+}

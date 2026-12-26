@@ -1,13 +1,17 @@
 package dev.theosis.corecraft.systems;
 
+import dev.theosis.corecraft.CoreCraftMod;
+import dev.theosis.corecraft.compat.FtbQuestsBridge;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+
 
 /**
- * Quest progression is delegated to FTB Quests when that optional mod is installed.
- * No FTB classes are referenced, so the mod still loads when FTB Quests is absent.
+ * Progression entry point. Standalone progression uses vanilla advancements under
+ * {@code data/corecraft/advancements/}. FTB Quests is optional and reached only through
+ * {@link FtbQuestsBridge}.
  */
 @EventBusSubscriber(modid = "corecraft")
 public final class QuestSystem {
@@ -16,7 +20,7 @@ public final class QuestSystem {
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer) {
-            // FTB Quests owns chapter progress. Nothing to grant at login.
+            CoreCraftMod.LOGGER.debug("Core Craft progression active (advancements; FTB Quests bridge: {})", FtbQuestsBridge.state());
         }
     }
 }

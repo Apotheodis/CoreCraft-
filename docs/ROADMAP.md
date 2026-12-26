@@ -14,3 +14,18 @@ The earlier stage notes marked phases 1-50 complete. That status was not accurat
 - Converted Bedrock models, textures, sounds, structures, and trade tables.
 - FTB Quests chapter content.
 - Gameplay parity for scripted survival systems.
+
+## Wave 2 (systems, importer, tests)
+- Bedrock BP/RP ingestion and generator pipeline: `tools/import_bedrock_pack.py` with unittest suite.
+- Persistent dimension-scoped portals (SavedData), per-entity cooldowns, safe destination checks.
+- `CoreCraftConfig` JSON config with clamping.
+- Soldier guard/patrol/retaliation AI with configurable combat stats.
+- Data-driven villager trades with fallback defaults.
+- Vanilla advancements on both loaders and reflection-safe optional FTB Quests bridge.
+- Deterministic `selfTest` Gradle task on both loaders.
+- Repository docs: architecture, Bedrock import, contributing, security, editorconfig, MR template.
+
+## Next
+- Import the real Bedrock BP/RP once provided and review generated assets.
+- Bulk block/item/entity registration from `data/identifiers.json`.
+- Soldier assignment interaction (sneak + weapon on Advanced Villager), quest content, worldgen.
