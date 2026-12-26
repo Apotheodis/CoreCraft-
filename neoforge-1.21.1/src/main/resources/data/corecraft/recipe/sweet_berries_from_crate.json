@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:sweet_berries_crate"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "id": "minecraft:sweet_berries"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

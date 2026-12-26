@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "minecraft:diamond"
+    },
+    "A": {
+      "item": "corecraft:deer_antler"
+    }
+  },
+  "pattern": [
+    " A ",
+    "***",
+    "* *"
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:deer_antler_helmet"
+  },
+  "type": "minecraft:crafting_shaped"
+}

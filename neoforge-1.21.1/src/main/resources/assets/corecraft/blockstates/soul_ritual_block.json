@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "corecraft:block/soul_ritual_block"
+    }
+  }
+}

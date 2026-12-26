@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "minecraft:leather"
+    },
+    "C": {
+      "item": "minecraft:chest"
+    }
+  },
+  "pattern": [
+    "* *",
+    "*C*",
+    "***"
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:backpack"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:cabbage_crate"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "item": "corecraft:cabbage"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

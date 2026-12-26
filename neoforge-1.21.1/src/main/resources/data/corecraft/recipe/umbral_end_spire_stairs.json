@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "corecraft:umbral_end_spire_planks"
+    }
+  },
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "result": {
+    "count": 4,
+    "id": "corecraft:umbral_end_spire_stairs"
+  },
+  "type": "minecraft:crafting_shaped"
+}

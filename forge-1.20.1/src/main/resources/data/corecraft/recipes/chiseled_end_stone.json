@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "minecraft:end_stone_brick_slab"
+    }
+  },
+  "pattern": [
+    "*",
+    "*"
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:chiseled_end_stone"
+  },
+  "type": "minecraft:crafting_shaped"
+}

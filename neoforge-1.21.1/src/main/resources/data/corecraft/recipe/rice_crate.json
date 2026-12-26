@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "corecraft:rice"
+    }
+  },
+  "pattern": [
+    "***",
+    "***",
+    "***"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:rice_crate"
+  },
+  "type": "minecraft:crafting_shaped"
+}

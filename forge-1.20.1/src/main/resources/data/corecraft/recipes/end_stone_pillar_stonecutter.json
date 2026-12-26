@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:end_stone_bricks"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:end_stone_pillar"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:tomato"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:tomato_seeds"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

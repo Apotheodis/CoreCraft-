@@ -1,0 +1,16 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:big_flower_pot"
+    },
+    {
+      "item": "minecraft:sandstone"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:sandstone_big_flower_pot"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

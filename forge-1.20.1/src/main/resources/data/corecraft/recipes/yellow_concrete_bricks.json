@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "minecraft:yellow_concrete"
+    }
+  },
+  "pattern": [
+    "**",
+    "**"
+  ],
+  "result": {
+    "count": 4,
+    "item": "corecraft:yellow_concrete_bricks"
+  },
+  "type": "minecraft:crafting_shaped"
+}

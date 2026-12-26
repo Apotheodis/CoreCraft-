@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "minecraft:sweet_berries"
+    }
+  },
+  "pattern": [
+    "***",
+    "***",
+    "***"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:sweet_berries_crate"
+  },
+  "type": "minecraft:crafting_shaped"
+}

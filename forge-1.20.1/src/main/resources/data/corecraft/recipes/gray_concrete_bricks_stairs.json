@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "corecraft:gray_concrete_bricks"
+    }
+  },
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "result": {
+    "count": 4,
+    "item": "corecraft:gray_concrete_bricks_stairs"
+  },
+  "type": "minecraft:crafting_shaped"
+}

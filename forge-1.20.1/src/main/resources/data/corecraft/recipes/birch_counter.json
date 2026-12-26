@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "minecraft:stripped_birch_log"
+    },
+    "*": {
+      "item": "minecraft:birch_planks"
+    }
+  },
+  "pattern": [
+    "   ",
+    " # ",
+    " * "
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:birch_counter"
+  },
+  "type": "minecraft:crafting_shaped"
+}

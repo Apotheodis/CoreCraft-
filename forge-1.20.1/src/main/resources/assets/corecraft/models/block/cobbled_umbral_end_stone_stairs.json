@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "corecraft:block/cobbled_umbral_end_stone_stairs"
+  }
+}

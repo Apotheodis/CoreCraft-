@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:corn"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:corn_seeds"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

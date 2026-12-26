@@ -1,0 +1,27 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "corecraft:lemon"
+    },
+    "&": {
+      "item": "corecraft:lemon"
+    },
+    "*": {
+      "item": "corecraft:lemon"
+    },
+    "J": {
+      "item": "corecraft:jar"
+    }
+  },
+  "pattern": [
+    "&&&",
+    "***",
+    "#J#"
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:lemonade_jar"
+  },
+  "type": "minecraft:crafting_shaped"
+}

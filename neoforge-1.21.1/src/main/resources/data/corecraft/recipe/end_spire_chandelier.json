@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "minecraft:candle"
+    },
+    "W": {
+      "item": "corecraft:end_spire_planks"
+    }
+  },
+  "pattern": [
+    " C ",
+    "CWC",
+    " W "
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:end_spire_chandelier"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -1,0 +1,16 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "corecraft:cobbled_umbral_end_stone"
+    }
+  },
+  "pattern": [
+    "***"
+  ],
+  "result": {
+    "count": 6,
+    "item": "corecraft:cobbled_umbral_end_stone_slab"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "&": {
+      "item": "corecraft:end_spire_slab"
+    },
+    "*": {
+      "item": "minecraft:stick"
+    }
+  },
+  "pattern": [
+    "   ",
+    " * ",
+    " & "
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:end_spire_candle_stand"
+  },
+  "type": "minecraft:crafting_shaped"
+}

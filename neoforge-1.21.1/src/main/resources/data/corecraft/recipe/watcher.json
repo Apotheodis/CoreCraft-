@@ -1,0 +1,24 @@
+{
+  "category": "misc",
+  "key": {
+    "D": {
+      "item": "corecraft:umbral_end_stone"
+    },
+    "E": {
+      "item": "minecraft:ender_eye"
+    },
+    "V": {
+      "item": "corecraft:voidshard"
+    }
+  },
+  "pattern": [
+    "VDV",
+    "DED",
+    "VDV"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:watcher"
+  },
+  "type": "minecraft:crafting_shaped"
+}

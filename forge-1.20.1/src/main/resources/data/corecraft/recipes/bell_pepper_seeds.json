@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:bell_pepper"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:bell_pepper_seeds"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

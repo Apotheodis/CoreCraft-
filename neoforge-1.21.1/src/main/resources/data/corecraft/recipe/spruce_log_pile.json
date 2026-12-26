@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:spruce_log"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:spruce_log_pile"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

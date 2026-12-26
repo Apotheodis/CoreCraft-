@@ -24,13 +24,15 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 
 import java.util.List;
 
 /**
- * Villager soldier recruitment (sneak + eligible weapon on an Advanced Villager) and goat horn rallying.
+ * Villager soldier recruitment (Sneak + Attack / left-click with an eligible weapon on an Advanced Villager)
+ * and goat horn rallying.
  */
 @EventBusSubscriber(modid = CoreCraftMod.MODID)
 public final class SoldierRecruitment {
@@ -91,6 +93,26 @@ public final class SoldierRecruitment {
         level.sendParticles(ParticleTypes.HAPPY_VILLAGER, soldier.getX(), soldier.getY() + 1.0D, soldier.getZ(), 12, 0.4D, 0.6D, 0.4D, 0.02D);
         CoreCraftMod.LOGGER.debug("Core Craft recruited {} into a soldier for {}", villager.getType(), player.getGameProfile().getName());
         return soldier;
+    }
+
+    /**
+     * Sneak + Attack (left-click) an Advanced Villager while holding an eligible non-legendary weapon recruits it.
+     * The attack is canceled so the villager takes no damage; plain attacks and right-click trading are untouched.
+     */
+    @SubscribeEvent
+    public static void onAttackEntity(AttackEntityEvent event) {
+        Player player = event.getEntity();
+        if (!(event.getTarget() instanceof AdvancedVillager villager)) {
+            return;
+        }
+        ItemStack held = player.getMainHandItem();
+        if (!WeaponRules.shouldRecruitOnAttack(player.isShiftKeyDown(), true, isEligibleWeapon(held))) {
+            return;
+        }
+        event.setCanceled(true);
+        if (!player.level().isClientSide && villager.isAlive()) {
+            recruit(villager, player, InteractionHand.MAIN_HAND);
+        }
     }
 
     /** Goat horn use rallies nearby friendly Core Craft soldiers toward the player. */

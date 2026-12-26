@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:cactus"
+    }
+  ],
+  "result": {
+    "count": 4,
+    "id": "corecraft:cactus_planks"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

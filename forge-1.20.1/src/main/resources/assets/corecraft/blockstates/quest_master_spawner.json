@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "corecraft:block/quest_master_spawner"
+    }
+  }
+}

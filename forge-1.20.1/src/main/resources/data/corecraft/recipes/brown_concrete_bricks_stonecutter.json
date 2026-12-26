@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:brown_concrete"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:brown_concrete_bricks"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

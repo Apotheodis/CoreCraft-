@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "minecraft:stripped_acacia_log"
+    },
+    "*": {
+      "item": "minecraft:acacia_planks"
+    }
+  },
+  "pattern": [
+    "   ",
+    " # ",
+    " * "
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:acacia_counter"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -1,0 +1,22 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:stripped_end_spire_log"
+    },
+    {
+      "item": "corecraft:stripped_end_spire_log"
+    },
+    {
+      "item": "corecraft:stripped_end_spire_log"
+    },
+    {
+      "item": "corecraft:stripped_end_spire_log"
+    }
+  ],
+  "result": {
+    "count": 3,
+    "id": "corecraft:stripped_end_spire_wood"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

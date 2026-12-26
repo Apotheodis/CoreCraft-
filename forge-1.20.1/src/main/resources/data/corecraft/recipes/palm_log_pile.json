@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:palm_log"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:palm_log_pile"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

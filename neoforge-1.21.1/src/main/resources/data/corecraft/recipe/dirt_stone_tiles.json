@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "minecraft:dirt"
+    },
+    "S": {
+      "item": "minecraft:stone_bricks"
+    }
+  },
+  "pattern": [
+    "*S"
+  ],
+  "result": {
+    "count": 2,
+    "id": "corecraft:dirt_stone_tiles"
+  },
+  "type": "minecraft:crafting_shaped"
+}

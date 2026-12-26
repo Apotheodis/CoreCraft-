@@ -1,0 +1,16 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:clay_vase"
+    },
+    {
+      "item": "minecraft:deepslate"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:deepslate_vase"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

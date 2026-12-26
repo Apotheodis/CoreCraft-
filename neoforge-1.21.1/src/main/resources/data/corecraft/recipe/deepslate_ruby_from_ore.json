@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 0.1,
+  "ingredient": {
+    "item": "corecraft:deepslate_ruby_ore"
+  },
+  "result": {
+    "count": 1,
+    "id": "corecraft:ruby"
+  },
+  "type": "minecraft:smelting"
+}

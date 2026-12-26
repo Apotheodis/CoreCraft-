@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:deepslate"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:decorative_deepslate_pillar"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

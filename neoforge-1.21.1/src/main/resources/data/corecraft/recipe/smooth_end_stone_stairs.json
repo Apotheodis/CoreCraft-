@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "corecraft:smooth_end_stone"
+    }
+  },
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "result": {
+    "count": 4,
+    "id": "corecraft:smooth_end_stone_stairs"
+  },
+  "type": "minecraft:crafting_shaped"
+}

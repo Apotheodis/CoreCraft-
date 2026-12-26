@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "minecraft:iron_block"
+    },
+    "H": {
+      "item": "corecraft:arctic_iron_golem_head"
+    }
+  },
+  "pattern": [
+    "*H*"
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:arctic_iron_golem_head"
+  },
+  "type": "minecraft:crafting_shaped"
+}

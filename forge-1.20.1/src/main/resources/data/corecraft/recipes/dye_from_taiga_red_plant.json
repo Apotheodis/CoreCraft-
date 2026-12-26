@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:taiga_red_plant"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "minecraft:red_dye"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

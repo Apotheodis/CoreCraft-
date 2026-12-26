@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:end_spire_planks"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:end_spire_button"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

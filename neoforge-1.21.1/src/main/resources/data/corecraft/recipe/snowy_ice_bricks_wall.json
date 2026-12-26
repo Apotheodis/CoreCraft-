@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "corecraft:snowy_ice_bricks"
+    }
+  },
+  "pattern": [
+    "###",
+    "###"
+  ],
+  "result": {
+    "count": 4,
+    "id": "corecraft:snowy_ice_bricks_wall"
+  },
+  "type": "minecraft:crafting_shaped"
+}

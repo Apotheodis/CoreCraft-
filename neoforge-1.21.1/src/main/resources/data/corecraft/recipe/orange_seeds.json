@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:orange"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:orange_seeds"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "corecraft:block/hanging_oak_leaves"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:corn_crate"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "id": "corecraft:corn"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

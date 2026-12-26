@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "E": {
+      "item": "minecraft:ender_eye"
+    },
+    "W": {
+      "item": "corecraft:rift_essence"
+    }
+  },
+  "pattern": [
+    " W ",
+    "WEW",
+    " W "
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:eyebind"
+  },
+  "type": "minecraft:crafting_shaped"
+}

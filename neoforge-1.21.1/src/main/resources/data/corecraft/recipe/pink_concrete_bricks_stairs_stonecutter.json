@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:pink_concrete_bricks"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:pink_concrete_bricks_stairs"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

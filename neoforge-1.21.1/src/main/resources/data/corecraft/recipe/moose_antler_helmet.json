@@ -1,0 +1,15 @@
+{
+  "addition": {
+    "item": "minecraft:netherite_ingot"
+  },
+  "base": {
+    "item": "minecraft:diamond_helmet"
+  },
+  "result": {
+    "id": "corecraft:moose_antler_helmet"
+  },
+  "template": {
+    "item": "corecraft:moose_antler"
+  },
+  "type": "minecraft:smithing_transform"
+}

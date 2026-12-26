@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "&": {
+      "item": "minecraft:yellow_bed"
+    },
+    "*": {
+      "tag": "minecraft:planks"
+    }
+  },
+  "pattern": [
+    "*&*"
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:advanced_yellow_bed"
+  },
+  "type": "minecraft:crafting_shaped"
+}

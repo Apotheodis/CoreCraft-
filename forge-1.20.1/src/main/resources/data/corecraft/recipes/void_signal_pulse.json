@@ -1,0 +1,23 @@
+{
+  "category": "misc",
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "V": {
+      "item": "corecraft:voidshard"
+    }
+  },
+  "pattern": [
+    "IR",
+    "V "
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:void_signal_pulse"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -1,0 +1,16 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:clay_vase"
+    },
+    {
+      "item": "minecraft:stone"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:stone_vase"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

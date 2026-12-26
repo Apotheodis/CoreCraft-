@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:yellow_concrete"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:yellow_concrete_bricks"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

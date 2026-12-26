@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 0.1,
+  "ingredient": {
+    "item": "corecraft:umbral_end_stone_bricks"
+  },
+  "result": {
+    "count": 1,
+    "id": "corecraft:cracked_umbral_end_stone_bricks"
+  },
+  "type": "minecraft:smelting"
+}

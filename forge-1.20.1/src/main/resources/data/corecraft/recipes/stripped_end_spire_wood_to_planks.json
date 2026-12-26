@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:stripped_end_spire_wood"
+    }
+  ],
+  "result": {
+    "count": 4,
+    "item": "corecraft:end_spire_planks"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

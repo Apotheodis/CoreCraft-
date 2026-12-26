@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "minecraft:candle"
+    },
+    "W": {
+      "item": "minecraft:gold_block"
+    }
+  },
+  "pattern": [
+    " C ",
+    "CWC",
+    " W "
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:gold_chandelier"
+  },
+  "type": "minecraft:crafting_shaped"
+}

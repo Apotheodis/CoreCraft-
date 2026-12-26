@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "&": {
+      "item": "minecraft:bamboo_slab"
+    },
+    "*": {
+      "item": "minecraft:stick"
+    }
+  },
+  "pattern": [
+    "   ",
+    " & ",
+    " * "
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:bamboo_wall_plank"
+  },
+  "type": "minecraft:crafting_shaped"
+}

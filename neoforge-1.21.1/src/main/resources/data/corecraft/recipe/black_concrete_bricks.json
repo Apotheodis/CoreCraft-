@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "minecraft:black_concrete"
+    }
+  },
+  "pattern": [
+    "**",
+    "**"
+  ],
+  "result": {
+    "count": 4,
+    "id": "corecraft:black_concrete_bricks"
+  },
+  "type": "minecraft:crafting_shaped"
+}

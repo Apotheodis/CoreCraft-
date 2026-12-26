@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "corecraft:block/fire_ritual_block"
+    }
+  }
+}

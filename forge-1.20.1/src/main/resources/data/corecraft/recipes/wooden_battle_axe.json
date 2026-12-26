@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "tag": "minecraft:planks"
+    },
+    "A": {
+      "item": "minecraft:wooden_axe"
+    }
+  },
+  "pattern": [
+    "*A*"
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:wooden_battle_axe"
+  },
+  "type": "minecraft:crafting_shaped"
+}

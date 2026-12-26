@@ -1,0 +1,22 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:end_stone_pebbles"
+    },
+    {
+      "item": "corecraft:end_stone_pebbles"
+    },
+    {
+      "item": "corecraft:end_stone_pebbles"
+    },
+    {
+      "item": "corecraft:end_stone_pebbles"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "minecraft:end_stone"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:endergloom_mushroom_stem"
+    }
+  ],
+  "result": {
+    "count": 2,
+    "item": "corecraft:endergloom_mushroom_stem_slab"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

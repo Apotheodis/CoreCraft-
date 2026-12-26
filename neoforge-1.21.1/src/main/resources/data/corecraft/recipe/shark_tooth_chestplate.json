@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "X": {
+      "item": "corecraft:shark_tooth"
+    }
+  },
+  "pattern": [
+    "X X",
+    "XXX",
+    "XXX"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:shark_tooth_chestplate"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:lemon"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:lemon_seeds"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

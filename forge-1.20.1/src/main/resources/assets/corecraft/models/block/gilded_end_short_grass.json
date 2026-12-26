@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "corecraft:block/gilded_end_short_grass"
+  }
+}

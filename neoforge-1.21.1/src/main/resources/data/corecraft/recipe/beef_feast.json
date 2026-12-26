@@ -1,0 +1,30 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "corecraft:garlic"
+    },
+    "&": {
+      "item": "corecraft:corn"
+    },
+    "*": {
+      "item": "corecraft:cauliflower"
+    },
+    "J": {
+      "item": "minecraft:bowl"
+    },
+    "M": {
+      "item": "minecraft:cooked_beef"
+    }
+  },
+  "pattern": [
+    " & ",
+    "*M*",
+    "#J#"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:beef_feast"
+  },
+  "type": "minecraft:crafting_shaped"
+}

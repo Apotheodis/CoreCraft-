@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:tall_void_shroom"
+    }
+  ],
+  "result": {
+    "count": 3,
+    "id": "corecraft:void_shroom"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

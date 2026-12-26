@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "corecraft:block/lava_dungeon_spawner"
+    }
+  }
+}

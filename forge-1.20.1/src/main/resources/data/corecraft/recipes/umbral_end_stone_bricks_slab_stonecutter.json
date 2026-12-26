@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:umbral_end_stone_bricks"
+    }
+  ],
+  "result": {
+    "count": 2,
+    "item": "corecraft:umbral_end_stone_bricks_slab"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

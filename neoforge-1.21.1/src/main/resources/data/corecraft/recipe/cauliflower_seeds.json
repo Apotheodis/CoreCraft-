@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:cauliflower"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:cauliflower_seeds"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

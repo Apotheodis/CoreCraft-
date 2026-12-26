@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "minecraft:stripped_oak_log"
+    }
+  },
+  "pattern": [
+    "A",
+    "A"
+  ],
+  "result": {
+    "count": 4,
+    "id": "corecraft:stripped_thin_oak_log"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -1,0 +1,24 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "corecraft:voidshard"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    },
+    "S": {
+      "item": "corecraft:rift_essence"
+    }
+  },
+  "pattern": [
+    "*S*",
+    "SRS",
+    "*S*"
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:void_signal"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:banana_crate"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "id": "corecraft:banana"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

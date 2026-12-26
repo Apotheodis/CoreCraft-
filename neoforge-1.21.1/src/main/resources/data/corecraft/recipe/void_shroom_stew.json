@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:bowl"
+    },
+    {
+      "item": "corecraft:void_shroom"
+    },
+    {
+      "item": "corecraft:void_shroom"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:void_shroom_stew"
+  },
+  "type": "minecraft:crafting_shapeless"
+}
