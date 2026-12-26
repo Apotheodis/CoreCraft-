@@ -1,11 +1,28 @@
 package dev.theosis.corecraft.client.renderer;
 
+import dev.theosis.corecraft.client.model.AnimatedSoldierAnimator;
 import dev.theosis.corecraft.entity.AnimatedSoldier;
-import mod.azure.azurelib.renderer.GeoEntityRenderer;
+import mod.azure.azurelib.render.entity.AzEntityRenderer;
+import mod.azure.azurelib.render.entity.AzEntityRendererConfig;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.resources.ResourceLocation;
 
-public class AnimatedSoldierRenderer extends GeoEntityRenderer<AnimatedSoldier> {
+public final class AnimatedSoldierRenderer extends AzEntityRenderer<AnimatedSoldier> {
+    private static final ResourceLocation GEO = new ResourceLocation("corecraft", "geo/animated_soldier.geo.json");
+    private static final ResourceLocation TEXTURE = new ResourceLocation("corecraft", "textures/entity/animated_soldier.png");
+
+    @Override
+    public ResourceLocation getTextureLocation(AnimatedSoldier entity) {
+        return TEXTURE;
+    }
+
     public AnimatedSoldierRenderer(EntityRendererProvider.Context context) {
-        super(context, new AnimatedSoldierModel()); // implement model class next
+        super(
+            AzEntityRendererConfig.<AnimatedSoldier>builder(GEO, TEXTURE)
+                .setAnimatorProvider(AnimatedSoldierAnimator::new)
+                .setShadowRadius(0.5F)
+                .build(),
+            context
+        );
     }
 }
