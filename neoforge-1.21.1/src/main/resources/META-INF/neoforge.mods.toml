@@ -1,0 +1,10 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="Theosis"
+description='''Port of Core Craft Bedrock add-on to NeoForge 1.21.1.'''
