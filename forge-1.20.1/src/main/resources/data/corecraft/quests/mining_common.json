@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "mining_common",
+  "profession": "mining",
+  "tier": "common",
+  "title": "Coal for the Forge",
+  "objective": {
+    "type": "collect",
+    "target": "minecraft:coal",
+    "count": 24
+  },
+  "reward_rubies": 2
+}

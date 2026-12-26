@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "farming_rare",
+  "profession": "farming",
+  "tier": "rare",
+  "title": "Pumpkin Patch",
+  "objective": {
+    "type": "collect",
+    "target": "minecraft:pumpkin",
+    "count": 12
+  },
+  "reward_rubies": 7
+}

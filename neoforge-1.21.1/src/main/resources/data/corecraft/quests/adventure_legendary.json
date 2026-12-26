@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "adventure_legendary",
+  "profession": "adventure",
+  "tier": "legendary",
+  "title": "Withered Bones",
+  "objective": {
+    "type": "kill",
+    "target": "minecraft:wither_skeleton",
+    "count": 8
+  },
+  "reward_rubies": 20
+}

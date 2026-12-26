@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added (Wave 4)
+- Data-driven quest system: `QuestRegistry` loads `data/corecraft/quests/*.json` (4 professions: farming, fishing, adventure, mining; 5 tiers: common, uncommon, rare, epic, legendary) with collect or kill objectives and tiered Ruby rewards (2/4/7/12/20). Invalid files are skipped and the built-in set is used when no valid definition loads.
+- `QuestSavedData` stores per-player active quests, kill progress, and completed quests in `corecraft_quests.dat`. Tiers unlock in order within each profession.
+- `corecraft:ruby` currency item with a 16x16 texture, item model, creative tab entry (also the tab icon), and `en_us` name.
+- Quest Master entity (`corecraft:quest_master`): interacting turns in every ready quest for Rubies, hands out the next quest tier per profession, notifies the optional FTB Quests bridge, and opens the Ruby Market (`data/corecraft/trades/ruby_market.json`, 7 offers bought with Rubies).
+- `/corecraft` command with `status`, `quests [list|accept|complete <id>]`, `portals`, and `reload` for in-game testing. Reload requires permission level 2.
+- `selfTest` extended to 98 checks covering the 20-quest matrix, monotonic rewards, quest validation failures, SavedData NBT round-trip, and Ruby Market parsing.
+
 ### Added (Wave 3)
 - Villager soldier recruitment: sneaking and interacting with an Advanced Villager while holding an eligible non-legendary weapon (bows, crossbows, swords, axes, tridents, spears, slingshots, `#corecraft:soldier_weapons`, or `extraSoldierWeapons`) converts it into an Advanced Soldier at the same position, equipped with that weapon. Survival players spend one weapon. Legendary items (`#corecraft:legendary_weapons`, the `corecraft_legendary` item data flag, or `legendaryWeapons`) are excluded.
 - Soldiers pick up nearby dropped armor every second and equip a piece only when its defense plus toughness beats the worn piece, dropping the replaced piece so no item is lost.

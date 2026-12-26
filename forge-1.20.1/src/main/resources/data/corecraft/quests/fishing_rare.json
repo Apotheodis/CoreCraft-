@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "fishing_rare",
+  "profession": "fishing",
+  "tier": "rare",
+  "title": "Reef Diver",
+  "objective": {
+    "type": "collect",
+    "target": "minecraft:tropical_fish",
+    "count": 4
+  },
+  "reward_rubies": 7
+}

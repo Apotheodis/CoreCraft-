@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "farming_legendary",
+  "profession": "farming",
+  "tier": "legendary",
+  "title": "Baker's Pride",
+  "objective": {
+    "type": "collect",
+    "target": "minecraft:cake",
+    "count": 3
+  },
+  "reward_rubies": 20
+}

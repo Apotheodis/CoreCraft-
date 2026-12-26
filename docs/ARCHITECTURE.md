@@ -65,3 +65,12 @@ See [BEDROCK_IMPORT.md](BEDROCK_IMPORT.md). The Bedrock BP/RP is not yet in the 
 ## Performance rules
 
 Tick paths use packed longs and reused mutable cursors, portal iteration skips unloaded chunks without removing saved portals, and cooldown tables are purged periodically.
+
+## Quests, Rubies, and the Quest Master (Wave 4)
+
+- `QuestRegistry` reads every JSON file in `data/corecraft/quests/` on datapack reload and validates the 4x5 profession/tier matrix.
+- `QuestSavedData` persists per-player active quests, kill progress, and completed quests in the overworld data storage (`corecraft_quests.dat`).
+- `QuestSystem` accepts quests, tracks kills through the loader death event, counts collected items from the player inventory at turn-in, consumes them, and pays Rubies.
+- `QuestMasterEntity` is a villager-based merchant whose offers come from `data/corecraft/trades/ruby_market.json`, loaded by `RubyMarket`.
+- `CoreCraftCommands` registers `/corecraft`.
+- Soldier recruitment, armor pickup, and goat horn rallying (Wave 3) live in `SoldierRules`, `SoldierRecruitment`, and `AbstractSoldier`.

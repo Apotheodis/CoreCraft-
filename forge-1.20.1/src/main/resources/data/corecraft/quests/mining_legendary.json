@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "mining_legendary",
+  "profession": "mining",
+  "tier": "legendary",
+  "title": "Ancient Debris",
+  "objective": {
+    "type": "collect",
+    "target": "minecraft:ancient_debris",
+    "count": 3
+  },
+  "reward_rubies": 20
+}

@@ -14,5 +14,11 @@
   "advancements.corecraft.light_the_stand.title": "Light the Stand",
   "advancements.corecraft.light_the_stand.description": "Obtain an Acacia Candle Stand",
   "advancements.corecraft.enter_the_end.title": "Beyond the Portal",
-  "advancements.corecraft.enter_the_end.description": "Travel through a portal to the End"
+  "advancements.corecraft.enter_the_end.description": "Travel through a portal to the End",
+  "item.corecraft.ruby": "Ruby",
+  "entity.corecraft.quest_master": "Quest Master",
+  "quest.corecraft.accepted": "New quest: %s (%s %s %s) - reward %s Rubies",
+  "quest.corecraft.ready": "Quest ready to turn in: %s",
+  "quest.corecraft.turned_in": "Quest complete: %s (+%s Rubies)",
+  "quest.corecraft.nothing_ready": "No quests ready to turn in. Bring the requested items or finish the hunt."
 }
