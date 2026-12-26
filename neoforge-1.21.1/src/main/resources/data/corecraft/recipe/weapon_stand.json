@@ -1,0 +1,20 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "minecraft:stick"
+    },
+    "D": {
+      "item": "minecraft:smooth_stone_slab"
+    }
+  },
+  "pattern": [
+    " # ",
+    "#D#"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:weapon_stand"
+  },
+  "type": "minecraft:crafting_shaped"
+}

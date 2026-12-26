@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "&": {
+      "item": "minecraft:cyan_bed"
+    },
+    "*": {
+      "item": "minecraft:oak_planks"
+    }
+  },
+  "pattern": [
+    "*&*"
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:advanced_cyan_bed"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "&": {
+      "item": "minecraft:brown_bed"
+    },
+    "*": {
+      "tag": "minecraft:planks"
+    }
+  },
+  "pattern": [
+    "*&*"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:advanced_brown_bed"
+  },
+  "type": "minecraft:crafting_shaped"
+}

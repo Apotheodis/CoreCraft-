@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "&": {
+      "item": "corecraft:umbral_end_spire_slab"
+    },
+    "*": {
+      "item": "minecraft:stick"
+    }
+  },
+  "pattern": [
+    "   ",
+    " & ",
+    " * "
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:umbral_end_spire_wall_plank"
+  },
+  "type": "minecraft:crafting_shaped"
+}

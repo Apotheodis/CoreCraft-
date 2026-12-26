@@ -2,14 +2,19 @@
 """Bedrock BP/RP ingestion and Java asset generator for the Core Craft Java port.
 
 Usage:
-  python3 tools/import_bedrock_pack.py --bp <dir|zip|mcpack|mcaddon> [--rp <dir|zip|mcpack>] --out <repo-root>
+  python3 tools/import_bedrock_pack.py --bp <dir|zip|mcpack|mcaddon> [--bp ...] [--rp <dir|zip|mcpack> ...]
+                                      [--mcaddon <file> ...] --out <repo-root> [--install]
 
-Reads Bedrock behavior/resource packs (directories or archives), and writes:
+Reads one or more Bedrock behavior/resource packs (directories or archives) and writes:
   <out>/data/identifiers.json                                  normalized, schema-versioned, sorted
-  <out>/generated/bedrock-import/assets/corecraft/...           blockstates, block/item models, lang, textures
-  <out>/generated/bedrock-import/<loader>/data/corecraft/...    converted recipes + copied loot tables
+  <out>/generated/bedrock-import/assets/corecraft/...           blockstates, block/item models, lang, referenced textures
+  <out>/generated/bedrock-import/<loader>/data/corecraft/...    validated converted recipes
   <out>/generated/bedrock-import/bedrock/...                    verbatim Bedrock recipes/loot tables
   <out>/generated/bedrock-import/coverage.json                  parity/coverage report (also printed)
+
+With --install the generated assets, lang and recipes are copied into the Forge 1.20.1 and
+NeoForge 1.21.1 resource trees, and identifiers.json is bundled at data/corecraft/identifiers.json
+in both loaders (existing hand-written files are preserved; hand-written lang keys win).
 
 Output is deterministic: identical inputs produce byte-identical outputs, and re-running is idempotent.
 Only identifiers that exist in the source packs are emitted; nothing is invented.
@@ -28,9 +33,17 @@ from pathlib import Path, PurePosixPath
 SCHEMA_VERSION = 1
 JAVA_NAMESPACE = "corecraft"
 BEDROCK_NAMESPACE = "cc"
+CORECRAFT_NAMESPACES = {"cc", "ccr", "cca", "cc_am", "corecraft"}
 ARCHIVE_SUFFIXES = {".zip", ".mcpack", ".mcaddon"}
 MAX_ARCHIVE_BYTES = 2 * 1024 * 1024 * 1024
 MAX_ARCHIVE_ENTRIES = 200_000
+TOOLS_DIR = Path(__file__).resolve().parent
+JAVA_PATH_RE = re.compile(r"[a-z0-9/._-]+")
+
+LOADER_TARGETS = (
+    ("forge", "forge-1.20.1", "recipes", "loot_tables"),
+    ("neoforge", "neoforge-1.21.1", "recipe", "loot_table"),
+)
 
 RECIPE_KEYS = {
     "minecraft:recipe_shaped": "shaped",
@@ -42,20 +55,65 @@ RECIPE_KEYS = {
     "minecraft:recipe_smithing_trim": "smithing",
 }
 
+BED_COLORS = ["white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
+              "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"]
+
+# Bedrock legacy vanilla item ids -> Java ids.
+VANILLA_ITEM_ALIASES = {
+    "minecraft:planks": "minecraft:oak_planks",
+    "minecraft:stonebrick": "minecraft:stone_bricks",
+    "minecraft:end_bricks": "minecraft:end_stone_bricks",
+    "minecraft:brick_block": "minecraft:bricks",
+}
+
+TAG_ALIASES = {
+    "log": "minecraft:logs",
+    "minecraft:log": "minecraft:logs",
+    "minecraft:sign": "minecraft:signs",
+}
+
+# Bedrock vanilla texture short names -> Java vanilla texture locations.
+VANILLA_TEXTURE_ALIASES = {
+    "calcite": "block/calcite",
+    "purpur": "block/purpur_block",
+    "purpur_block": "block/purpur_block",
+    "snow": "block/snow",
+    "end_stone": "block/end_stone",
+    "packed_mud": "block/packed_mud",
+    "crimson_log_side": "block/crimson_stem",
+    "stripped_crimson_stem_side": "block/stripped_crimson_stem",
+    # Poplar is a Bedrock-preview wood with no Java equivalent; use oak log textures.
+    "poplar_log_side": "block/oak_log",
+    "stripped_poplar_log_side": "block/stripped_oak_log",
+}
+
 
 class ImportError_(Exception):
     pass
 
 
+# --------------------------------------------------------------------------- reference data
+
+def _load_list(name: str) -> set[str]:
+    f = TOOLS_DIR / "vanilla" / name
+    if not f.is_file():
+        return set()
+    return {line.strip() for line in f.read_text(encoding="utf-8").splitlines() if line.strip()}
+
+
+VANILLA_ITEMS = _load_list("items.txt") | _load_list("blocks.txt")
+VANILLA_TEXTURES = _load_list("textures.txt")
+
+
 # --------------------------------------------------------------------------- IO helpers
 
 def read_json(path: Path):
-    """Parse JSON, tolerating a UTF-8 BOM and Bedrock-style // and /* */ comments."""
+    """Parse JSON, tolerating a UTF-8 BOM, Bedrock-style // and /* */ comments and trailing commas."""
     text = path.read_text(encoding="utf-8-sig")
     try:
         return json.loads(text)
     except json.JSONDecodeError:
-        return json.loads(strip_comments(text))
+        return json.loads(strip_trailing_commas(strip_comments(text)))
 
 
 def strip_comments(text: str) -> str:
@@ -87,6 +145,39 @@ def strip_comments(text: str) -> str:
             end = text.find("*/", i + 2)
             i = n if end < 0 else end + 2
             continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def strip_trailing_commas(text: str) -> str:
+    out = []
+    i, n = 0, len(text)
+    in_str = False
+    while i < n:
+        c = text[i]
+        if in_str:
+            out.append(c)
+            if c == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if c == '"':
+                in_str = False
+            i += 1
+            continue
+        if c == '"':
+            in_str = True
+            out.append(c)
+            i += 1
+            continue
+        if c == ",":
+            j = i + 1
+            while j < n and text[j] in " \t\r\n":
+                j += 1
+            if j < n and text[j] in "}]":
+                i += 1
+                continue
         out.append(c)
         i += 1
     return "".join(out)
@@ -150,7 +241,6 @@ def find_pack_roots(root: Path) -> list[Path]:
             roots.append(manifest.parent)
     if not roots and is_pack_root(root):
         roots.append(root)
-    # Drop nested roots inside another root (e.g. subpacks) to avoid duplicates.
     result = []
     for r in roots:
         if not any(r != o and o in r.parents for o in roots):
@@ -176,7 +266,6 @@ class Materialized:
         self._tmp.append(tmp)
         dest = Path(tmp.name)
         safe_extract(src, dest)
-        # .mcaddon files contain nested .mcpack archives.
         for nested in sorted(dest.rglob("*")):
             if nested.is_file() and nested.suffix.lower() in {".mcpack", ".zip"}:
                 target = nested.with_name(nested.name + "__extracted")
@@ -214,38 +303,82 @@ def split_identifier(ident: str):
     return ns, path
 
 
+def sanitize_path(path: str) -> str:
+    p = path.strip().lower().replace("\\", "/")
+    p = re.sub(r"[^a-z0-9/._-]", "_", p)
+    p = re.sub(r"/{2,}", "/", p).strip("/")
+    return p or "unnamed"
+
+
 def java_id(ident: str) -> str:
-    """Map a Bedrock identifier to a Java namespaced id. cc:* becomes corecraft:*."""
+    """Map a Bedrock identifier to a Java namespaced id.
+
+    Core Craft namespaces (cc, ccr, cca, cc_am, corecraft) become corecraft:*.
+    Bare names (no namespace) are vanilla Bedrock shorthand and become minecraft:*.
+    """
+    ident = ident.strip()
+    if ":" not in ident:
+        return f"minecraft:{sanitize_path(ident)}"
     ns, path = split_identifier(ident)
-    if ns == BEDROCK_NAMESPACE:
+    ns = ns.lower()
+    if ns in CORECRAFT_NAMESPACES:
         ns = JAVA_NAMESPACE
-    return f"{ns}:{path}"
+    return f"{ns}:{sanitize_path(path)}"
 
 
 def is_custom(ident: str) -> bool:
-    return split_identifier(ident)[0] != "minecraft"
+    return split_identifier(ident)[0].lower() != "minecraft"
+
+
+def _texture_from_material(mi) -> str | None:
+    if not isinstance(mi, dict):
+        return None
+    for slot in ("*", "up", "side", "north", "all", "south", "east", "west", "down"):
+        entry = mi.get(slot)
+        if isinstance(entry, dict) and isinstance(entry.get("texture"), str):
+            return entry["texture"]
+        if isinstance(entry, str):
+            return entry
+    for entry in mi.values():
+        if isinstance(entry, dict) and isinstance(entry.get("texture"), str):
+            return entry["texture"]
+    return None
 
 
 def block_texture_key(data) -> str | None:
     try:
-        comps = data["minecraft:block"].get("components", {})
+        block = data["minecraft:block"]
+        comps = block.get("components", {})
     except AttributeError:
         return None
-    mi = comps.get("minecraft:material_instances")
-    if isinstance(mi, dict):
-        for slot in ("*", "up", "side", "north", "all"):
-            entry = mi.get(slot)
-            if isinstance(entry, dict) and isinstance(entry.get("texture"), str):
-                return entry["texture"]
-            if isinstance(entry, str):
-                return entry
-        for entry in mi.values():
-            if isinstance(entry, dict) and isinstance(entry.get("texture"), str):
-                return entry["texture"]
+    key = _texture_from_material(comps.get("minecraft:material_instances"))
+    if key:
+        return key
     tex = comps.get("minecraft:block_texture", comps.get("minecraft:textures"))
     if isinstance(tex, str):
         return tex
     if isinstance(tex, dict):
+        for v in tex.values():
+            if isinstance(v, str):
+                return v
+    for perm in block.get("permutations", []) or []:
+        if isinstance(perm, dict):
+            key = _texture_from_material((perm.get("components") or {}).get("minecraft:material_instances"))
+            if key:
+                return key
+    return None
+
+
+def blocks_json_texture_key(entry) -> str | None:
+    if not isinstance(entry, dict):
+        return None
+    tex = entry.get("textures")
+    if isinstance(tex, str):
+        return tex
+    if isinstance(tex, dict):
+        for slot in ("up", "side", "north", "down"):
+            if isinstance(tex.get(slot), str):
+                return tex[slot]
         for v in tex.values():
             if isinstance(v, str):
                 return v
@@ -271,6 +404,17 @@ def item_texture_key(data) -> str | None:
     return None
 
 
+def _atlas_path(tex) -> str | None:
+    if isinstance(tex, list) and tex:
+        tex = tex[0]
+    if isinstance(tex, dict):
+        if "path" in tex:
+            tex = tex.get("path")
+        elif isinstance(tex.get("variations"), list) and tex["variations"]:
+            return _atlas_path(tex["variations"])
+    return tex if isinstance(tex, str) else None
+
+
 def load_texture_atlas(rp: Path | None, filename: str) -> dict[str, str]:
     mapping: dict[str, str] = {}
     if rp is None:
@@ -283,21 +427,21 @@ def load_texture_atlas(rp: Path | None, filename: str) -> dict[str, str]:
     except Exception:
         return mapping
     for key, entry in data.items():
-        tex = entry.get("textures") if isinstance(entry, dict) else None
-        if isinstance(tex, list) and tex:
-            tex = tex[0]
-        if isinstance(tex, dict):
-            tex = tex.get("path")
-        if isinstance(tex, str):
-            mapping[key] = tex
+        tex = entry.get("textures") if isinstance(entry, dict) else entry
+        path = _atlas_path(tex)
+        if path:
+            mapping[key] = path
     return mapping
 
 
 LANG_PATTERNS = [
-    (re.compile(r"^tile\.([^.:]+[:.][^.]+)\.name$"), "block"),
-    (re.compile(r"^item\.([^.:]+[:.][^.]+)\.name$"), "item"),
-    (re.compile(r"^entity\.([^.:]+[:.][^.]+)\.name$"), "entity"),
-    (re.compile(r"^item\.spawn_egg\.entity\.([^.:]+[:.][^.]+)\.name$"), "spawn_egg"),
+    (re.compile(r"^tile\.([^.=]+)\.name$"), "block"),
+    (re.compile(r"^item\.([^.=]+)\.name$"), "item"),
+    (re.compile(r"^entity\.([^.=]+)\.name$"), "entity"),
+    (re.compile(r"^item\.spawn_egg\.entity\.([^.=]+)\.name$"), "spawn_egg"),
+    (re.compile(r"^tile\.([a-z0-9_]+:[a-z0-9_./-]+)$"), "block"),
+    (re.compile(r"^item\.([a-z0-9_]+:[a-z0-9_./-]+)$"), "item"),
+    (re.compile(r"^entity\.([a-z0-9_]+:[a-z0-9_./-]+)$"), "entity"),
 ]
 
 
@@ -320,38 +464,197 @@ def parse_lang(path: Path) -> dict[str, str]:
 
 def convert_lang(entries: dict[str, str]) -> dict[str, str]:
     out: dict[str, str] = {}
+    # Pass 1: Core Craft short keys such as "cc.acacia_chair=Acacia Chair" (lowest priority).
+    for key, value in entries.items():
+        ns, _, path = key.partition(".")
+        if ns in CORECRAFT_NAMESPACES and path and "." not in path and value and not value.startswith("%"):
+            out.setdefault(f"block.{JAVA_NAMESPACE}.{sanitize_path(path)}", value)
+            out.setdefault(f"item.{JAVA_NAMESPACE}.{sanitize_path(path)}", value)
+    # Pass 2: explicit tile/item/entity keys override short keys.
     for key, value in entries.items():
         for pattern, kind in LANG_PATTERNS:
             m = pattern.match(key)
             if not m:
                 continue
             ident = m.group(1)
+            if ":" not in ident:
+                break
             ns, _, path = ident.partition(":")
             if ns == "minecraft":
                 break
-            jns = JAVA_NAMESPACE if ns == BEDROCK_NAMESPACE else ns
+            jns = JAVA_NAMESPACE if ns.lower() in CORECRAFT_NAMESPACES else ns
+            jpath = sanitize_path(path)
+            value = value.replace("\\n", "\n")
             if kind == "spawn_egg":
-                out[f"item.{jns}.{path}_spawn_egg"] = value
+                out[f"item.{jns}.{jpath}_spawn_egg"] = value
             else:
-                out[f"{kind}.{jns}.{path}"] = value
+                out[f"{kind}.{jns}.{jpath}"] = value
+                if kind == "block":
+                    out.setdefault(f"item.{jns}.{jpath}", value)
             break
     return out
 
 
-def ingredient_to_java(ing):
+# --------------------------------------------------------------------------- properties
+
+def _num(v):
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def block_properties(data) -> dict:
+    block = data.get("minecraft:block", {})
+    comps = block.get("components", {}) or {}
+    props: dict = {}
+    lights = []
+    for m in re.finditer(r'"minecraft:light_emission"\s*:\s*(\d+)', json.dumps(block)):
+        lights.append(int(m.group(1)))
+    if lights:
+        props["light_emission"] = max(0, min(15, max(lights)))
+    mining = comps.get("minecraft:destructible_by_mining")
+    if mining is False:
+        props["destroy_time"] = -1
+    elif isinstance(mining, dict) and _num(mining.get("seconds_to_destroy")) is not None:
+        props["destroy_time"] = _num(mining.get("seconds_to_destroy"))
+    elif mining is True:
+        props["destroy_time"] = 1.5
+    explosion = comps.get("minecraft:destructible_by_explosion")
+    if isinstance(explosion, dict) and _num(explosion.get("explosion_resistance")) is not None:
+        props["explosion_resistance"] = _num(explosion.get("explosion_resistance"))
+    geo = comps.get("minecraft:geometry")
+    geo_id = geo.get("identifier") if isinstance(geo, dict) else geo
+    if isinstance(geo_id, str):
+        props["geometry"] = geo_id
+    damp = comps.get("minecraft:light_dampening")
+    full = geo_id == "minecraft:geometry.full_block"
+    non_solid = (
+        "tag:plant" in comps
+        or "tag:nonsolid" in comps
+        or comps.get("minecraft:collision_box") is False
+        or (isinstance(damp, (int, float)) and damp == 0)
+        or (geo_id is not None and not full)
+    )
+    props["non_occluding"] = bool(non_solid)
+    if comps.get("minecraft:collision_box") is False:
+        props["no_collision"] = True
+    tags = sorted(k[4:] for k in comps if isinstance(k, str) and k.startswith("tag:"))
+    if tags:
+        props["tags"] = tags
+    return props
+
+
+def item_properties(data) -> dict:
+    comps = data.get("minecraft:item", {}).get("components", {}) or {}
+    props: dict = {}
+    mss = comps.get("minecraft:max_stack_size")
+    if isinstance(mss, dict):
+        mss = mss.get("value")
+    if isinstance(mss, int) and not isinstance(mss, bool):
+        props["max_stack_size"] = max(1, min(99, mss))
+    dur = comps.get("minecraft:durability")
+    if isinstance(dur, dict) and isinstance(dur.get("max_durability"), int):
+        props["durability"] = dur["max_durability"]
+    dmg = comps.get("minecraft:damage")
+    if isinstance(dmg, dict):
+        dmg = dmg.get("value")
+    if isinstance(dmg, (int, float)) and not isinstance(dmg, bool):
+        props["attack_damage"] = dmg
+    food = comps.get("minecraft:food")
+    if isinstance(food, dict):
+        f = {}
+        if _num(food.get("nutrition")) is not None:
+            f["nutrition"] = int(food["nutrition"])
+        if isinstance(food.get("saturation_modifier"), str):
+            f["saturation_modifier"] = food["saturation_modifier"]
+        if isinstance(food.get("can_always_eat"), bool):
+            f["can_always_eat"] = food["can_always_eat"]
+        if f.get("nutrition", 0) > 0:
+            props["food"] = f
+    placer = comps.get("minecraft:block_placer")
+    if placer:
+        props["block_placer"] = placer.get("block") if isinstance(placer, dict) else placer
+    tags = comps.get("minecraft:tags")
+    if isinstance(tags, dict) and isinstance(tags.get("tags"), list):
+        props["tags"] = sorted(str(t) for t in tags["tags"])
+    if "cc:charge_weapon" in comps:
+        props["charge_weapon"] = True
+    return props
+
+
+WEAPON_ARCHETYPES = (
+    ("javelin", "lunge"),
+    ("spear", "lunge"),
+    ("battle_axe", "heavy"),
+    ("hammer", "heavy"),
+    ("stormbreaker", "heavy"),
+    ("scythe", "sweep"),
+    ("greatsword", "sweep"),
+    ("fire_sword", "heavy"),
+    ("ice_sword", "heavy"),
+    ("staff", "heavy"),
+)
+
+
+def weapon_archetype(path: str, props: dict) -> str | None:
+    """Classify a Core Craft weapon that has a hold-to-charge secondary attack."""
+    if path.endswith("_unusable") or "slingshot" in path or path.endswith("_bow") or "watering_can" in path:
+        return None
+    for needle, archetype in WEAPON_ARCHETYPES:
+        if needle in path:
+            return archetype
+    return None
+
+
+# --------------------------------------------------------------------------- recipes
+
+class RecipeContext:
+    def __init__(self, known_custom: set[str]):
+        self.known_custom = known_custom
+        self.reasons: dict[str, str] = {}
+
+    def resolve_item(self, raw: str) -> str | None:
+        jid = java_id(raw)
+        jid = VANILLA_ITEM_ALIASES.get(jid, jid)
+        ns, path = split_identifier(jid)
+        if ns == "minecraft":
+            return jid if (not VANILLA_ITEMS or path in VANILLA_ITEMS) else None
+        if ns == JAVA_NAMESPACE:
+            return jid if jid in self.known_custom else None
+        return None
+
+    def resolve_tag(self, raw: str) -> str | None:
+        tag = raw.strip().lower()
+        if ":" not in tag:
+            tag = "minecraft:" + tag
+        tag = TAG_ALIASES.get(tag, tag)
+        if tag.startswith("minecraft:") and tag.split(":", 1)[1] in {"planks", "logs", "signs"}:
+            return tag
+        return None
+
+
+def ingredient_to_java(ing, ctx: RecipeContext):
+    """Return (ingredient dict or None, ok). ok=False means unresolvable."""
     if isinstance(ing, str):
-        return {"item": java_id(ing)} if ing != "minecraft:air" else None
+        if ing == "minecraft:air":
+            return None, True
+        r = ctx.resolve_item(ing)
+        return ({"item": r}, True) if r else (None, False)
     if isinstance(ing, dict):
+        if "tag" in ing:
+            t = ctx.resolve_tag(str(ing["tag"]))
+            return ({"tag": t}, True) if t else (None, False)
         if "item" in ing:
             item = ing["item"]
             if item == "minecraft:air":
-                return None
-            if "tag" in ing:
-                return {"tag": ing["tag"]}
-            return {"item": java_id(item)}
-        if "tag" in ing:
-            return {"tag": ing["tag"]}
-    return None
+                return None, True
+            data = ing.get("data", 0)
+            if item == "minecraft:bed":
+                if isinstance(data, int) and 0 <= data < 16:
+                    item = f"minecraft:{BED_COLORS[data]}_bed"
+                else:
+                    return None, False
+            r = ctx.resolve_item(item)
+            return ({"item": r}, True) if r else (None, False)
+    return None, False
 
 
 def result_parts(res):
@@ -360,72 +663,151 @@ def result_parts(res):
     if isinstance(res, str):
         return res, 1
     if isinstance(res, dict) and "item" in res:
-        return res["item"], int(res.get("count", 1))
+        try:
+            return res["item"], int(res.get("count", 1))
+        except (TypeError, ValueError):
+            return res["item"], 1
     return None, 1
 
 
-def convert_recipe(kind: str, body: dict, target: str):
-    """Return a Java recipe dict or None if it cannot be converted safely."""
+def _result(item: str, count: int, target: str):
+    return {"id": item, "count": count} if target == "neoforge" else {"item": item, "count": count}
+
+
+def convert_recipe(kind: str, body: dict, target: str, ctx: RecipeContext | None = None):
+    """Return a Java recipe dict or None if it cannot be converted safely.
+
+    When ctx is given, every ingredient/result id is validated against vanilla + registered
+    corecraft ids; failures set ctx.reasons['last'].
+    """
+    def fail(reason):
+        if ctx is not None:
+            ctx.reasons["last"] = reason
+        return None
+
+    def resolve_result(res):
+        item, count = result_parts(res)
+        if item is None:
+            return None, 0, "missing result"
+        if ctx is None:
+            return java_id(item), count, None
+        r = ctx.resolve_item(item)
+        if r is None:
+            return None, 0, f"unresolvable result {item}"
+        return r, count, None
+
+    def conv_ing(ing):
+        if ctx is None:
+            if isinstance(ing, str):
+                return ({"item": java_id(ing)} if ing != "minecraft:air" else None), True
+            if isinstance(ing, dict):
+                if "tag" in ing and "item" not in ing:
+                    return {"tag": ing["tag"]}, True
+                if "item" in ing:
+                    return (None if ing["item"] == "minecraft:air" else {"item": java_id(ing["item"])}), True
+            return None, False
+        return ingredient_to_java(ing, ctx)
+
     if kind == "shaped":
         pattern = body.get("pattern")
         key = body.get("key", {})
         if not isinstance(pattern, list) or not pattern or not isinstance(key, dict):
-            return None
+            return fail("invalid shaped pattern")
+        pattern = [str(row) for row in pattern]
+        if len(pattern) > 3 or any(len(row) > 3 for row in pattern):
+            return fail("shaped pattern larger than 3x3")
+        width = max(len(row) for row in pattern)
+        pattern = [row.ljust(width) for row in pattern]
         jkey = {}
         for sym, ing in key.items():
-            conv = ingredient_to_java(ing)
+            conv, ok = conv_ing(ing)
+            if not ok:
+                return fail(f"unresolvable ingredient {json.dumps(ing, sort_keys=True)}")
             if conv is not None:
                 jkey[sym] = conv
-        item, count = result_parts(body.get("result"))
-        if item is None:
-            return None
-        result = {"id": java_id(item), "count": count} if target == "neoforge" else {"item": java_id(item), "count": count}
-        return {"type": "minecraft:crafting_shaped", "category": "misc", "pattern": pattern, "key": jkey, "result": result}
+        used = set("".join(pattern)) - {" "}
+        if not used <= set(jkey):
+            return fail("pattern references undefined or empty key " + "".join(sorted(used - set(jkey))))
+        jkey = {k: v for k, v in jkey.items() if k in used}
+        item, count, err = resolve_result(body.get("result"))
+        if err:
+            return fail(err)
+        return {"type": "minecraft:crafting_shaped", "category": "misc", "pattern": pattern, "key": jkey,
+                "result": _result(item, count, target)}
     if kind == "shapeless":
         ings = body.get("ingredients")
         if not isinstance(ings, list):
-            return None
+            return fail("invalid shapeless ingredients")
         jings = []
         for ing in ings:
-            conv = ingredient_to_java(ing)
+            conv, ok = conv_ing(ing)
+            if not ok:
+                return fail(f"unresolvable ingredient {json.dumps(ing, sort_keys=True)}")
             if conv is None:
                 continue
             count = ing.get("count", 1) if isinstance(ing, dict) else 1
-            jings.extend([conv] * max(1, int(count)))
-        item, count = result_parts(body.get("result"))
-        if item is None or not jings:
-            return None
-        result = {"id": java_id(item), "count": count} if target == "neoforge" else {"item": java_id(item), "count": count}
-        return {"type": "minecraft:crafting_shapeless", "category": "misc", "ingredients": jings, "result": result}
+            try:
+                count = int(count)
+            except (TypeError, ValueError):
+                count = 1
+            jings.extend([conv] * max(1, count))
+        item, count, err = resolve_result(body.get("result"))
+        if err:
+            return fail(err)
+        if not jings or len(jings) > 9:
+            return fail("shapeless ingredient count out of range")
+        return {"type": "minecraft:crafting_shapeless", "category": "misc", "ingredients": jings,
+                "result": _result(item, count, target)}
     if kind == "furnace":
-        ing = ingredient_to_java(body.get("input"))
-        item, _ = result_parts(body.get("output"))
-        if ing is None or item is None:
-            return None
-        result = java_id(item) if target == "neoforge" else {"item": java_id(item)}
-        return {"type": "minecraft:smelting", "category": "misc", "ingredient": ing, "result": result, "experience": 0.1, "cookingtime": 200}
-    return None
+        conv, ok = conv_ing(body.get("input"))
+        if not ok or conv is None:
+            return fail(f"unresolvable furnace input {json.dumps(body.get('input'), sort_keys=True)}")
+        item, _, err = resolve_result(body.get("output"))
+        if err:
+            return fail(err)
+        tags = body.get("tags") or []
+        blasting = "blast_furnace" in tags and "furnace" not in tags
+        # 1.21 recipe results are item stacks ({"id": ..., "count": ...}); 1.20.1 uses {"item": ...}.
+        result = {"id": item, "count": 1} if target == "neoforge" else {"item": item}
+        return {"type": "minecraft:blasting" if blasting else "minecraft:smelting", "category": "misc",
+                "ingredient": conv, "result": result, "experience": 0.1, "cookingtime": 100 if blasting else 200}
+    if kind == "smithing":
+        if "template" not in body or "base" not in body or "addition" not in body:
+            return fail("smithing trim or incomplete smithing recipe")
+        parts = {}
+        for fld in ("template", "base", "addition"):
+            conv, ok = conv_ing(body.get(fld))
+            if not ok or conv is None:
+                return fail(f"unresolvable smithing {fld} {json.dumps(body.get(fld), sort_keys=True)}")
+            parts[fld] = conv
+        item, _, err = resolve_result(body.get("result"))
+        if err:
+            return fail(err)
+        result = {"id": item} if target == "neoforge" else {"item": item}
+        return {"type": "minecraft:smithing_transform", **parts, "result": result}
+    return fail(f"unsupported recipe kind {kind}")
 
 
 # --------------------------------------------------------------------------- main pipeline
 
-def run_import(bp_src: Path, rp_src: Path | None, out: Path) -> dict:
+def run_import(bp_src, rp_src=None, out: Path = None, install: bool = False) -> dict:
+    bps_in = bp_src if isinstance(bp_src, (list, tuple)) else ([bp_src] if bp_src else [])
+    rps_in = rp_src if isinstance(rp_src, (list, tuple)) else ([rp_src] if rp_src else [])
     mat = Materialized()
     try:
-        bp_roots_all = mat.resolve(bp_src)
-        rp_roots_all = mat.resolve(rp_src) if rp_src else []
-        bps = [p for p in bp_roots_all if pack_kind(p) == "bp"]
-        rps = [p for p in bp_roots_all if pack_kind(p) == "rp"]
-        for p in rp_roots_all:
-            (rps if pack_kind(p) == "rp" else bps).append(p)
+        bps: list[Path] = []
+        rps: list[Path] = []
+        for src in list(bps_in) + list(rps_in):
+            for p in mat.resolve(Path(src)):
+                (rps if pack_kind(p) == "rp" else bps).append(p)
         if not bps and not rps:
             raise ImportError_("no behavior or resource pack found in the given inputs")
-        return _import(bps, rps, Path(out))
+        return _import(bps, rps, Path(out), install)
     finally:
         mat.close()
 
 
-def _import(bps: list[Path], rps: list[Path], out: Path) -> dict:
+def _import(bps: list[Path], rps: list[Path], out: Path, install: bool = False) -> dict:
     warnings: list[str] = []
     blocks: dict[str, dict] = {}
     items: dict[str, dict] = {}
@@ -433,6 +815,7 @@ def _import(bps: list[Path], rps: list[Path], out: Path) -> dict:
     recipes: dict[str, dict] = {}
     loot: dict[str, dict] = {}
     skipped_vanilla = {"blocks": 0, "items": 0, "entities": 0}
+    duplicates = {"blocks": 0, "items": 0, "entities": 0, "recipes": 0}
 
     for bp in bps:
         for f in iter_json_files(bp, "blocks"):
@@ -447,7 +830,10 @@ def _import(bps: list[Path], rps: list[Path], out: Path) -> dict:
             if not is_custom(ident):
                 skipped_vanilla["blocks"] += 1
                 continue
-            blocks.setdefault(ident, {"texture_key": block_texture_key(data), "source": f.relative_to(bp).as_posix()})
+            if ident in blocks:
+                duplicates["blocks"] += 1
+                continue
+            blocks[ident] = {"data": data, "texture_key": block_texture_key(data), "source": f.relative_to(bp).as_posix()}
         for f in iter_json_files(bp, "items"):
             try:
                 data = read_json(f)
@@ -460,7 +846,10 @@ def _import(bps: list[Path], rps: list[Path], out: Path) -> dict:
             if not is_custom(ident):
                 skipped_vanilla["items"] += 1
                 continue
-            items.setdefault(ident, {"texture_key": item_texture_key(data), "source": f.relative_to(bp).as_posix()})
+            if ident in items:
+                duplicates["items"] += 1
+                continue
+            items[ident] = {"data": data, "texture_key": item_texture_key(data), "source": f.relative_to(bp).as_posix()}
         for f in iter_json_files(bp, "entities"):
             try:
                 data = read_json(f)
@@ -473,7 +862,10 @@ def _import(bps: list[Path], rps: list[Path], out: Path) -> dict:
             if not is_custom(ident):
                 skipped_vanilla["entities"] += 1
                 continue
-            entities.setdefault(ident, {"source": f.relative_to(bp).as_posix()})
+            if ident in entities:
+                duplicates["entities"] += 1
+                continue
+            entities[ident] = {"source": f.relative_to(bp).as_posix()}
         for f in iter_json_files(bp, "recipes"):
             try:
                 data = read_json(f)
@@ -485,7 +877,11 @@ def _import(bps: list[Path], rps: list[Path], out: Path) -> dict:
             for key, kind in RECIPE_KEYS.items():
                 if key in data and isinstance(data[key], dict):
                     ident = identifier_of(data, key) or f.relative_to(bp).as_posix()
-                    recipes.setdefault(ident, {"kind": kind, "body": data[key], "raw": data, "rel": f.relative_to(bp / "recipes").as_posix()})
+                    if ident in recipes:
+                        duplicates["recipes"] += 1
+                    else:
+                        recipes[ident] = {"kind": kind, "body": data[key], "raw": data,
+                                          "rel": f.relative_to(bp / "recipes").as_posix()}
                     break
         base = bp / "loot_tables"
         if base.is_dir():
@@ -493,13 +889,22 @@ def _import(bps: list[Path], rps: list[Path], out: Path) -> dict:
                 rel = f.relative_to(base).as_posix()
                 loot.setdefault(rel, {"path": f})
 
-    terrain = {}
-    item_atlas = {}
+    terrain: dict[str, str] = {}
+    item_atlas: dict[str, str] = {}
+    blocks_json: dict[str, dict] = {}
     for rp in rps:
         for k, v in load_texture_atlas(rp, "terrain_texture.json").items():
             terrain.setdefault(k, v)
         for k, v in load_texture_atlas(rp, "item_texture.json").items():
             item_atlas.setdefault(k, v)
+        bj = rp / "blocks.json"
+        if bj.is_file():
+            try:
+                for k, v in read_json(bj).items():
+                    if isinstance(v, dict):
+                        blocks_json.setdefault(k, v)
+            except Exception as e:
+                warnings.append(f"unreadable blocks.json in {rp.name}: {e}")
 
     def find_texture(rel: str | None) -> Path | None:
         if not rel:
@@ -514,6 +919,42 @@ def _import(bps: list[Path], rps: list[Path], out: Path) -> dict:
                 return cand
         return None
 
+    def vanilla_texture(key: str | None, prefer: str) -> str | None:
+        if not key:
+            return None
+        short = key.split(":", 1)[1] if ":" in key else key
+        short = short.split("/")[-1]
+        if short in VANILLA_TEXTURE_ALIASES:
+            return "minecraft:" + VANILLA_TEXTURE_ALIASES[short]
+        for cand in (short, re.sub(r"_(side|top|bottom)$", "", short)):
+            for folder in (prefer, "item" if prefer == "block" else "block"):
+                if f"{folder}/{cand}" in VANILLA_TEXTURES:
+                    return f"minecraft:{folder}/{cand}"
+        return None
+
+    def resolve(key: str | None, atlas: dict[str, str], prefer: str):
+        """Return ('file', Path) | ('vanilla', ref) | (None, None)."""
+        if not key:
+            return None, None
+        rel = atlas.get(key)
+        if rel is None:
+            rel = key if "/" in key else (f"textures/blocks/{key}" if prefer == "block" else f"textures/items/{key}")
+        src = find_texture(rel)
+        if src is not None and src.suffix.lower() == ".png":
+            return "file", src
+        if src is not None:
+            warnings.append(f"texture {src.name} is {src.suffix}; Java needs PNG, skipped")
+        v = vanilla_texture(key, prefer)
+        if v:
+            return "vanilla", v
+        # Cross-atlas fallback (block textures referenced by items and vice versa).
+        other = item_atlas if atlas is terrain else terrain
+        if key in other:
+            src = find_texture(other[key])
+            if src is not None and src.suffix.lower() == ".png":
+                return "file", src
+        return None, None
+
     gen = out / "generated" / "bedrock-import"
     assets = gen / "assets" / JAVA_NAMESPACE
     written: list[Path] = []
@@ -525,59 +966,113 @@ def _import(bps: list[Path], rps: list[Path], out: Path) -> dict:
             changed += 1
         written.append(path)
 
-    def emit_texture(src: Path, dest: Path) -> bool:
-        if src.suffix.lower() != ".png":
-            warnings.append(f"texture {src.name} is {src.suffix}; Java needs PNG, skipped")
-            return False
-        emit(dest, src.read_bytes())
-        return True
+    # Detect Java path collisions after sanitization/namespace mapping.
+    def unique_paths(idents, kind):
+        seen: dict[str, str] = {}
+        for ident in sorted(idents):
+            p = split_identifier(java_id(ident))[1]
+            if p in seen:
+                warnings.append(f"{kind} {ident} collides with {seen[p]} as corecraft:{p}; skipped")
+                continue
+            seen[p] = ident
+        return set(seen.values())
 
-    block_paths = {split_identifier(java_id(i))[1] for i in blocks}
+    block_ids = unique_paths(blocks, "block")
+    item_ids = unique_paths(items, "item")
+    block_paths = {split_identifier(java_id(i))[1] for i in block_ids}
+
+    block_texture_refs: dict[str, str | None] = {}
     block_entries = []
     blocks_with_texture = 0
-    for ident in sorted(blocks):
-        _, path = split_identifier(ident)
+    blocks_vanilla_texture = 0
+    textures_copied = 0
+    for ident in sorted(block_ids):
         jid = java_id(ident)
         jns, jpath = split_identifier(jid)
         info = blocks[ident]
-        key = info["texture_key"]
-        rel = terrain.get(key, key if key and "/" in key else (f"textures/blocks/{key}" if key else None))
-        src = find_texture(rel)
+        key = info["texture_key"] or blocks_json_texture_key(blocks_json.get(ident))
+        kind, src = resolve(key, terrain, "block")
         entry = {"id": jpath, "bedrock_identifier": ident, "java_id": jid}
-        if src is not None and emit_texture(src, assets / "textures" / "block" / f"{jpath}.png"):
+        entry.update(block_properties(info["data"]))
+        if kind == "file":
+            emit(assets / "textures" / "block" / f"{jpath}.png", src.read_bytes())
+            textures_copied += 1
             blocks_with_texture += 1
-            entry["texture"] = f"{jns}:block/{jpath}"
+            ref = f"{jns}:block/{jpath}"
+        elif kind == "vanilla":
+            blocks_vanilla_texture += 1
+            ref = src
         else:
-            entry["texture"] = None
-        tex_ref = entry["texture"] or f"{jns}:block/{jpath}"
+            ref = None
+            if key:
+                warnings.append(f"block {ident}: texture key {key} not resolved")
+        block_texture_refs[jpath] = ref
+        entry["texture"] = ref
+        geo = entry.get("geometry") or ""
+        if ref is None:
+            model = {"parent": "minecraft:block/cube_all", "textures": {"all": "minecraft:block/stone"}}
+        elif "cross" in geo:
+            model = {"parent": "minecraft:block/cross", "textures": {"cross": ref}}
+        else:
+            model = {"parent": "minecraft:block/cube_all", "textures": {"all": ref}}
         emit(assets / "blockstates" / f"{jpath}.json", dump_json({"variants": {"": {"model": f"{jns}:block/{jpath}"}}}))
-        emit(assets / "models" / "block" / f"{jpath}.json", dump_json({"parent": "minecraft:block/cube_all", "textures": {"all": tex_ref}}))
+        emit(assets / "models" / "block" / f"{jpath}.json", dump_json(model))
         emit(assets / "models" / "item" / f"{jpath}.json", dump_json({"parent": f"{jns}:block/{jpath}"}))
         block_entries.append(entry)
 
     item_entries = []
     items_with_texture = 0
-    for ident in sorted(items):
-        _, path = split_identifier(ident)
+    items_vanilla_texture = 0
+    weapons = 0
+    for ident in sorted(item_ids):
         jid = java_id(ident)
         jns, jpath = split_identifier(jid)
-        key = items[ident]["texture_key"]
-        rel = item_atlas.get(key, key if key and "/" in key else (f"textures/items/{key}" if key else None))
-        src = find_texture(rel)
+        info = items[ident]
+        props = item_properties(info["data"])
+        key = info["texture_key"]
+        kind, src = resolve(key, item_atlas, "item")
+        if kind is None and props.get("block_placer"):
+            placed = split_identifier(java_id(props["block_placer"]))[1]
+            ref = block_texture_refs.get(placed)
+            if ref:
+                kind, src = "blockref", ref
         entry = {"id": jpath, "bedrock_identifier": ident, "java_id": jid}
-        if src is not None and emit_texture(src, assets / "textures" / "item" / f"{jpath}.png"):
+        entry.update(props)
+        entry["block_item"] = jpath in block_paths
+        archetype = weapon_archetype(jpath, props)
+        if archetype and not entry["block_item"]:
+            entry["weapon"] = archetype
+            weapons += 1
+        if kind == "file":
+            emit(assets / "textures" / "item" / f"{jpath}.png", src.read_bytes())
+            textures_copied += 1
             items_with_texture += 1
-            entry["texture"] = f"{jns}:item/{jpath}"
+            ref = f"{jns}:item/{jpath}"
+        elif kind == "vanilla":
+            items_vanilla_texture += 1
+            ref = src
+        elif kind == "blockref":
+            items_with_texture += 1
+            ref = src
         else:
-            entry["texture"] = None
-        if jpath not in block_paths:
-            tex_ref = entry["texture"] or f"{jns}:item/{jpath}"
-            emit(assets / "models" / "item" / f"{jpath}.json", dump_json({"parent": "minecraft:item/generated", "textures": {"layer0": tex_ref}}))
+            ref = None
+            if key:
+                warnings.append(f"item {ident}: texture key {key} not resolved")
+        entry["texture"] = ref
+        if not entry["block_item"]:
+            if kind == "blockref":
+                placed = split_identifier(java_id(props["block_placer"]))[1]
+                model = {"parent": f"{jns}:block/{placed}"}
+            else:
+                model = {"parent": "minecraft:item/generated", "textures": {"layer0": ref or "minecraft:item/barrier"}}
+            emit(assets / "models" / "item" / f"{jpath}.json", dump_json(model))
         item_entries.append(entry)
 
-    entity_entries = [{"id": split_identifier(java_id(i))[1], "bedrock_identifier": i, "java_id": java_id(i)} for i in sorted(entities)]
+    block_entries.sort(key=lambda e: e["id"])
+    item_entries.sort(key=lambda e: e["id"])
+    entity_entries = sorted(({"id": split_identifier(java_id(i))[1], "bedrock_identifier": i, "java_id": java_id(i)}
+                             for i in entities), key=lambda e: e["id"])
 
-    # Lang: BP first, RP overrides.
     merged_lang: dict[str, str] = {}
     lang_sources = 0
     for pack in bps + rps:
@@ -589,51 +1084,55 @@ def _import(bps: list[Path], rps: list[Path], out: Path) -> dict:
     if java_lang:
         emit(assets / "lang" / "en_us.json", dump_json(java_lang))
 
-    # Recipes
+    known_custom = {e["java_id"] for e in block_entries} | {e["java_id"] for e in item_entries} | {"corecraft:ruby"}
+    ctx = RecipeContext(known_custom)
     recipe_entries = []
     converted = 0
     unconverted = 0
+    skipped_recipes: list[dict] = []
+    used_recipe_paths: set[str] = set()
     for ident in sorted(recipes):
         r = recipes[ident]
         _, path = split_identifier(ident) if ":" in ident else ("", ident)
-        safe_path = re.sub(r"[^a-z0-9_./-]", "_", path.lower())
+        safe_path = sanitize_path(path)
+        if safe_path in used_recipe_paths:
+            safe_path = f"{safe_path}_{len(used_recipe_paths)}"
+        used_recipe_paths.add(safe_path)
         emit(gen / "bedrock" / "recipes" / r["rel"], dump_json(r["raw"]))
         outs = {}
-        for target, folder in (("forge", "recipes"), ("neoforge", "recipe")):
-            conv = convert_recipe(r["kind"], r["body"], target)
+        reason = None
+        for target, folder_loader, folder, _loot in LOADER_TARGETS:
+            ctx.reasons.pop("last", None)
+            conv = convert_recipe(r["kind"], r["body"], target, ctx)
             if conv is not None:
-                emit(gen / f"{target}-{'1.20.1' if target == 'forge' else '1.21.1'}" / "data" / JAVA_NAMESPACE / folder / f"{safe_path}.json", dump_json(conv))
+                emit(gen / folder_loader / "data" / JAVA_NAMESPACE / folder / f"{safe_path}.json", dump_json(conv))
                 outs[target] = True
+            else:
+                reason = ctx.reasons.get("last", reason)
         if outs:
             converted += 1
         else:
             unconverted += 1
+            skipped_recipes.append({"id": ident, "kind": r["kind"], "reason": reason or "unsupported"})
         recipe_entries.append({"id": safe_path, "bedrock_identifier": ident, "kind": r["kind"], "converted": bool(outs)})
 
     loot_entries = []
     for rel in sorted(loot):
-        src = loot[rel]["path"]
-        data = src.read_bytes()
+        # Bedrock loot tables are kept verbatim for traceability only; their schema differs from Java's
+        # and they are not installed into the loader data packs.
+        data = loot[rel]["path"].read_bytes()
         emit(gen / "bedrock" / "loot_tables" / rel, data)
         emit(gen / "forge-1.20.1" / "data" / JAVA_NAMESPACE / "loot_tables" / rel, data)
         emit(gen / "neoforge-1.21.1" / "data" / JAVA_NAMESPACE / "loot_table" / rel, data)
         loot_entries.append(rel)
-
-    # Copy remaining RP textures verbatim for later manual mapping (deterministic order).
-    copied_textures = 0
-    for rp in rps:
-        base = rp / "textures"
-        if base.is_dir():
-            for f in sorted(base.rglob("*.png")):
-                rel = f.relative_to(base).as_posix()
-                emit(gen / "bedrock" / "textures" / rel, f.read_bytes())
-                copied_textures += 1
 
     identifiers = {
         "schema_version": SCHEMA_VERSION,
         "namespace": JAVA_NAMESPACE,
         "bedrock_namespace": BEDROCK_NAMESPACE,
         "source": {"behavior_packs": len(bps), "resource_packs": len(rps)},
+        "counts": {"blocks": len(block_entries), "items": len(item_entries), "entities": len(entity_entries),
+                   "recipes": len(recipe_entries), "recipes_converted": converted},
         "blocks": block_entries,
         "items": item_entries,
         "entities": entity_entries,
@@ -643,18 +1142,28 @@ def _import(bps: list[Path], rps: list[Path], out: Path) -> dict:
     emit(out / "data" / "identifiers.json", dump_json(identifiers))
     emit(gen / "data" / "identifiers.json", dump_json(identifiers))
 
+    installed = 0
+    if install:
+        installed = _install(out, gen, identifiers, assets)
+
     coverage = {
         "schema_version": SCHEMA_VERSION,
         "behavior_packs": len(bps),
         "resource_packs": len(rps),
-        "blocks": {"found": len(block_entries), "with_texture": blocks_with_texture, "models_generated": len(block_entries)},
-        "items": {"found": len(item_entries), "with_texture": items_with_texture},
+        "blocks": {"found": len(block_entries), "with_texture": blocks_with_texture,
+                   "vanilla_texture": blocks_vanilla_texture, "models_generated": len(block_entries)},
+        "items": {"found": len(item_entries), "with_texture": items_with_texture,
+                  "vanilla_texture": items_vanilla_texture, "weapons": weapons,
+                  "block_items": sum(1 for e in item_entries if e["block_item"])},
         "entities": {"found": len(entity_entries)},
         "recipes": {"found": len(recipe_entries), "converted": converted, "unconverted": unconverted},
-        "loot_tables": {"found": len(loot_entries)},
+        "skipped_recipes": skipped_recipes,
+        "loot_tables": {"found": len(loot_entries), "installed": 0},
         "lang": {"files": lang_sources, "java_entries": len(java_lang)},
-        "textures_copied": copied_textures,
+        "textures_copied": textures_copied,
+        "duplicates_skipped": duplicates,
         "skipped_vanilla_overrides": skipped_vanilla,
+        "installed_files": installed,
         "warnings": sorted(warnings),
     }
     emit(gen / "coverage.json", dump_json(coverage))
@@ -663,35 +1172,83 @@ def _import(bps: list[Path], rps: list[Path], out: Path) -> dict:
     return coverage
 
 
+def _install(out: Path, gen: Path, identifiers: dict, assets: Path) -> int:
+    count = 0
+    for target, loader, recipe_folder, _loot in LOADER_TARGETS:
+        root = out / loader / "src" / "main" / "resources"
+        if not root.is_dir():
+            continue
+        dst_assets = root / "assets" / JAVA_NAMESPACE
+        for sub in ("blockstates", "models", "textures/block", "textures/item"):
+            src = assets / sub
+            if not src.is_dir():
+                continue
+            for f in sorted(src.rglob("*")):
+                if f.is_file():
+                    dest = dst_assets / sub / f.relative_to(src)
+                    if dest.exists() and sub in ("blockstates",) and f.name in {"acacia_chair.json", "acacia_candle_stand.json"}:
+                        continue
+                    if write_if_changed(dest, f.read_bytes()):
+                        pass
+                    count += 1
+        lang_src = assets / "lang" / "en_us.json"
+        lang_dst = dst_assets / "lang" / "en_us.json"
+        if lang_src.is_file():
+            merged = json.loads(lang_src.read_text(encoding="utf-8"))
+            if lang_dst.is_file():
+                merged.update(json.loads(lang_dst.read_text(encoding="utf-8")))
+            write_if_changed(lang_dst, dump_json(merged))
+            count += 1
+        rec_src = gen / loader / "data" / JAVA_NAMESPACE / recipe_folder
+        if rec_src.is_dir():
+            for f in sorted(rec_src.rglob("*.json")):
+                write_if_changed(root / "data" / JAVA_NAMESPACE / recipe_folder / f.relative_to(rec_src), f.read_bytes())
+                count += 1
+        write_if_changed(root / "data" / JAVA_NAMESPACE / "identifiers.json", dump_json(identifiers))
+        count += 1
+    return count
+
+
 def print_summary(c: dict) -> None:
     print("Core Craft Bedrock import summary")
     print(f"  packs:            {c['behavior_packs']} behavior, {c['resource_packs']} resource")
     b = c["blocks"]
-    print(f"  blocks:           {b['found']} found, {b['with_texture']} with texture, {b['models_generated']} blockstate/model sets generated")
-    print(f"  items:            {c['items']['found']} found, {c['items']['with_texture']} with texture")
+    print(f"  blocks:           {b['found']} found, {b['with_texture']} with pack texture, {b['vanilla_texture']} vanilla texture, {b['models_generated']} blockstate/model sets generated")
+    i = c["items"]
+    print(f"  items:            {i['found']} found, {i['with_texture']} with texture, {i['vanilla_texture']} vanilla texture, {i['block_items']} block items, {i['weapons']} secondary-attack weapons")
     print(f"  entities:         {c['entities']['found']} found")
     r = c["recipes"]
-    print(f"  recipes:          {r['found']} found, {r['converted']} converted to Java, {r['unconverted']} kept verbatim only")
-    print(f"  loot tables:      {c['loot_tables']['found']} found")
+    print(f"  recipes:          {r['found']} found, {r['converted']} converted to Java, {r['unconverted']} skipped")
+    for s in c["skipped_recipes"]:
+        print(f"    - skipped {s['id']} ({s['kind']}): {s['reason']}")
+    print(f"  loot tables:      {c['loot_tables']['found']} found (kept verbatim, not installed)")
     print(f"  lang:             {c['lang']['files']} en_US.lang files merged, {c['lang']['java_entries']} Java lang entries")
-    print(f"  textures copied:  {c['textures_copied']}")
+    print(f"  textures copied:  {c['textures_copied']} referenced PNG textures")
+    print(f"  duplicates skipped: {c['duplicates_skipped']}")
     print(f"  vanilla overrides skipped: {c['skipped_vanilla_overrides']}")
+    print(f"  installed files:  {c['installed_files']}")
     print(f"  files:            {c['_files_written']} output files, {c['_files_changed']} changed this run")
     if c["warnings"]:
         print(f"  warnings ({len(c['warnings'])}):")
-        for w in c["warnings"][:50]:
+        for w in c["warnings"][:60]:
             print(f"    - {w}")
 
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--bp", type=Path, required=True, help="Bedrock behavior pack directory, .zip, .mcpack or .mcaddon")
-    p.add_argument("--rp", type=Path, default=None, help="Optional Bedrock resource pack directory, .zip or .mcpack")
+    p.add_argument("--bp", type=Path, action="append", default=[], help="Bedrock behavior pack (repeatable)")
+    p.add_argument("--rp", type=Path, action="append", default=[], help="Bedrock resource pack (repeatable)")
+    p.add_argument("--mcaddon", type=Path, action="append", default=[], help="Bedrock .mcaddon containing BP+RP (repeatable)")
     p.add_argument("--out", type=Path, required=True, help="Repository root to write data/ and generated/ into")
+    p.add_argument("--install", action="store_true", help="Copy generated content into both loader resource trees")
     p.add_argument("--json", action="store_true", help="Print the coverage report as JSON instead of text")
     args = p.parse_args(argv)
+    inputs_bp = list(args.bp) + list(args.mcaddon)
+    if not inputs_bp and not args.rp:
+        print("error: at least one --bp, --rp or --mcaddon input is required", file=sys.stderr)
+        return 2
     try:
-        coverage = run_import(args.bp, args.rp, args.out)
+        coverage = run_import(inputs_bp, list(args.rp), args.out, install=args.install)
     except ImportError_ as e:
         print(f"error: {e}", file=sys.stderr)
         return 2

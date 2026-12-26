@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:yellow_jungle_plant"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "minecraft:yellow_dye"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

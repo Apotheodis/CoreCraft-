@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:snowy_ice_bricks"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:snowy_ice_bricks_wall"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

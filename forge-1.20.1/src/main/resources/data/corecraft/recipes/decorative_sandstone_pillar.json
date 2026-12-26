@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:sandstone"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:decorative_sandstone_pillar"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

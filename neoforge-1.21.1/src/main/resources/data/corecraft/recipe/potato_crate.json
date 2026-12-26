@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "minecraft:potato"
+    }
+  },
+  "pattern": [
+    "***",
+    "***",
+    "***"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:potato_crate"
+  },
+  "type": "minecraft:crafting_shaped"
+}

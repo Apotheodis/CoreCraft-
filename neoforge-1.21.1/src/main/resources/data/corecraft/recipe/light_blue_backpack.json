@@ -1,0 +1,24 @@
+{
+  "category": "misc",
+  "key": {
+    "&": {
+      "item": "minecraft:light_blue_dye"
+    },
+    "*": {
+      "item": "minecraft:leather"
+    },
+    "C": {
+      "item": "minecraft:chest"
+    }
+  },
+  "pattern": [
+    "*&*",
+    "*C*",
+    "***"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:light_blue_backpack"
+  },
+  "type": "minecraft:crafting_shaped"
+}

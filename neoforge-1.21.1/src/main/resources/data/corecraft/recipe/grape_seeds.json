@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:grape"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:grape_seeds"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

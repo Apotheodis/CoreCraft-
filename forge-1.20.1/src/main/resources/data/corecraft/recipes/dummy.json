@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "minecraft:stick"
+    },
+    "H": {
+      "item": "minecraft:hay_block"
+    }
+  },
+  "pattern": [
+    " H ",
+    "*H*",
+    " * "
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:dummy"
+  },
+  "type": "minecraft:crafting_shaped"
+}

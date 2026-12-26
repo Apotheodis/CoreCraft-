@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "corecraft:item/adventure_3_4_quest"
+  }
+}

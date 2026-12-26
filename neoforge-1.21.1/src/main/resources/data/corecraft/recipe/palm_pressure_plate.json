@@ -1,0 +1,16 @@
+{
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "corecraft:palm_planks"
+    }
+  },
+  "pattern": [
+    "AA"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:palm_pressure_plate"
+  },
+  "type": "minecraft:crafting_shaped"
+}

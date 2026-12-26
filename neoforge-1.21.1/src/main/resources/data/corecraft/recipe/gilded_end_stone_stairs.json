@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "corecraft:gilded_end_stone"
+    }
+  },
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "result": {
+    "count": 4,
+    "id": "corecraft:gilded_end_stone_stairs"
+  },
+  "type": "minecraft:crafting_shaped"
+}

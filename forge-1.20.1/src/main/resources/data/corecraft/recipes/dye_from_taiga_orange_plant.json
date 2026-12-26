@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:taiga_orange_plant"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "minecraft:orange_dye"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

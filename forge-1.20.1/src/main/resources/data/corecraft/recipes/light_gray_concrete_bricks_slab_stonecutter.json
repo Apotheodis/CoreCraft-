@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:light_gray_concrete_bricks"
+    }
+  ],
+  "result": {
+    "count": 2,
+    "item": "corecraft:light_gray_concrete_bricks_slab"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

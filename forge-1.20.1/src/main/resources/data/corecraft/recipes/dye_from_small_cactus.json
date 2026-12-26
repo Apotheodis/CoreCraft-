@@ -1,0 +1,12 @@
+{
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 0.1,
+  "ingredient": {
+    "item": "corecraft:small_cactus"
+  },
+  "result": {
+    "item": "minecraft:green_dye"
+  },
+  "type": "minecraft:smelting"
+}

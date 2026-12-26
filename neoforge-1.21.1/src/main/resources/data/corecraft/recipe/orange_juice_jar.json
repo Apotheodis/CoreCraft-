@@ -1,0 +1,27 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "corecraft:orange"
+    },
+    "&": {
+      "item": "corecraft:orange"
+    },
+    "*": {
+      "item": "corecraft:orange"
+    },
+    "J": {
+      "item": "corecraft:jar"
+    }
+  },
+  "pattern": [
+    "&&&",
+    "***",
+    "#J#"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:orange_juice_jar"
+  },
+  "type": "minecraft:crafting_shaped"
+}

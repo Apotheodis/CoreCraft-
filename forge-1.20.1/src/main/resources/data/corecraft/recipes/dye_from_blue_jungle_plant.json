@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:blue_jungle_plant"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "minecraft:light_blue_dye"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

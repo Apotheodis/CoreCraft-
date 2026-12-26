@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "&": {
+      "item": "minecraft:gold_block"
+    },
+    "*": {
+      "item": "minecraft:gold_ingot"
+    }
+  },
+  "pattern": [
+    "   ",
+    " * ",
+    " & "
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:gold_candle_stand"
+  },
+  "type": "minecraft:crafting_shaped"
+}

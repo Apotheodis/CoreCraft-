@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:rice_crate"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "item": "corecraft:rice"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

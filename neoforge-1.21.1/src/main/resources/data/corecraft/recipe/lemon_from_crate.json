@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:lemon_crate"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "id": "corecraft:lemon"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

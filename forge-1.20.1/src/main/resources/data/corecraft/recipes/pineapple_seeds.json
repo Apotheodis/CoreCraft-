@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:pineapple"
+    }
+  ],
+  "result": {
+    "count": 2,
+    "item": "corecraft:pineapple_seeds"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

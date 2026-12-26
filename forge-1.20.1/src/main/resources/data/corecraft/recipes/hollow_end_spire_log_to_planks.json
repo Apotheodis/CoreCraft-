@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:hollow_end_spire_log"
+    }
+  ],
+  "result": {
+    "count": 2,
+    "item": "corecraft:end_spire_planks"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

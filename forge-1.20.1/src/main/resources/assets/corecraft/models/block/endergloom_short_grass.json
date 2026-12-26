@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "corecraft:block/endergloom_short_grass"
+  }
+}

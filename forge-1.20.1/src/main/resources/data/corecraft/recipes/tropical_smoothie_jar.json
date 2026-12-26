@@ -1,0 +1,27 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "corecraft:cracked_coconut"
+    },
+    "&": {
+      "item": "corecraft:banana"
+    },
+    "*": {
+      "item": "corecraft:pineapple"
+    },
+    "J": {
+      "item": "corecraft:jar"
+    }
+  },
+  "pattern": [
+    "&&&",
+    "***",
+    "#J#"
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:tropical_smoothie_jar"
+  },
+  "type": "minecraft:crafting_shaped"
+}

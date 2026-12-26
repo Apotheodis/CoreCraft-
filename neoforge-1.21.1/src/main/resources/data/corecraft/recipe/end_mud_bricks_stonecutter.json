@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:end_mud"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:end_mud_bricks"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

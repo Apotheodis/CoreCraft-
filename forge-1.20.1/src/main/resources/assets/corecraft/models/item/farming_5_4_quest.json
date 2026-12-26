@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "corecraft:item/farming_5_4_quest"
+  }
+}

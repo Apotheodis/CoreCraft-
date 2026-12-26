@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "minecraft:iron_ingot"
+    },
+    "A": {
+      "item": "minecraft:iron_axe"
+    }
+  },
+  "pattern": [
+    "*A*"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:iron_battle_axe"
+  },
+  "type": "minecraft:crafting_shaped"
+}

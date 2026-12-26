@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "corecraft:end_mud"
+    }
+  },
+  "pattern": [
+    "**",
+    "**"
+  ],
+  "result": {
+    "count": 4,
+    "id": "corecraft:end_mud_bricks"
+  },
+  "type": "minecraft:crafting_shaped"
+}

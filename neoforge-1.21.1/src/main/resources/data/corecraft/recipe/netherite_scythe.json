@@ -1,0 +1,15 @@
+{
+  "addition": {
+    "item": "minecraft:netherite_ingot"
+  },
+  "base": {
+    "item": "corecraft:diamond_scythe"
+  },
+  "result": {
+    "id": "corecraft:netherite_scythe"
+  },
+  "template": {
+    "item": "minecraft:netherite_upgrade_smithing_template"
+  },
+  "type": "minecraft:smithing_transform"
+}

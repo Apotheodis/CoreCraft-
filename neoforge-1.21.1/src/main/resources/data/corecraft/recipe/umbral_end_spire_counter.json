@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "corecraft:stripped_umbral_end_spire_log"
+    },
+    "*": {
+      "item": "corecraft:umbral_end_spire_planks"
+    }
+  },
+  "pattern": [
+    "   ",
+    " # ",
+    " * "
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:umbral_end_spire_counter"
+  },
+  "type": "minecraft:crafting_shaped"
+}

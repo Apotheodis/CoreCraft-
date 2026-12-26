@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:coconut_crate"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "item": "corecraft:coconut"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

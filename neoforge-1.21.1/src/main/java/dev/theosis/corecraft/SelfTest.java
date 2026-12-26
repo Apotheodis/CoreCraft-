@@ -2,7 +2,9 @@ package dev.theosis.corecraft;
 
 import com.google.gson.JsonParser;
 import dev.theosis.corecraft.config.CoreCraftConfig;
+import dev.theosis.corecraft.data.ContentCatalog;
 import dev.theosis.corecraft.data.IdentifiersSchema;
+import dev.theosis.corecraft.systems.WeaponRules;
 import dev.theosis.corecraft.systems.PortalLogic;
 import dev.theosis.corecraft.systems.QuestRegistry;
 import dev.theosis.corecraft.systems.QuestSavedData;
@@ -13,7 +15,10 @@ import net.minecraft.core.BlockPos;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.Map;
 import java.util.UUID;
 
@@ -34,6 +39,8 @@ public final class SelfTest {
         soldierChecks();
         questChecks(args.length > 1 ? Path.of(args[1]) : Path.of("src", "main", "resources", "data", "corecraft"));
         identifierChecks(args.length > 0 ? Path.of(args[0]) : Path.of("..", "data", "identifiers.json"));
+        contentChecks(args.length > 1 ? Path.of(args[1]) : Path.of("src", "main", "resources", "data", "corecraft"));
+        weaponAndRecruitmentChecks();
         System.out.println("Core Craft selfTest: " + checks + " checks, " + failures + " failures");
         if (failures > 0) {
             System.exit(1);
@@ -315,4 +322,149 @@ public final class SelfTest {
         check(IdentifiersSchema.validate("{\"schema_version\": 1, \"namespace\": \"corecraft\", \"blocks\": [{\"id\": \"a\"}, {\"id\": \"b/c\"}], \"items\": [], \"entities\": [], \"recipes\": [], \"loot_tables\": []}").isEmpty(),
             "identifiers schema accepts sorted ids");
     }
+
+    private static final Pattern JAVA_PATH = Pattern.compile("[a-z0-9_.-]+(/[a-z0-9_.-]+)*");
+
+    private static void contentChecks(Path dataDir) throws Exception {
+        Path resources = dataDir.toAbsolutePath().normalize().getParent().getParent();
+        Path bundled = dataDir.resolve("identifiers.json");
+        check(Files.isRegularFile(bundled), "bundled identifiers.json exists at " + bundled);
+        if (!Files.isRegularFile(bundled)) {
+            return;
+        }
+        ContentCatalog catalog;
+        try (var reader = Files.newBufferedReader(bundled, StandardCharsets.UTF_8)) {
+            catalog = ContentCatalog.parse(reader);
+        }
+        check(!catalog.blocks().isEmpty(), "imported blocks non-empty (" + catalog.blocks().size() + ")");
+        check(!catalog.items().isEmpty(), "imported items non-empty (" + catalog.items().size() + ")");
+        check(catalog.entities() > 0, "cataloged entities non-empty (" + catalog.entities() + ")");
+        check(catalog.recipesConverted() > 0, "converted recipes non-empty (" + catalog.recipesConverted() + "/" + catalog.recipes() + ")");
+        Set<String> blockIds = new HashSet<>();
+        boolean dupBlocks = false;
+        boolean badBlocks = false;
+        for (ContentCatalog.Entry e : catalog.blocks()) {
+            dupBlocks |= !blockIds.add(e.id());
+            badBlocks |= !JAVA_PATH.matcher(e.id()).matches();
+        }
+        Set<String> itemIds = new HashSet<>();
+        boolean dupItems = false;
+        boolean badItems = false;
+        for (ContentCatalog.Entry e : catalog.items()) {
+            dupItems |= !itemIds.add(e.id());
+            badItems |= !JAVA_PATH.matcher(e.id()).matches();
+        }
+        check(!dupBlocks, "zero duplicate imported block ids");
+        check(!dupItems, "zero duplicate imported item ids");
+        check(!badBlocks && !badItems, "all imported ids use valid ResourceLocation characters");
+        boolean overlap = false;
+        for (ContentCatalog.Entry e : catalog.items()) {
+            overlap |= e.blockItem() && !blockIds.contains(e.id());
+        }
+        check(!overlap, "every block-item entry corresponds to an imported block");
+
+        Path assets = resources.resolve("assets").resolve("corecraft");
+        int missingStates = 0;
+        int missingModels = 0;
+        int brokenTextures = 0;
+        List<String> broken = new java.util.ArrayList<>();
+        for (String id : blockIds) {
+            if (!Files.isRegularFile(assets.resolve("blockstates").resolve(id + ".json"))) {
+                missingStates++;
+            }
+        }
+        for (String id : blockIds) {
+            if (!Files.isRegularFile(assets.resolve("models").resolve("item").resolve(id + ".json"))) {
+                missingModels++;
+            }
+        }
+        for (String id : itemIds) {
+            if (!Files.isRegularFile(assets.resolve("models").resolve("item").resolve(id + ".json"))) {
+                missingModels++;
+            }
+        }
+        Path models = assets.resolve("models");
+        if (Files.isDirectory(models)) {
+            try (var stream = Files.walk(models)) {
+                for (Path model : (Iterable<Path>) stream.filter(f -> f.toString().endsWith(".json"))::iterator) {
+                    var root = JsonParser.parseString(Files.readString(model, StandardCharsets.UTF_8));
+                    if (!root.isJsonObject() || !root.getAsJsonObject().has("textures")) {
+                        continue;
+                    }
+                    for (var tex : root.getAsJsonObject().getAsJsonObject("textures").entrySet()) {
+                        String ref = tex.getValue().getAsString();
+                        if (ref.startsWith("#")) {
+                            continue;
+                        }
+                        String ns = ref.contains(":") ? ref.substring(0, ref.indexOf(':')) : "minecraft";
+                        String path = ref.contains(":") ? ref.substring(ref.indexOf(':') + 1) : ref;
+                        if (!ns.equals("corecraft")) {
+                            continue;
+                        }
+                        if (!Files.isRegularFile(assets.resolve("textures").resolve(path + ".png"))) {
+                            brokenTextures++;
+                            if (broken.size() < 10) {
+                                broken.add(model.getFileName() + " -> " + ref);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for (String b : broken) {
+            System.out.println("    broken texture: " + b);
+        }
+        check(missingStates == 0, "every imported block has a blockstate (" + missingStates + " missing)");
+        check(missingModels == 0, "every imported block/item has an item model (" + missingModels + " missing)");
+        check(brokenTextures == 0, "zero broken corecraft texture references in generated models (" + brokenTextures + " broken)");
+
+        String recipeFolder = Files.isDirectory(dataDir.resolve("recipes")) ? "recipes" : "recipe";
+        long recipeFiles;
+        try (var stream = Files.list(dataDir.resolve(recipeFolder))) {
+            recipeFiles = stream.filter(f -> f.toString().endsWith(".json")).count();
+        }
+        check(recipeFiles == catalog.recipesConverted(), "installed recipe files match converted count (" + recipeFiles + ")");
+        boolean badRecipe = false;
+        try (var stream = Files.list(dataDir.resolve(recipeFolder))) {
+            for (Path f : (Iterable<Path>) stream.filter(f -> f.toString().endsWith(".json"))::iterator) {
+                String text = Files.readString(f, StandardCharsets.UTF_8);
+                var root = JsonParser.parseString(text).getAsJsonObject();
+                if (!root.has("type")) {
+                    badRecipe = true;
+                }
+                var m = Pattern.compile("\"(?:item|id)\": ?\"corecraft:([a-z0-9_/.]+)\"").matcher(text);
+                while (m.find()) {
+                    String id = m.group(1);
+                    if (!blockIds.contains(id) && !itemIds.contains(id) && !id.equals("ruby")) {
+                        badRecipe = true;
+                        System.out.println("    recipe " + f.getFileName() + " references unregistered corecraft:" + id);
+                    }
+                }
+            }
+        }
+        check(!badRecipe, "every installed recipe references only registered corecraft ids");
+    }
+
+    private static void weaponAndRecruitmentChecks() {
+        check(WeaponRules.classify("iron_javelin") == WeaponRules.Archetype.LUNGE, "weapon: javelin is lunge");
+        check(WeaponRules.classify("diamond_battle_axe") == WeaponRules.Archetype.HEAVY, "weapon: battle axe is heavy");
+        check(WeaponRules.classify("stormbreaker") == WeaponRules.Archetype.HEAVY, "weapon: stormbreaker is heavy");
+        check(WeaponRules.classify("iron_scythe") == WeaponRules.Archetype.SWEEP, "weapon: scythe is sweep");
+        check(WeaponRules.classify("slingshot") == null && WeaponRules.classify("ice_bow") == null, "weapon: bows/slingshots have no melee secondary");
+        check(WeaponRules.classify("ruby") == null, "weapon: non-weapon unclassified");
+        check(WeaponRules.archetype("lunge") == WeaponRules.Archetype.LUNGE && WeaponRules.archetype(null) == null, "weapon: catalog archetype parsing");
+        check(WeaponRules.USE_DURATION == 72000, "weapon: hold-to-charge use duration 72000");
+        check(!WeaponRules.charged(WeaponRules.heldTicks(72000, 72000 - 9)), "weapon: 9 held ticks is below charge threshold");
+        check(WeaponRules.charged(WeaponRules.heldTicks(72000, 72000 - 10)), "weapon: 10 held ticks reaches charge threshold");
+        check(!WeaponRules.charged(WeaponRules.heldTicks(72000, 72000)), "weapon: instant release does not fire");
+        check(WeaponRules.COOLDOWN_TICKS > 0 && WeaponRules.COOLDOWN_TICKS <= 100, "weapon: secondary attack cooldown in range (" + WeaponRules.COOLDOWN_TICKS + ")");
+        check(WeaponRules.secondaryDamage(WeaponRules.Archetype.HEAVY, 7) > WeaponRules.secondaryDamage(WeaponRules.Archetype.SWEEP, 7),
+            "weapon: heavy strike hits harder than sweep");
+        check(WeaponRules.radius(WeaponRules.Archetype.HEAVY) > WeaponRules.radius(WeaponRules.Archetype.LUNGE), "weapon: heavy strike has wider AoE than lunge");
+        check(WeaponRules.shouldRecruitOnAttack(true, true, true), "recruit: sneak + attack + eligible weapon recruits");
+        check(!WeaponRules.shouldRecruitOnAttack(false, true, true), "recruit: attack without sneak does not recruit");
+        check(!WeaponRules.shouldRecruitOnAttack(true, true, false), "recruit: sneak attack without eligible weapon does not recruit");
+        check(!WeaponRules.shouldRecruitOnAttack(true, false, true), "recruit: sneak attack on non-villager does not recruit");
+    }
+
 }

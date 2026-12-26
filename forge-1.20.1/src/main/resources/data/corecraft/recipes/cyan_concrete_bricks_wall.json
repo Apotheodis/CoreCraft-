@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "corecraft:cyan_concrete_bricks"
+    }
+  },
+  "pattern": [
+    "###",
+    "###"
+  ],
+  "result": {
+    "count": 4,
+    "item": "corecraft:cyan_concrete_bricks_wall"
+  },
+  "type": "minecraft:crafting_shaped"
+}

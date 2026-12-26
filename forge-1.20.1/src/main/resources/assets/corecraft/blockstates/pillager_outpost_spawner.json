@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "corecraft:block/pillager_outpost_spawner"
+    }
+  }
+}

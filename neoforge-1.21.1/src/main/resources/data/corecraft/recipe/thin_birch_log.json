@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "minecraft:birch_log"
+    }
+  },
+  "pattern": [
+    "A",
+    "A"
+  ],
+  "result": {
+    "count": 4,
+    "id": "corecraft:thin_birch_log"
+  },
+  "type": "minecraft:crafting_shaped"
+}

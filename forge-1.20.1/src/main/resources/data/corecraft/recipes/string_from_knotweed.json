@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:knotweed"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "minecraft:string"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

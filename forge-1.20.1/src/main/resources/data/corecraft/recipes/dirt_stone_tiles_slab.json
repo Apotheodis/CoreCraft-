@@ -1,0 +1,16 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "corecraft:dirt_stone_tiles"
+    }
+  },
+  "pattern": [
+    "***"
+  ],
+  "result": {
+    "count": 6,
+    "item": "corecraft:dirt_stone_tiles_slab"
+  },
+  "type": "minecraft:crafting_shaped"
+}

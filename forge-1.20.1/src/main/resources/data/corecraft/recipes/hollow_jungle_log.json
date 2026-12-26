@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:jungle_log"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:hollow_jungle_log"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

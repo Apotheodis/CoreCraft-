@@ -1,0 +1,16 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:end_spire_boat"
+    },
+    {
+      "item": "minecraft:chest"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:end_spire_chest_boat"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "corecraft:block/advanced_mineshaft_spawner"
+    }
+  }
+}

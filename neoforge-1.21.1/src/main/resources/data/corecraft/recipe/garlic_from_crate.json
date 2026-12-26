@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:garlic_crate"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "id": "corecraft:garlic"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

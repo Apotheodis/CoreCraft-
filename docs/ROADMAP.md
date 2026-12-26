@@ -25,10 +25,16 @@ The earlier stage notes marked phases 1-50 complete. That status was not accurat
 - Deterministic `selfTest` Gradle task on both loaders.
 - Repository docs: architecture, Bedrock import, contributing, security, editorconfig, MR template.
 
+## Wave 5 (Bedrock content ingestion, bulk registration, controls)
+- Imported v1.2.10 + v1.0.2 addon: 672 blocks, 664 items, 281 entities cataloged, 1,110 textures, 734/763 recipes.
+- Bulk block/item registration from bundled `data/corecraft/identifiers.json` on both loaders.
+- Recruitment changed to Sneak + Attack (left-click); right-click stays for trading.
+- Hold Right-Click secondary attacks for 29 imported weapons.
+
 ## Next
-- Import the real Bedrock BP/RP once provided and review generated assets.
-- Bulk block/item/entity registration from `data/identifiers.json`.
-- Soldier assignment interaction (sneak + weapon on Advanced Villager), quest content, worldgen.
+- Entity registration and AzureLib models for the 281 cataloged Bedrock entities.
+- Bedrock geometry to Java block models for custom-geometry furniture (currently rendered as cubes, crosses for plants).
+- Loot table conversion (Bedrock loot tables are kept verbatim only), structures/worldgen, and script-driven block interactions.
 
 ## Wave 3 (soldier recruitment, armor pickup, goat horn rally)
 - Sneak + eligible non-legendary weapon converts an Advanced Villager into an Advanced Soldier.

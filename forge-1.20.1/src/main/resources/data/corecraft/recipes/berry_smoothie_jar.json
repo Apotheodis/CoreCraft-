@@ -1,0 +1,27 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "minecraft:sweet_berries"
+    },
+    "&": {
+      "item": "corecraft:strawberry"
+    },
+    "*": {
+      "item": "corecraft:blue_berries"
+    },
+    "J": {
+      "item": "corecraft:jar"
+    }
+  },
+  "pattern": [
+    "&&&",
+    "***",
+    "#J#"
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:berry_smoothie_jar"
+  },
+  "type": "minecraft:crafting_shaped"
+}

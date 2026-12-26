@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "&": {
+      "item": "minecraft:cherry_slab"
+    },
+    "*": {
+      "item": "minecraft:stick"
+    }
+  },
+  "pattern": [
+    "   ",
+    " * ",
+    " & "
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:cherry_candle_stand"
+  },
+  "type": "minecraft:crafting_shaped"
+}

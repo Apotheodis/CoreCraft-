@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:oak_log"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:oak_log_pile"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

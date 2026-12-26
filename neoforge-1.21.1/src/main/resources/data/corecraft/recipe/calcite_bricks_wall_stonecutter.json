@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:calcite_bricks"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:calcite_bricks_wall"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:cyan_concrete_bricks"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:cyan_concrete_bricks_wall"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

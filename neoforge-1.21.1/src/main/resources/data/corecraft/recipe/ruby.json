@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:ruby_block"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "id": "corecraft:ruby"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:umbral_end_grass"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "minecraft:black_dye"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

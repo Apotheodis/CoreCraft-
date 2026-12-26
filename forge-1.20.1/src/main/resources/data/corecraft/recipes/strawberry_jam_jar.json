@@ -1,0 +1,27 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "minecraft:sugar"
+    },
+    "&": {
+      "item": "corecraft:strawberry"
+    },
+    "*": {
+      "item": "corecraft:strawberry"
+    },
+    "J": {
+      "item": "corecraft:jar"
+    }
+  },
+  "pattern": [
+    "&&&",
+    "***",
+    "#J#"
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:strawberry_jam_jar"
+  },
+  "type": "minecraft:crafting_shaped"
+}

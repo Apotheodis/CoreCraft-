@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "P": {
+      "item": "minecraft:purpur_block"
+    },
+    "V": {
+      "item": "corecraft:voidshard"
+    }
+  },
+  "pattern": [
+    "VVV",
+    "VPV",
+    "VVV"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:eyebind_core"
+  },
+  "type": "minecraft:crafting_shaped"
+}

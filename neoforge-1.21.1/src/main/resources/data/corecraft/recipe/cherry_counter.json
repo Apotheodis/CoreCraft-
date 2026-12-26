@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "minecraft:stripped_cherry_log"
+    },
+    "*": {
+      "item": "minecraft:cherry_planks"
+    }
+  },
+  "pattern": [
+    "   ",
+    " # ",
+    " * "
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:cherry_counter"
+  },
+  "type": "minecraft:crafting_shaped"
+}

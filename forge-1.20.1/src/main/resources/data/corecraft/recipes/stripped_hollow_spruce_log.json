@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:stripped_spruce_log"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:stripped_hollow_spruce_log"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

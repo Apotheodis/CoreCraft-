@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "minecraft:brick"
+    },
+    "D": {
+      "item": "minecraft:dirt"
+    }
+  },
+  "pattern": [
+    "# #",
+    "#D#",
+    "###"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:big_flower_pot"
+  },
+  "type": "minecraft:crafting_shaped"
+}

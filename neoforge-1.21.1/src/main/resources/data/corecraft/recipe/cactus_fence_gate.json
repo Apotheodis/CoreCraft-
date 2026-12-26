@@ -1,0 +1,20 @@
+{
+  "category": "misc",
+  "key": {
+    "&": {
+      "item": "minecraft:stick"
+    },
+    "*": {
+      "item": "corecraft:cactus_planks"
+    }
+  },
+  "pattern": [
+    "&*&",
+    "&*&"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:cactus_fence_gate"
+  },
+  "type": "minecraft:crafting_shaped"
+}

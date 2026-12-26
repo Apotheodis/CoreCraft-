@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:gilded_end_stone"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:gilded_end_stone"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

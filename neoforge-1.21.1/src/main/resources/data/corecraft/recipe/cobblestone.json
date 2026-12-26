@@ -1,0 +1,22 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:pebbles"
+    },
+    {
+      "item": "corecraft:pebbles"
+    },
+    {
+      "item": "corecraft:pebbles"
+    },
+    {
+      "item": "corecraft:pebbles"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "minecraft:cobblestone"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:purpur_block"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:purpur_wall"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

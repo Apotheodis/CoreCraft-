@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "corecraft:polished_umbral_end_stone"
+    }
+  },
+  "pattern": [
+    "**",
+    "**"
+  ],
+  "result": {
+    "count": 4,
+    "id": "corecraft:umbral_end_stone_bricks"
+  },
+  "type": "minecraft:crafting_shaped"
+}

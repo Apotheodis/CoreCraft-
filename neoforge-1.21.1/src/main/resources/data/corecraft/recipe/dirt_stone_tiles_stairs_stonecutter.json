@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:dirt_stone_tiles"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:dirt_stone_tiles_stairs"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

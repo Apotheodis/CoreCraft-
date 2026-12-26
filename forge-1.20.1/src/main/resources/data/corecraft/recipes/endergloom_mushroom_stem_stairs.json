@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "corecraft:endergloom_mushroom_stem"
+    }
+  },
+  "pattern": [
+    "#  ",
+    "## ",
+    "###"
+  ],
+  "result": {
+    "count": 4,
+    "item": "corecraft:endergloom_mushroom_stem_stairs"
+  },
+  "type": "minecraft:crafting_shaped"
+}

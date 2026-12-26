@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:cyan_concrete_bricks"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:cyan_concrete_bricks_stairs"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

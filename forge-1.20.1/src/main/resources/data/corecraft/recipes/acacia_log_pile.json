@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:acacia_log"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:acacia_log_pile"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

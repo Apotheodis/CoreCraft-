@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:smooth_end_stone"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:smooth_end_stone_stairs"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

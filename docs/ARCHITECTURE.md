@@ -37,7 +37,7 @@ The projects are kept separate because they use different Gradle plugins, Java t
 
 ## Soldiers
 
-Villager Soldiers in Core Craft are Advanced Villagers assigned by sneaking and interacting while holding a weapon; they guard villages. The Java soldiers implement guard/patrol around a saved home position (`MoveTowardsRestrictionGoal` + stroll within the restriction), retaliation through `HurtByTargetGoal.setAlertOthers()`, and optional targeting of hostile monsters (`soldierGuardHostiles`). Health and damage are scaled from base values by config multipliers, applied idempotently on join and load.
+Villager Soldiers in Core Craft are Advanced Villagers assigned by Sneak + Attack (left-click) while holding a weapon (Bedrock uses sneak + interact; the Java port uses sneak + attack so right-click stays available for trading). `SoldierRecruitment.onAttackEntity` listens to `AttackEntityEvent`, cancels the attack when the player sneaks, targets an `AdvancedVillager`, and holds an eligible non-legendary weapon, then calls `recruit`; they guard villages. The Java soldiers implement guard/patrol around a saved home position (`MoveTowardsRestrictionGoal` + stroll within the restriction), retaliation through `HurtByTargetGoal.setAlertOthers()`, and optional targeting of hostile monsters (`soldierGuardHostiles`). Health and damage are scaled from base values by config multipliers, applied idempotently on join and load.
 
 ## Configuration (`config/corecraft.json`)
 
@@ -60,7 +60,22 @@ Villager Soldiers in Core Craft are Advanced Villagers assigned by sneaking and 
 
 ## Content pipeline
 
-See [BEDROCK_IMPORT.md](BEDROCK_IMPORT.md). The Bedrock BP/RP is not yet in the repository, so `data/identifiers.json` is a valid empty schema-versioned file until the packs are imported.
+See [BEDROCK_IMPORT.md](BEDROCK_IMPORT.md). The official packs are imported into `data/identifiers.json` and, with `--install`, into both loader resource trees. The raw archives are not committed.
+
+## Imported content registration (Wave 5)
+
+- `ContentCatalog` parses the bundled `/data/corecraft/identifiers.json` once (Gson, no registry access) into block and item entries with properties.
+- `BlockRegistry` registers, in a static initializer before `DeferredRegister` is attached to the mod bus, every imported block and its `BlockItem`, then every standalone item whose `block_item` flag is false. Hand-registered ids (`acacia_candle_stand`, `acacia_chair`, `ruby`) are skipped to avoid duplicate registration.
+- Items with a `weapon` archetype are registered as `CoreCraftWeaponItem`.
+- Startup logs `Core Craft content: ...` with the registered counts.
+
+## Weapon secondary attacks (Wave 5)
+
+- `CoreCraftWeaponItem.use()` starts using the item on plain Right-Click; sneak is not required. `getUseDuration` is 72000 ticks.
+- `releaseUsing()` fires the secondary attack when the item was held for at least `WeaponRules.CHARGE_THRESHOLD_TICKS` (10) ticks and the item is not on cooldown.
+- Archetypes (`WeaponRules.Archetype`): `SWEEP` hits enemies in a frontal arc within 3 blocks, `LUNGE` dashes the player forward and hits targets ahead, `HEAVY` hits all enemies within 4 blocks with stronger knockback.
+- A successful secondary attack adds a 40-tick cooldown and costs 2 durability outside creative mode.
+
 
 ## Performance rules
 

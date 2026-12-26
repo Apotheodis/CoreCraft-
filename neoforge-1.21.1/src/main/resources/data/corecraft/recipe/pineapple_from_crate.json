@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:pineapple_crate"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "id": "corecraft:pineapple"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

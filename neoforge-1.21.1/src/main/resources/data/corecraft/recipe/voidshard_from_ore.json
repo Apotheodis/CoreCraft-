@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 0.1,
+  "ingredient": {
+    "item": "corecraft:voidshard_ore"
+  },
+  "result": {
+    "count": 1,
+    "id": "corecraft:voidshard"
+  },
+  "type": "minecraft:smelting"
+}

@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "minecraft:stripped_spruce_log"
+    },
+    "*": {
+      "item": "minecraft:spruce_planks"
+    }
+  },
+  "pattern": [
+    "   ",
+    " # ",
+    " * "
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:spruce_counter"
+  },
+  "type": "minecraft:crafting_shaped"
+}

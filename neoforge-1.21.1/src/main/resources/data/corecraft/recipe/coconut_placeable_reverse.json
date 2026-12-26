@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:coconut_placeable"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:coconut"
+  },
+  "type": "minecraft:crafting_shapeless"
+}
