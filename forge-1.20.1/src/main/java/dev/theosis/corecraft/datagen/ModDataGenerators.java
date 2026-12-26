@@ -14,6 +14,6 @@ public class ModDataGenerators {
         var existing = event.getExistingFileHelper();
 
         pack.addProvider(output -> new ModBlockStateProvider(output, existing));
-        // Add item models, loot tables, recipes, tags in later stages
+        pack.addProvider(output -> new ModItemModelProvider(output, existing));
     }
 }
