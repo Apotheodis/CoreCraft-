@@ -1,0 +1,102 @@
+package dev.theosis.corecraft.systems;
+
+import java.util.Collection;
+import java.util.Locale;
+
+/**
+ * Pure, registry-free rules for villager soldier recruitment, armor upgrades, and goat horn rallying.
+ * Kept free of Minecraft classes that need bootstrapping so the Gradle {@code selfTest} can verify them.
+ */
+public final class SoldierRules {
+    public static final int RALLY_RADIUS_DEFAULT = 32;
+    public static final int RALLY_RADIUS_MIN = 8;
+    public static final int RALLY_RADIUS_MAX = 96;
+    /** Ticks a rallied soldier keeps following the rallying player before returning to guard duty. */
+    public static final int RALLY_FOLLOW_TICKS = 20 * 30;
+
+    private SoldierRules() {}
+
+    public static int clampRallyRadius(int radius) {
+        return Math.max(RALLY_RADIUS_MIN, Math.min(RALLY_RADIUS_MAX, radius));
+    }
+
+    /**
+     * Weapon eligibility for recruiting an Advanced Villager into a soldier.
+     *
+     * @param itemId          registry id, e.g. {@code minecraft:iron_sword}
+     * @param taggedWeapon    item is in {@code #corecraft:soldier_weapons}
+     * @param legendaryTagged item is in {@code #corecraft:legendary_weapons}
+     * @param legendaryData   item carries the {@code corecraft_legendary} custom data flag
+     * @param legendaryIds    configured legendary item ids
+     * @param extraWeaponIds  configured extra eligible weapon ids
+     */
+    public static boolean isEligibleWeapon(String itemId, boolean taggedWeapon, boolean legendaryTagged,
+                                           boolean legendaryData, Collection<String> legendaryIds,
+                                           Collection<String> extraWeaponIds) {
+        if (itemId == null || itemId.isEmpty() || itemId.equals("minecraft:air")) {
+            return false;
+        }
+        String id = itemId.toLowerCase(Locale.ROOT);
+        if (legendaryTagged || legendaryData || containsId(legendaryIds, id)) {
+            return false;
+        }
+        if (taggedWeapon || containsId(extraWeaponIds, id)) {
+            return true;
+        }
+        return isBuiltinWeapon(id);
+    }
+
+    /** Vanilla and naming-convention weapons: bows, crossbows, swords, axes (not pickaxes), tridents, spears, slingshots. */
+    public static boolean isBuiltinWeapon(String id) {
+        String path = id;
+        int colon = id.indexOf(':');
+        if (colon >= 0) {
+            path = id.substring(colon + 1);
+        }
+        if (path.contains("pickaxe")) {
+            return false;
+        }
+        if (path.equals("bow") || path.equals("crossbow") || path.equals("trident")) {
+            return true;
+        }
+        return path.endsWith("_sword") || path.equals("sword")
+            || path.endsWith("_axe") || path.equals("axe") || path.endsWith("battleaxe") || path.endsWith("battle_axe")
+            || path.endsWith("_spear") || path.equals("spear")
+            || path.endsWith("_slingshot") || path.equals("slingshot")
+            || path.endsWith("_bow");
+    }
+
+    private static boolean containsId(Collection<String> ids, String id) {
+        if (ids == null) {
+            return false;
+        }
+        for (String s : ids) {
+            if (s != null && s.trim().toLowerCase(Locale.ROOT).equals(id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Armor quality score: defense plus toughness. Empty slots score 0. */
+    public static double armorScore(double defense, double toughness) {
+        if (defense < 0.0D) {
+            defense = 0.0D;
+        }
+        if (toughness < 0.0D) {
+            toughness = 0.0D;
+        }
+        return defense + toughness;
+    }
+
+    /** A dropped piece is equipped only when strictly better than what the soldier wears. */
+    public static boolean isArmorUpgrade(double currentScore, double candidateScore) {
+        return candidateScore > currentScore + 1.0E-6D;
+    }
+
+    /** Rally distance filter (squared distances, no sqrt). */
+    public static boolean withinRallyRadius(double distanceSq, int radius) {
+        int r = clampRallyRadius(radius);
+        return distanceSq >= 0.0D && distanceSq <= (double) r * (double) r;
+    }
+}
