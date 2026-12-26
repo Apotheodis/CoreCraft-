@@ -1,11 +1,13 @@
 package dev.theosis.corecraft.entity;
 
-import mod.azure.azurelib.core.animation.AnimationController;
 import mod.azure.azurelib.core.animation.AnimatableManager;
+import mod.azure.azurelib.core.animation.AnimationController;
 import mod.azure.azurelib.core.animation.AnimationState;
 import mod.azure.azurelib.core.animation.RawAnimation;
 import mod.azure.azurelib.core.object.PlayState;
 import mod.azure.azurelib.animatable.GeoEntity;
+import mod.azure.azurelib.util.AzureLibUtil;
+import mod.azure.azurelib.core.animatable.instance.AnimatableInstanceCache;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
@@ -16,6 +18,7 @@ import net.minecraft.world.level.Level;
  * Place geo.json / animation.json in assets/corecraft/geo and animations.
  */
 public class AnimatedSoldier extends Mob implements GeoEntity {
+    private final AnimatableInstanceCache cache = AzureLibUtil.createInstanceCache(this);
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
 
     public AnimatedSoldier(EntityType<? extends AnimatedSoldier> type, Level level) {
@@ -33,6 +36,6 @@ public class AnimatedSoldier extends Mob implements GeoEntity {
 
     @Override
     public AnimatableInstanceCache getAnimatableInstanceCache() {
-        return AzureLibUtil.createInstanceCache(this); // adjust import if needed
+        return cache;
     }
 }
