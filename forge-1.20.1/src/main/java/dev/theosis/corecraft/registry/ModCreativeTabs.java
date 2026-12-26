@@ -13,10 +13,10 @@ public class ModCreativeTabs {
     public static final RegistryObject<CreativeModeTab> CORECRAFT = TABS.register("corecraft",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.corecraft"))
-                    .icon(() -> new ItemStack(BlockRegistryStub.ACACIA_CANDLE_STAND_ITEM.get()))
+                    .icon(() -> ItemStack.EMPTY) // replace with a real item once registry is full
                     .displayItems((params, output) -> {
-                        // Auto-populate from registry in full gen
-                        output.accept(BlockRegistryStub.ACACIA_CANDLE_STAND_ITEM.get());
+                        // Auto-populate: iterate BlockRegistry.ITEMS or a generated list
+                        // BlockRegistry.ITEMS.getEntries().forEach(ro -> output.accept(ro.get()));
                     })
                     .build());
 }
