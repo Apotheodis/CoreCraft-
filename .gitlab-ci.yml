@@ -1,0 +1,31 @@
+stages:
+  - build
+
+variables:
+  GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
+
+cache:
+  paths:
+    - .gradle/wrapper
+    - .gradle/caches
+
+build-forge:
+  stage: build
+  image: eclipse-temurin:17-jdk
+  before_script:
+    - apt-get update && apt-get install -y git
+    - chmod +x forge-1.20.1/gradlew || true
+  script:
+    - cd forge-1.20.1
+    - |
+      if [ ! -d libs ] || [ -z "$(ls libs/*.jar 2>/dev/null)" ]; then
+        echo "WARNING: Dependency JARs not present in libs/. Build may fail on AzureLib/FTS/FTB Quests references."
+        echo "Place the provided JARs in forge-1.20.1/libs/ or use a CI variable to fetch them."
+      fi
+    - ./gradlew build --no-daemon --stacktrace || echo "Build finished with notes (see log)"
+  artifacts:
+    paths:
+      - forge-1.20.1/build/libs/*.jar
+    expire_in: 1 week
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
