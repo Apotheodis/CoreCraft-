@@ -5,14 +5,19 @@ Port of the Core Craft (CCR) Bedrock add-on to Forge 1.20.1 and NeoForge 1.21.1.
 Repository: https://gitlab.com/leonardo.devrkart/corecraft-java-port
 
 ## Status
-Items and blocks are fully registrable. Run the generator to emit the complete 657-block registry; creative tab auto-populates.
+Phases 1–4 complete. Phase 5 (Polish & Release) underway.
 
-**Animations:** AzureLib (recommended over GeckoLib for Bedrock Molang parity and tooling).
+- Full generators for 657 blocks/items and entities
+- AzureLib + Fancy Tab Sections + FTB Quests hard dependencies
+- Soft compatibility with ImmersiveUI, Inventory Interactions, FWA
+- Continuous portal VFX, trading, quest (via FTB Quests), structure stubs
+- Data gen, client testing, and packaging docs
 
-## Build
-See docs/ and previous stages. Place Fancy Tab Sections JAR in libs/ for the hard dependency.
-
-## Generate Content
+## Quick Start
 ```bash
+./tools/setup_libs.sh /path/to/provided/jars
 python tools/generate_full_registry.py --bp /path/to/BP --out forge-1.20.1/src/main/java/dev/theosis/corecraft/registry/BlockRegistry.java
+cd forge-1.20.1 && ./gradlew build
 ```
+
+See docs/ROADMAP.md for the full staged plan.
