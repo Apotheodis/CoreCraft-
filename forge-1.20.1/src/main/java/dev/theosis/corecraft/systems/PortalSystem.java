@@ -1,40 +1,81 @@
 package dev.theosis.corecraft.systems;
 
 import dev.theosis.corecraft.registry.ParticleRegistry;
+import it.unimi.dsi.fastutil.longs.LongIterator;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-import java.util.HashSet;
-import java.util.Set;
+import java.util.HashMap;
+import java.util.Map;
 
+/**
+ * Tracks placed end-portal blocks per dimension and emits portal particles.
+ * Positions are packed longs so the tick path does not allocate BlockPos instances.
+ */
 @Mod.EventBusSubscriber(modid = "corecraft")
-public class PortalSystem {
-    private static final Set<BlockPos> ACTIVE_PORTALS = new HashSet<>();
+public final class PortalSystem {
+    private static final Map<ResourceKey<Level>, LongOpenHashSet> ACTIVE_PORTALS = new HashMap<>();
+    private static final BlockPos.MutableBlockPos CURSOR = new BlockPos.MutableBlockPos();
+
+    private PortalSystem() {}
 
     @SubscribeEvent
     public static void onBlockPlace(BlockEvent.EntityPlaceEvent event) {
         if (event.getPlacedBlock().getBlock() == Blocks.END_PORTAL && event.getLevel() instanceof ServerLevel level) {
-            BlockPos pos = event.getPos();
-            ACTIVE_PORTALS.add(pos);
-            spawnPortalParticles(level, pos);
+            portals(level).add(event.getPos().asLong());
+            spawnPortalParticles(level, event.getPos().getX(), event.getPos().getY(), event.getPos().getZ());
+        }
+    }
+
+    @SubscribeEvent
+    public static void onBlockBreak(BlockEvent.BreakEvent event) {
+        if (event.getState().getBlock() == Blocks.END_PORTAL && event.getLevel() instanceof ServerLevel level) {
+            LongOpenHashSet set = ACTIVE_PORTALS.get(level.dimension());
+            if (set != null) {
+                set.remove(event.getPos().asLong());
+            }
         }
     }
 
     @SubscribeEvent
     public static void onTick(TickEvent.LevelTickEvent event) {
-        if (event.phase == TickEvent.Phase.END && event.level instanceof ServerLevel level && level.getGameTime() % 10 == 0) {
-            for (BlockPos pos : ACTIVE_PORTALS) {
-                spawnPortalParticles(level, pos);
+        if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel level)) {
+            return;
+        }
+        if (level.getGameTime() % 10L != 0L) {
+            return;
+        }
+        LongOpenHashSet set = ACTIVE_PORTALS.get(level.dimension());
+        if (set == null || set.isEmpty()) {
+            return;
+        }
+        LongIterator it = set.iterator();
+        while (it.hasNext()) {
+            long packed = it.nextLong();
+            CURSOR.set(BlockPos.getX(packed), BlockPos.getY(packed), BlockPos.getZ(packed));
+            if (!level.isLoaded(CURSOR) || !level.getBlockState(CURSOR).is(Blocks.END_PORTAL)) {
+                it.remove();
+                continue;
             }
+            spawnPortalParticles(level, CURSOR.getX(), CURSOR.getY(), CURSOR.getZ());
         }
     }
 
-    private static void spawnPortalParticles(ServerLevel level, BlockPos pos) {
-        level.sendParticles(ParticleRegistry.PORTAL_FIRE_FLY.get(), pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, 3, 0.2, 0.2, 0.2, 0.01);
+    private static LongOpenHashSet portals(ServerLevel level) {
+        return ACTIVE_PORTALS.computeIfAbsent(level.dimension(), key -> new LongOpenHashSet());
+    }
+
+    private static void spawnPortalParticles(ServerLevel level, int x, int y, int z) {
+        level.sendParticles(ParticleRegistry.PORTAL_FIRE_FLY.get(), x + 0.5D, y + 1.0D, z + 0.5D, 3, 0.2D, 0.2D, 0.2D, 0.01D);
+        level.sendParticles(ParticleRegistry.PORTAL_X.get(), x + 0.5D, y + 0.6D, z + 0.5D, 1, 0.35D, 0.05D, 0.02D, 0.0D);
+        level.sendParticles(ParticleRegistry.PORTAL_Z.get(), x + 0.5D, y + 0.6D, z + 0.5D, 1, 0.02D, 0.05D, 0.35D, 0.0D);
     }
 }

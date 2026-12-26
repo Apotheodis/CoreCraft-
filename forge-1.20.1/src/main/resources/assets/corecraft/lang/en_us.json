@@ -1,5 +1,10 @@
 {
   "itemGroup.corecraft": "Core Craft",
+  "itemGroup.corecraft.section": "Core Craft",
+  "block.corecraft.acacia_candle_stand": "Acacia Candle Stand",
+  "block.corecraft.acacia_chair": "Acacia Chair",
   "entity.corecraft.advanced_arctic_soldier": "Advanced Arctic Soldier",
-  "entity.corecraft.animated_soldier": "Animated Soldier"
+  "entity.corecraft.animated_soldier": "Animated Soldier",
+  "entity.corecraft.advanced_arctic_villager": "Advanced Arctic Villager",
+  "entity.corecraft.advanced_mesa_villager": "Advanced Mesa Villager"
 }

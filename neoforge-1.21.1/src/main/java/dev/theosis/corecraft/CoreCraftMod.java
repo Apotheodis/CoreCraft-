@@ -1,6 +1,9 @@
 package dev.theosis.corecraft;
 
+import dev.theosis.corecraft.compat.FancyTabIntegration;
 import dev.theosis.corecraft.registry.ModRegistries;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -10,8 +13,11 @@ public class CoreCraftMod {
     public static final String MODID = "corecraft";
     public static final Logger LOGGER = LogManager.getLogger();
 
-    public CoreCraftMod(net.neoforged.bus.api.IEventBus modBus) {
+    public CoreCraftMod(IEventBus modBus) {
         LOGGER.info("Core Craft (NeoForge) port initializing");
         ModRegistries.register(modBus);
+        if (ModList.get().isLoaded("fancytabsections")) {
+            FancyTabIntegration.register(modBus);
+        }
     }
 }

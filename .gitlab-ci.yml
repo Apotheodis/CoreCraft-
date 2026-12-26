@@ -13,21 +13,28 @@ build-forge:
   stage: build
   image: eclipse-temurin:17-jdk
   before_script:
-    - apt-get update && apt-get install -y git
-    - chmod +x forge-1.20.1/gradlew || true
-    - |
-      if [ ! -d forge-1.20.1/libs ] || [ -z "$(ls forge-1.20.1/libs/*.jar 2>/dev/null)" ]; then
-        echo "ERROR: Required dependency JARs missing from forge-1.20.1/libs/"
-        echo "AzureLib, Fancy Tab Sections and FTB Quests must be present for a successful compile."
-        echo "Add them to the repository or use a CI secure file / variable."
-        exit 1
-      fi
+    - apt-get update && apt-get install -y curl unzip
+    - chmod +x forge-1.20.1/gradlew tools/setup_libs.sh
+    - ./tools/setup_libs.sh
   script:
     - cd forge-1.20.1
-    - ./gradlew build --no-daemon --stacktrace
+    - ./gradlew clean build --no-daemon --no-configuration-cache --stacktrace
   artifacts:
     paths:
       - forge-1.20.1/build/libs/*.jar
     expire_in: 1 week
-  rules:
-    - if: $CI_COMMIT_BRANCH == "main"
+
+build-neoforge:
+  stage: build
+  image: eclipse-temurin:21-jdk
+  before_script:
+    - apt-get update && apt-get install -y curl unzip
+    - chmod +x neoforge-1.21.1/gradlew tools/setup_libs.sh
+    - ./tools/setup_libs.sh
+  script:
+    - cd neoforge-1.21.1
+    - ./gradlew clean build --no-daemon --stacktrace
+  artifacts:
+    paths:
+      - neoforge-1.21.1/build/libs/*.jar
+    expire_in: 1 week
