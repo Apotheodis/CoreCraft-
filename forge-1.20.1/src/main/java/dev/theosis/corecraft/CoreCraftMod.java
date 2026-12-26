@@ -1,5 +1,6 @@
 package dev.theosis.corecraft;
 
+import dev.theosis.corecraft.registry.ModRegistries;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import org.apache.logging.log4j.LogManager;
@@ -12,6 +13,6 @@ public class CoreCraftMod {
 
     public CoreCraftMod(FMLJavaModLoadingContext context) {
         LOGGER.info("Core Craft port initializing");
-        // DeferredRegisters will be attached here in next stage
+        ModRegistries.register(context.getModEventBus());
     }
 }
