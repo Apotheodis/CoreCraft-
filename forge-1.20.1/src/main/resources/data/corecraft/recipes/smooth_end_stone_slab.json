@@ -1,0 +1,16 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "corecraft:smooth_end_stone"
+    }
+  },
+  "pattern": [
+    "***"
+  ],
+  "result": {
+    "count": 6,
+    "item": "corecraft:smooth_end_stone_slab"
+  },
+  "type": "minecraft:crafting_shaped"
+}

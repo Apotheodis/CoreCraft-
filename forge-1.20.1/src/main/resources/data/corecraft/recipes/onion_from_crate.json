@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:onion_crate"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "item": "corecraft:onion"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

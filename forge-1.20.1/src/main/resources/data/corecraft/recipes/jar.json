@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "minecraft:glass"
+    }
+  },
+  "pattern": [
+    " # ",
+    "# #",
+    "###"
+  ],
+  "result": {
+    "count": 3,
+    "item": "corecraft:jar"
+  },
+  "type": "minecraft:crafting_shaped"
+}

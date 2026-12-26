@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:cobbled_umbral_end_stone"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:cobbled_umbral_end_stone_wall"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

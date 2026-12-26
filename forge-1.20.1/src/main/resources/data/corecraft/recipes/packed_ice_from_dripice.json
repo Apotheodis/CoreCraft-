@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "A": {
+      "item": "corecraft:dripice"
+    }
+  },
+  "pattern": [
+    "AA",
+    "AA"
+  ],
+  "result": {
+    "count": 1,
+    "item": "minecraft:packed_ice"
+  },
+  "type": "minecraft:crafting_shaped"
+}

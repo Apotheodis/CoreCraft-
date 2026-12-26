@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:endergloom_short_grass"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "minecraft:magenta_dye"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

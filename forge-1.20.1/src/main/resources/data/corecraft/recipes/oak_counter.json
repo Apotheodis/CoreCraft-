@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "minecraft:stripped_oak_log"
+    },
+    "*": {
+      "item": "minecraft:oak_planks"
+    }
+  },
+  "pattern": [
+    "   ",
+    " # ",
+    " * "
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:oak_counter"
+  },
+  "type": "minecraft:crafting_shaped"
+}

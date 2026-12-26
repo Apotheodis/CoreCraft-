@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Added (Wave 5)
+- Imported the official Bedrock Core Craft packs v1.2.10 and the v1.0.2 ambience addon: 672 blocks, 664 items, and 281 entities cataloged in `data/identifiers.json` (original Bedrock identifiers such as `cc:` and `cc_am:` preserved), 1,110 referenced PNG textures, merged `en_us.json` translations, and 734 of 763 recipes converted for Forge 1.20.1 (`data/corecraft/recipes/`) and NeoForge 1.21.1 (`data/corecraft/recipe/`).
+- `tools/import_bedrock_pack.py` now accepts repeated `--bp`, `--rp`, and `--mcaddon` inputs, merges multiple packs without duplicate ids, tolerates JSON comments and trailing commas, maps `cc:`/`ccr:`/`cca:`/`cc_am:` to `corecraft:`, resolves textures through `terrain_texture.json` (including variations), `item_texture.json`, and RP `blocks.json`, maps vanilla Bedrock texture names to Java vanilla textures, copies only referenced textures, validates every recipe ingredient and result against vanilla plus registered `corecraft:*` ids, and installs the output with `--install`.
+- Data-driven bulk registration on both loaders: `ContentCatalog` reads the bundled `data/corecraft/identifiers.json` and `BlockRegistry` registers every imported block with its `BlockItem` plus every standalone item, skipping the hand-registered `acacia_candle_stand`, `acacia_chair`, and `ruby`. Light emission, destroy time, non-occluding/no-collision flags, max stack size, durability, and food nutrition are applied. All registered items appear in the Core Craft creative tab.
+- `CoreCraftWeaponItem`: 29 imported weapons (battle axes, javelins, scythes, staves, Stormbreaker, Fire Sword) start charging on plain Right-Click (no sneak), and releasing after at least 10 ticks fires the archetype secondary attack: sweep (scythes), lunge (javelins), or heavy strike (battle axes, staves, Stormbreaker, Fire Sword). Each secondary attack applies a 40-tick cooldown, 2 durability in survival, and sound/particle feedback.
+- `selfTest` extended to 130 checks on each loader: populated catalog, duplicate ids, id characters, blockstates/item models present, broken model texture references, installed recipe count and recipe ids, weapon archetype classification, charge threshold, cooldown, and the Sneak + Attack recruitment rule.
+
+### Changed (Wave 5)
+- Villager Soldier recruitment moved from Sneak + Right-Click to **Sneak + Attack (left-click)**. `AttackEntityEvent` is canceled so the villager takes no damage, then the Advanced Villager is converted into an Advanced Soldier with the weapon equipped (one weapon consumed in survival) with sound and particles. Right-clicking an Advanced Villager now always opens trading.
+
 ### Added (Wave 4)
 - Data-driven quest system: `QuestRegistry` loads `data/corecraft/quests/*.json` (4 professions: farming, fishing, adventure, mining; 5 tiers: common, uncommon, rare, epic, legendary) with collect or kill objectives and tiered Ruby rewards (2/4/7/12/20). Invalid files are skipped and the built-in set is used when no valid definition loads.
 - `QuestSavedData` stores per-player active quests, kill progress, and completed quests in `corecraft_quests.dat`. Tiers unlock in order within each profession.
@@ -11,7 +21,7 @@
 - `selfTest` extended to 98 checks covering the 20-quest matrix, monotonic rewards, quest validation failures, SavedData NBT round-trip, and Ruby Market parsing.
 
 ### Added (Wave 3)
-- Villager soldier recruitment: sneaking and interacting with an Advanced Villager while holding an eligible non-legendary weapon (bows, crossbows, swords, axes, tridents, spears, slingshots, `#corecraft:soldier_weapons`, or `extraSoldierWeapons`) converts it into an Advanced Soldier at the same position, equipped with that weapon. Survival players spend one weapon. Legendary items (`#corecraft:legendary_weapons`, the `corecraft_legendary` item data flag, or `legendaryWeapons`) are excluded.
+- Villager soldier recruitment (Wave 3 behavior, superseded in Wave 5 by Sneak + Attack): sneaking and interacting with an Advanced Villager while holding an eligible non-legendary weapon (bows, crossbows, swords, axes, tridents, spears, slingshots, `#corecraft:soldier_weapons`, or `extraSoldierWeapons`) converts it into an Advanced Soldier at the same position, equipped with that weapon. Survival players spend one weapon. Legendary items (`#corecraft:legendary_weapons`, the `corecraft_legendary` item data flag, or `legendaryWeapons`) are excluded.
 - Soldiers pick up nearby dropped armor every second and equip a piece only when its defense plus toughness beats the worn piece, dropping the replaced piece so no item is lost.
 - Goat horn rally: using a goat horn rallies friendly Core Craft soldiers within `goatHornRallyRadius` (default 32, clamped 8-96). Rallied soldiers move their guard anchor to the player and follow for 30 seconds.
 - `selfTest` extended to 71 checks covering weapon eligibility, legendary exclusion, armor upgrade scoring, and rally radius filtering.

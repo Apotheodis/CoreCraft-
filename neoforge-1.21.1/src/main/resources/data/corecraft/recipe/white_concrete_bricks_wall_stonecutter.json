@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:white_concrete_bricks"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:white_concrete_bricks_wall"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

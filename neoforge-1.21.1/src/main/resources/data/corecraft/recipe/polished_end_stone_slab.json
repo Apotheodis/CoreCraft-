@@ -1,0 +1,16 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "corecraft:polished_end_stone"
+    }
+  },
+  "pattern": [
+    "***"
+  ],
+  "result": {
+    "count": 6,
+    "id": "corecraft:polished_end_stone_slab"
+  },
+  "type": "minecraft:crafting_shaped"
+}

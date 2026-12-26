@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "corecraft:palm_planks"
+    }
+  },
+  "pattern": [
+    "   ",
+    "* *",
+    "***"
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:palm_boat"
+  },
+  "type": "minecraft:crafting_shaped"
+}

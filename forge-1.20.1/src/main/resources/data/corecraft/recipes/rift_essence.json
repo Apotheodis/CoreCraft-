@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:rift_essence_block"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "item": "corecraft:rift_essence"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

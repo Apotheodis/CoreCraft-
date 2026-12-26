@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:banana"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:banana_seeds"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

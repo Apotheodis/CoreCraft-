@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "corecraft:umbral_end_stone_bricks_slab"
+    }
+  },
+  "pattern": [
+    "*",
+    "*"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:chiseled_umbral_end_stone"
+  },
+  "type": "minecraft:crafting_shaped"
+}

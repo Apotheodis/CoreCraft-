@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "minecraft:candle"
+    },
+    "W": {
+      "item": "minecraft:warped_planks"
+    }
+  },
+  "pattern": [
+    " C ",
+    "CWC",
+    " W "
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:warped_chandelier"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "corecraft:rift_essence"
+    }
+  },
+  "pattern": [
+    "***",
+    "***",
+    "***"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:rift_essence_block"
+  },
+  "type": "minecraft:crafting_shaped"
+}

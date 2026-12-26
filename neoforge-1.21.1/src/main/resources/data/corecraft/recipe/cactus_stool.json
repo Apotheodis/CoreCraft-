@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "&": {
+      "item": "corecraft:cactus_slab"
+    },
+    "*": {
+      "item": "minecraft:stick"
+    }
+  },
+  "pattern": [
+    "   ",
+    "&& ",
+    "** "
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:cactus_stool"
+  },
+  "type": "minecraft:crafting_shaped"
+}

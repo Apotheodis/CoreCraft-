@@ -1,0 +1,24 @@
+{
+  "category": "misc",
+  "key": {
+    "&": {
+      "item": "minecraft:orange_dye"
+    },
+    "*": {
+      "item": "minecraft:leather"
+    },
+    "C": {
+      "item": "minecraft:chest"
+    }
+  },
+  "pattern": [
+    "*&*",
+    "*C*",
+    "***"
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:orange_backpack"
+  },
+  "type": "minecraft:crafting_shaped"
+}

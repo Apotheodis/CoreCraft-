@@ -1,0 +1,30 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "corecraft:garlic"
+    },
+    "&": {
+      "item": "corecraft:tomato"
+    },
+    "*": {
+      "item": "corecraft:bell_pepper"
+    },
+    "J": {
+      "item": "minecraft:bowl"
+    },
+    "M": {
+      "item": "minecraft:cooked_chicken"
+    }
+  },
+  "pattern": [
+    "&&&",
+    "*M*",
+    "#J#"
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:chicken_feast"
+  },
+  "type": "minecraft:crafting_shaped"
+}

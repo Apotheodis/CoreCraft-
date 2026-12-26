@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "corecraft:block/ocean_temple_spawner"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "minecraft:diamond"
+    },
+    "A": {
+      "item": "minecraft:diamond_axe"
+    }
+  },
+  "pattern": [
+    "*A*"
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:diamond_battle_axe"
+  },
+  "type": "minecraft:crafting_shaped"
+}

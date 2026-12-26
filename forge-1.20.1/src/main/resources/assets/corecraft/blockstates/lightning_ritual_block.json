@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "corecraft:block/lightning_ritual_block"
+    }
+  }
+}

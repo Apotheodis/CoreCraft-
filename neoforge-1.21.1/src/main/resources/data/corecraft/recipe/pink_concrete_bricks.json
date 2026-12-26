@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "minecraft:pink_concrete"
+    }
+  },
+  "pattern": [
+    "**",
+    "**"
+  ],
+  "result": {
+    "count": 4,
+    "id": "corecraft:pink_concrete_bricks"
+  },
+  "type": "minecraft:crafting_shaped"
+}

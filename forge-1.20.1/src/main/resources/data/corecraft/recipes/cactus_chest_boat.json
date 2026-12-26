@@ -1,0 +1,16 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:cactus_boat"
+    },
+    {
+      "item": "minecraft:chest"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:cactus_chest_boat"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

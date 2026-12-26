@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:polished_end_stone"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:polished_end_stone_wall"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:cauliflower_crate"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "item": "corecraft:cauliflower"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

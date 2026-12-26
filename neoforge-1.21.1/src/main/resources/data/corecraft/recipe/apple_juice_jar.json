@@ -1,0 +1,27 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "minecraft:apple"
+    },
+    "&": {
+      "item": "minecraft:apple"
+    },
+    "*": {
+      "item": "minecraft:apple"
+    },
+    "J": {
+      "item": "corecraft:jar"
+    }
+  },
+  "pattern": [
+    "&&&",
+    "***",
+    "#J#"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:apple_juice_jar"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -1,0 +1,16 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:book"
+    },
+    {
+      "item": "corecraft:deer_antler"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:mobs_wiki_trinket"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

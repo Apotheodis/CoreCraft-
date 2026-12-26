@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "minecraft:iron_ingot"
+    }
+  },
+  "pattern": [
+    "* *",
+    "* *",
+    "***"
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:cooking_pot_base"
+  },
+  "type": "minecraft:crafting_shaped"
+}

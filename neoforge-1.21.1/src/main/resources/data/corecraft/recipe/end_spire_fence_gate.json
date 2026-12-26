@@ -1,0 +1,20 @@
+{
+  "category": "misc",
+  "key": {
+    "&": {
+      "item": "minecraft:stick"
+    },
+    "*": {
+      "item": "corecraft:end_spire_planks"
+    }
+  },
+  "pattern": [
+    "&*&",
+    "&*&"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:end_spire_fence_gate"
+  },
+  "type": "minecraft:crafting_shaped"
+}

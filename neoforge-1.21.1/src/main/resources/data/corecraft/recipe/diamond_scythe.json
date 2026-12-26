@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "&": {
+      "item": "minecraft:diamond"
+    },
+    "*": {
+      "item": "minecraft:stick"
+    }
+  },
+  "pattern": [
+    "&&&",
+    " * ",
+    "*  "
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:diamond_scythe"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:broccoli"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:broccoli_seeds"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

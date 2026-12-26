@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "corecraft:block/animal_pen_spawner"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:stripped_acacia_log"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:stripped_hollow_acacia_log"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

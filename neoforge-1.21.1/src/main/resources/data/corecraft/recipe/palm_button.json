@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:palm_planks"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:palm_button"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

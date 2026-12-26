@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:cabbage"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:cabbage_seeds"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

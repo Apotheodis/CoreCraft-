@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "&": {
+      "item": "minecraft:iron_ingot"
+    },
+    "*": {
+      "item": "minecraft:stick"
+    }
+  },
+  "pattern": [
+    "**&"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:iron_javelin"
+  },
+  "type": "minecraft:crafting_shaped"
+}

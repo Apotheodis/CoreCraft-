@@ -1,0 +1,27 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "minecraft:sugar"
+    },
+    "&": {
+      "item": "corecraft:peeled_peanut"
+    },
+    "*": {
+      "item": "corecraft:peeled_peanut"
+    },
+    "J": {
+      "item": "corecraft:jar"
+    }
+  },
+  "pattern": [
+    "&&&",
+    "***",
+    "#J#"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:peanut_butter_jar"
+  },
+  "type": "minecraft:crafting_shaped"
+}

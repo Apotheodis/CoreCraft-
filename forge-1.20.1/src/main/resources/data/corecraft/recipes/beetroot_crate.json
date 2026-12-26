@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "minecraft:beetroot"
+    }
+  },
+  "pattern": [
+    "***",
+    "***",
+    "***"
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:beetroot_crate"
+  },
+  "type": "minecraft:crafting_shaped"
+}

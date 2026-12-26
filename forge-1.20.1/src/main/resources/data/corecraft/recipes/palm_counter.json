@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "corecraft:stripped_palm_log"
+    },
+    "*": {
+      "item": "corecraft:palm_planks"
+    }
+  },
+  "pattern": [
+    "   ",
+    " # ",
+    " * "
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:palm_counter"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:tall_brown_mushrooms"
+    }
+  ],
+  "result": {
+    "count": 3,
+    "item": "minecraft:brown_mushroom"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

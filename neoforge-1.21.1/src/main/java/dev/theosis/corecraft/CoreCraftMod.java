@@ -19,6 +19,7 @@ public class CoreCraftMod {
         LOGGER.info("Core Craft (NeoForge) port initializing");
         CoreCraftConfig.loadDefault();
         ModRegistries.register(modBus);
+        dev.theosis.corecraft.registry.BlockRegistry.logSummary();
         if (CoreCraftConfig.get().enableFancyTabSections && ModList.get().isLoaded("fancytabsections")) {
             FancyTabIntegration.register(modBus);
         }

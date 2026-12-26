@@ -1,0 +1,19 @@
+{
+  "category": "misc",
+  "key": {
+    "&": {
+      "item": "minecraft:light_gray_bed"
+    },
+    "*": {
+      "item": "minecraft:oak_planks"
+    }
+  },
+  "pattern": [
+    "*&*"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:advanced_light_gray_bed"
+  },
+  "type": "minecraft:crafting_shaped"
+}

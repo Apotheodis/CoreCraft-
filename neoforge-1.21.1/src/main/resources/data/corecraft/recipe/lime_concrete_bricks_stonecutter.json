@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:lime_concrete"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:lime_concrete_bricks"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

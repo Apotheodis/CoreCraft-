@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "minecraft:stick"
+    }
+  },
+  "pattern": [
+    "*",
+    "*"
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:stake"
+  },
+  "type": "minecraft:crafting_shaped"
+}

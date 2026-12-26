@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:stripped_umbral_end_spire_log"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:stripped_hollow_umbral_end_spire_log"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:strawberry_crate"
+    }
+  ],
+  "result": {
+    "count": 9,
+    "id": "corecraft:strawberry"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

@@ -269,3 +269,83 @@ def snapshot_after(bp, rp, out):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Wave5ImporterTest(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_trailing_commas_and_block_comments(self):
+        f = self.tmp / "trailing.json"
+        f.write_text('{\n  /* block */\n  "a": [1, 2,],\n  "b": {"c": "x,}",},\n}\n', encoding="utf-8")
+        self.assertEqual(imp.read_json(f), {"a": [1, 2], "b": {"c": "x,}" }})
+
+    def test_namespace_sanitization(self):
+        self.assertEqual(imp.java_id("cc:Ruby"), "corecraft:ruby")
+        self.assertEqual(imp.java_id("cc_am:grass_overlay"), "corecraft:grass_overlay")
+        self.assertEqual(imp.java_id("cca:thing"), "corecraft:thing")
+        self.assertEqual(imp.java_id("stone"), "minecraft:stone")
+        self.assertEqual(imp.java_id("minecraft:oak_planks"), "minecraft:oak_planks")
+        self.assertRegex(imp.java_id("cc:Bad Name!"), r"^corecraft:[a-z0-9/._-]+$")
+
+    def test_multi_pack_merge_without_duplicates(self):
+        bp1 = make_bp(self.tmp / "a")
+        rp1 = make_rp(self.tmp / "a")
+        bp2 = make_bp(self.tmp / "b")
+        rp2 = make_rp(self.tmp / "b")
+        write(bp2 / "items" / "extra.json", {"minecraft:item": {"description": {"identifier": "cc_am:extra"},
+                                                            "components": {"minecraft:icon": "ruby"}}})
+        out = self.tmp / "out_multi"
+        cov = imp.run_import([bp1, bp2], [rp1, rp2], out)
+        ids = json.loads((out / "data" / "identifiers.json").read_text())
+        self.assertEqual(cov["behavior_packs"], 2)
+        self.assertEqual([b["id"] for b in ids["blocks"]], ["acacia_chair", "ruby_block"])
+        self.assertIn("extra", [i["id"] for i in ids["items"]])
+        extra = next(i for i in ids["items"] if i["id"] == "extra")
+        self.assertEqual(extra["bedrock_identifier"], "cc_am:extra")
+        self.assertEqual(cov["duplicates_skipped"]["blocks"], 2)
+
+    def test_atlas_variations_and_blocks_json_mapping(self):
+        bp = make_bp(self.tmp / "src")
+        rp = make_rp(self.tmp / "src")
+        write(rp / "textures" / "terrain_texture.json", {"texture_data": {
+            "acacia_chair": {"textures": "textures/blocks/furniture/acacia_chair"},
+            "ruby_block": {"textures": {"variations": [{"path": "textures/blocks/ruby_block", "weight": 1}]}},
+        }})
+        write(bp / "blocks" / "legacy.json", {"minecraft:block": {"description": {"identifier": "cc:legacy_block"},
+                                                              "components": {}}})
+        write(rp / "blocks.json", {"cc:legacy_block": {"textures": {"up": "ruby_block", "side": "ruby_block"}}})
+        out = self.tmp / "out_atlas"
+        cov = imp.run_import(bp, rp, out)
+        self.assertEqual(cov["blocks"]["with_texture"], 3)
+        a = out / "generated" / "bedrock-import" / "assets" / "corecraft"
+        self.assertEqual((a / "textures" / "block" / "legacy_block.png").read_bytes(), PNG)
+        self.assertEqual((a / "textures" / "block" / "ruby_block.png").read_bytes(), PNG)
+
+    def test_recipe_validation_drops_unknown_ids_and_maps_aliases(self):
+        bp = make_bp(self.tmp / "src")
+        rp = make_rp(self.tmp / "src")
+        write(bp / "recipes" / "alias.json", {"minecraft:recipe_shaped": {
+            "description": {"identifier": "cc:alias_recipe"}, "pattern": ["P"],
+            "key": {"P": {"item": "minecraft:planks"}}, "result": "cc:ruby"}})
+        write(bp / "recipes" / "future.json", {"minecraft:recipe_shapeless": {
+            "description": {"identifier": "cc:future_recipe"},
+            "ingredients": [{"item": "minecraft:pale_oak_planks"}], "result": "cc:ruby"}})
+        out = self.tmp / "out_recipes"
+        cov = imp.run_import(bp, rp, out)
+        gen = out / "generated" / "bedrock-import" / "forge-1.20.1" / "data" / "corecraft" / "recipes"
+        alias = json.loads((gen / "alias_recipe.json").read_text())
+        self.assertEqual(alias["key"]["P"], {"item": "minecraft:oak_planks"})
+        self.assertFalse((gen / "future_recipe.json").exists())
+        self.assertEqual([s["id"] for s in cov["skipped_recipes"]], ["cc:brew", "cc:future_recipe"])
+
+    def test_weapon_archetypes(self):
+        self.assertEqual(imp.weapon_archetype("iron_javelin", {}), "lunge")
+        self.assertEqual(imp.weapon_archetype("iron_battle_axe", {}), "heavy")
+        self.assertEqual(imp.weapon_archetype("iron_scythe", {}), "sweep")
+        self.assertIsNone(imp.weapon_archetype("slingshot", {}))
+        self.assertIsNone(imp.weapon_archetype("iron_sword", {}))

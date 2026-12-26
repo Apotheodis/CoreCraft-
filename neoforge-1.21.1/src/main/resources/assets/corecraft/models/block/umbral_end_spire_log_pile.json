@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "corecraft:block/umbral_end_spire_log_pile"
+  }
+}

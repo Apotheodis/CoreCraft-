@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "#": {
+      "item": "minecraft:cactus"
+    },
+    "*": {
+      "item": "corecraft:cactus_planks"
+    }
+  },
+  "pattern": [
+    "   ",
+    " # ",
+    " * "
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:cactus_counter"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:crimson_stem"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:hollow_crimson_log"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

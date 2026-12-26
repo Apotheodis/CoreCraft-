@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "minecraft:oak_planks"
+    },
+    "S": {
+      "item": "minecraft:stick"
+    }
+  },
+  "pattern": [
+    "S ",
+    "**",
+    "**"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:cooking_table"
+  },
+  "type": "minecraft:crafting_shaped"
+}

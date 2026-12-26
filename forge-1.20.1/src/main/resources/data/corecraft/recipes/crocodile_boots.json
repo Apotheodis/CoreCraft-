@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "X": {
+      "item": "corecraft:crocodile_scute"
+    }
+  },
+  "pattern": [
+    "X X",
+    "X X"
+  ],
+  "result": {
+    "count": 1,
+    "item": "corecraft:crocodile_boots"
+  },
+  "type": "minecraft:crafting_shaped"
+}

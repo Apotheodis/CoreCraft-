@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "&": {
+      "item": "minecraft:stick"
+    },
+    "*": {
+      "item": "minecraft:brown_wool"
+    }
+  },
+  "pattern": [
+    "   ",
+    " & ",
+    " * "
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:brown_awning"
+  },
+  "type": "minecraft:crafting_shaped"
+}

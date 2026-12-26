@@ -1,6 +1,5 @@
 package dev.theosis.corecraft.entity;
 
-import dev.theosis.corecraft.systems.SoldierRecruitment;
 import dev.theosis.corecraft.systems.VillagerTradeSystem;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -21,18 +20,11 @@ public class AdvancedVillager extends Villager {
     }
 
     /**
-     * Sneak + eligible non-legendary weapon recruits this villager as an Advanced Soldier.
-     * Any other interaction falls through to normal villager trading.
+     * Right-click always falls through to normal villager trading. Soldier recruitment is
+     * Sneak + Attack (left-click) and is handled by {@link SoldierRecruitment#onAttackEntity}.
      */
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
-        if (player.isShiftKeyDown() && hand == InteractionHand.MAIN_HAND
-            && SoldierRecruitment.isEligibleWeapon(player.getItemInHand(hand))) {
-            if (!this.level().isClientSide) {
-                SoldierRecruitment.recruit(this, player, hand);
-            }
-            return InteractionResult.sidedSuccess(this.level().isClientSide);
-        }
         return super.mobInteract(player, hand);
     }
 

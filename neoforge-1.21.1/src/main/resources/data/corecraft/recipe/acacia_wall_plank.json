@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "&": {
+      "item": "minecraft:acacia_slab"
+    },
+    "*": {
+      "item": "minecraft:stick"
+    }
+  },
+  "pattern": [
+    "   ",
+    " & ",
+    " * "
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:acacia_wall_plank"
+  },
+  "type": "minecraft:crafting_shaped"
+}

@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "minecraft:candle"
+    },
+    "W": {
+      "item": "minecraft:dark_oak_planks"
+    }
+  },
+  "pattern": [
+    " C ",
+    "CWC",
+    " W "
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:dark_oak_chandelier"
+  },
+  "type": "minecraft:crafting_shaped"
+}

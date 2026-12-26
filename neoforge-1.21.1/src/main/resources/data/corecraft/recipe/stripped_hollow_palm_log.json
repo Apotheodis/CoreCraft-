@@ -1,0 +1,13 @@
+{
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "corecraft:stripped_palm_log"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:stripped_hollow_palm_log"
+  },
+  "type": "minecraft:crafting_shapeless"
+}

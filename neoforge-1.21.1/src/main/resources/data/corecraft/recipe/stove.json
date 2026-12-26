@@ -1,0 +1,21 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "minecraft:bricks"
+    },
+    "S": {
+      "item": "minecraft:iron_ingot"
+    }
+  },
+  "pattern": [
+    "SS",
+    "**",
+    "**"
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:stove"
+  },
+  "type": "minecraft:crafting_shaped"
+}

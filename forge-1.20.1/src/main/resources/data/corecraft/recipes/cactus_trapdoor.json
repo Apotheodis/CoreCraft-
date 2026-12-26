@@ -1,0 +1,17 @@
+{
+  "category": "misc",
+  "key": {
+    "*": {
+      "item": "corecraft:cactus_planks"
+    }
+  },
+  "pattern": [
+    "***",
+    "***"
+  ],
+  "result": {
+    "count": 2,
+    "item": "corecraft:cactus_trapdoor"
+  },
+  "type": "minecraft:crafting_shaped"
+}

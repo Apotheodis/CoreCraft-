@@ -1,0 +1,18 @@
+{
+  "category": "misc",
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    }
+  },
+  "pattern": [
+    " II",
+    " II",
+    "I  "
+  ],
+  "result": {
+    "count": 1,
+    "id": "corecraft:search_glass"
+  },
+  "type": "minecraft:crafting_shaped"
+}
