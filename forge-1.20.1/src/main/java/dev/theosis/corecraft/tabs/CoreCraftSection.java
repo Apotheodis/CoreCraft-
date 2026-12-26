@@ -6,10 +6,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * Example Fancy Tab Section for Core Craft content.
- * Requires fancytabsections on the classpath (add the JAR to libs/ and declare in build.gradle).
- */
 public class CoreCraftSection implements Section<CoreCraftSection> {
     public static final ResourceLocation ID = new ResourceLocation("corecraft", "main");
 
@@ -25,13 +21,14 @@ public class CoreCraftSection implements Section<CoreCraftSection> {
 
     @Override
     public ItemStack icon() {
-        // Return a representative item once registry is populated
-        return ItemStack.EMPTY;
+        return ItemStack.EMPTY; // set to a real item after full registry gen
     }
 
     @Override
     public ConglomerateOfItems items() {
-        // Populate with BlockRegistry / ItemRegistry entries
-        return new ConglomerateOfItems();
+        ConglomerateOfItems items = new ConglomerateOfItems();
+        // items.add(BlockRegistry.ACACIA_CANDLE_STAND_ITEM.get());
+        // Loop over full registry once generated
+        return items;
     }
 }
