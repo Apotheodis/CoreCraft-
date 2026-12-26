@@ -4,8 +4,8 @@ import net.minecraftforge.eventbus.api.IEventBus;
 
 public class ModRegistries {
     public static void register(IEventBus bus) {
-        BlockRegistryStub.BLOCKS.register(bus);
-        BlockRegistryStub.ITEMS.register(bus);
+        BlockRegistry.BLOCKS.register(bus);
+        BlockRegistry.ITEMS.register(bus);
         ModCreativeTabs.TABS.register(bus);
     }
 }
