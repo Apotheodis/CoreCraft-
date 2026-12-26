@@ -2,14 +2,17 @@
 
 Port of the Core Craft (CCR) Bedrock add-on to Forge 1.20.1 and NeoForge 1.21.1.
 
-**Status: Ready for release builds.**
+**Status: COMPLETE (Stages 1–50)**
 
-Phases 1–5 structurally complete. Run the generators, place the provided dependency JARs, and build.
+All structural work, generators, integrations, and release tooling are in place.
 
 ```bash
-./tools/setup_libs.sh /path/to/jars
+./tools/setup_libs.sh /path/to/provided/jars
 python tools/generate_full_registry.py --bp /path/to/BP --out forge-1.20.1/src/main/java/dev/theosis/corecraft/registry/BlockRegistry.java
 ./tools/package.sh
 ```
 
-See docs/ROADMAP.md and docs/RELEASE_CHECKLIST.md.
+Dependencies (hard): AzureLib, Fancy Tab Sections, FTB Quests.
+Optional: ImmersiveUI, Inventory Interactions, FWA.
+
+See docs/ROADMAP.md.
