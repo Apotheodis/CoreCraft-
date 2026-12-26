@@ -1,0 +1,30 @@
+{
+  "structures": [
+    {
+      "structure": "corecraft:arctic_temple",
+      "weight": 1
+    },
+    {
+      "structure": "corecraft:desert_temple",
+      "weight": 1
+    },
+    {
+      "structure": "corecraft:jungle_temple",
+      "weight": 1
+    },
+    {
+      "structure": "corecraft:ocean_temple",
+      "weight": 1
+    },
+    {
+      "structure": "corecraft:savanna_temple",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 32,
+    "separation": 8,
+    "salt": 12345
+  }
+}
