@@ -22,6 +22,7 @@ class EntityBehaviorAuditTests(unittest.TestCase):
                 "archer": {
                     "minecraft:shooter": {"def": "cc:guard_arrow"},
                     "minecraft:behavior.ranged_attack": {"priority": 2},
+                    "cc:shield_state": {"blocking": true},
                 },
                 "unarmed": {"minecraft:attack": {"damage": 1}},
             },
@@ -49,7 +50,7 @@ class EntityBehaviorAuditTests(unittest.TestCase):
         self.assertEqual(
             result["component_group_keys"],
             {
-                "archer": ["minecraft:behavior.ranged_attack", "minecraft:shooter"],
+                "archer": ["cc:shield_state", "minecraft:behavior.ranged_attack", "minecraft:shooter"],
                 "unarmed": ["minecraft:attack"],
             },
         )
