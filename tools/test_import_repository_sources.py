@@ -22,7 +22,7 @@ class EntityBehaviorAuditTests(unittest.TestCase):
                 "archer": {
                     "minecraft:shooter": {"def": "cc:guard_arrow"},
                     "minecraft:behavior.ranged_attack": {"priority": 2},
-                    "cc:shield_state": {"blocking": true},
+                    "cc:shield_state": {"blocking": True},
                 },
                 "unarmed": {"minecraft:attack": {"damage": 1}},
             },
