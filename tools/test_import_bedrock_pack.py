@@ -132,7 +132,7 @@ def make_rp(root: Path) -> Path:
             },
         },
     })
-    write(rp / "models" / "entity" / "soldier.geo.json", {
+    write(rp / "models" / "entity" / "soldier.json", {
         "format_version": "1.12.0",
         "minecraft:geometry": [{"description": {"identifier": "geometry.corecraft.soldier", "texture_width": 64, "texture_height": 64}}],
     })
@@ -202,8 +202,8 @@ class ImporterTest(unittest.TestCase):
                          (self.rp / "entity" / "soldier.entity.json").read_bytes())
         self.assertEqual((gen / "behavior_packs" / "0" / "spawn_rules" / "soldier.json").read_bytes(),
                          (self.bp / "spawn_rules" / "soldier.json").read_bytes())
-        self.assertEqual((gen / "resource_packs" / "0" / "models" / "entity" / "soldier.geo.json").read_bytes(),
-                         (self.rp / "models" / "entity" / "soldier.geo.json").read_bytes())
+        self.assertEqual((gen / "resource_packs" / "0" / "models" / "entity" / "soldier.json").read_bytes(),
+                         (self.rp / "models" / "entity" / "soldier.json").read_bytes())
         self.assertEqual((gen / "resource_packs" / "0" / "animations" / "soldier.animation.json").read_bytes(),
                          (self.rp / "animations" / "soldier.animation.json").read_bytes())
         self.assertEqual((gen / "resource_packs" / "0" / "render_controllers" / "soldier.render_controllers.json").read_bytes(),
