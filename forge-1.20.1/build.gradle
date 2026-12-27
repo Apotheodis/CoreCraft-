@@ -11,6 +11,9 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
 def bedrockEntityResources = layout.buildDirectory.dir("generated/bedrock-entity-resources")
 def bedrockEntityExportReport = layout.buildDirectory.file("reports/bedrock-entity-export-report.json")
+def bedrockEntityExporterScript = project.file("../tools/generate_bedrock_entity_assets.py").absolutePath
+def bedrockEntityResourcesPath = bedrockEntityResources.get().asFile.absolutePath
+def bedrockEntityExportReportPath = bedrockEntityExportReport.get().asFile.absolutePath
 
 sourceSets.main.resources.srcDir(bedrockEntityResources)
 
@@ -26,12 +29,10 @@ tasks.register("generateBedrockEntityAssets", Exec) {
     })
     outputs.dir(bedrockEntityResources)
     outputs.file(bedrockEntityExportReport)
-    doFirst {
-        commandLine "python3",
-            project.file("../tools/generate_bedrock_entity_assets.py").absolutePath,
-            "--out", bedrockEntityResources.get().asFile.absolutePath,
-            "--report", bedrockEntityExportReport.get().asFile.absolutePath
-    }
+    commandLine "python3",
+        bedrockEntityExporterScript,
+        "--out", bedrockEntityResourcesPath,
+        "--report", bedrockEntityExportReportPath
 }
 
 
