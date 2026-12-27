@@ -45,7 +45,7 @@ convert the full Bedrock behavior system into Java AI, and the generic
 Entities classified as projectile, vehicle or utility receive `MobCategory.MISC`
 to prevent accidental natural spawning, but still need dedicated Java classes and
 source-mapped runtime behavior. The source-defined `cc:slingshot_projectile` is a dedicated bouncing projectile, and
-`cc:soul_spirit` now uses a dedicated no-gravity hover AI rather than the generic mob fallback.
+`cc:soul_spirit` now uses a dedicated no-gravity hover AI rather than the generic mob fallback. Its current Java adapter covers source-profile attributes, hover navigation bounds, panic/look goals, and the exported model/animation mapping. Balloon attachment, the owner-filtered damage sensor, `hurt_on_condition` lava damage, exact breathable/suffocation semantics, and Bedrock's detailed hover path scoring remain unported; these are not silently approximated.
 The AzureLib geometry/texture export and animation bridge are documented below.
 
 The 13 behavior entities without client definitions and 11 unresolved geometry
