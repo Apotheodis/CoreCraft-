@@ -117,7 +117,15 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
         this.goalSelector.addGoal(6, new RandomLookAroundGoal(this));
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this, AbstractSoldier.class).setAlertOthers());
         this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Monster.class, 10, true, false,
-            target -> CoreCraftConfig.get().soldierGuardHostiles));
+            target -> CoreCraftConfig.get().soldierGuardHostiles) {
+            @Override
+            protected double getFollowDistance() {
+                return SoldierRules.targetAcquisitionRange(
+                    super.getFollowDistance(),
+                    AbstractSoldier.this.isRangedWeaponEquipped()
+                );
+            }
+        });
     }
 
     /** Implements the Bedrock archer_bow and archer_slingshot groups for recruited soldiers. */
