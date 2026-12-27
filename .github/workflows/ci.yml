@@ -35,8 +35,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Compile source audit tooling
-        run: python -m py_compile tools/import_bedrock_pack.py tools/import_repository_sources.py
+      - name: Compile source audit and renderer export tooling
+        run: >-
+          python -m py_compile
+          tools/import_bedrock_pack.py
+          tools/import_repository_sources.py
+          tools/generate_bedrock_entity_assets.py
       - name: Reconstruct source archive parts and run importer
         run: python tools/import_repository_sources.py --out artifacts/corecraft-source-analysis
       - name: Export AzureLib entity geometry and textures
