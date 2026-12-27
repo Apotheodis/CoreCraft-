@@ -1,9 +1,12 @@
 package dev.theosis.corecraft;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
+import java.util.Collections;
 import dev.theosis.corecraft.config.CoreCraftConfig;
 import dev.theosis.corecraft.data.ContentCatalog;
 import dev.theosis.corecraft.data.IdentifiersSchema;
+import dev.theosis.corecraft.registry.EntityRegistrationIds;
 import dev.theosis.corecraft.systems.WeaponRules;
 import dev.theosis.corecraft.systems.PortalLogic;
 import dev.theosis.corecraft.systems.QuestRegistry;
@@ -39,6 +42,7 @@ public final class SelfTest {
         soldierChecks();
         questChecks(args.length > 1 ? Path.of(args[1]) : Path.of("src", "main", "resources", "data", "corecraft"));
         identifierChecks(args.length > 0 ? Path.of(args[0]) : Path.of("..", "data", "identifiers.json"));
+        entityRegistrationChecks();
         contentChecks(args.length > 1 ? Path.of(args[1]) : Path.of("src", "main", "resources", "data", "corecraft"));
         weaponAndRecruitmentChecks();
         System.out.println("Core Craft selfTest: " + checks + " checks, " + failures + " failures");
@@ -465,6 +469,24 @@ public final class SelfTest {
         check(!WeaponRules.shouldRecruitOnAttack(false, true, true), "recruit: attack without sneak does not recruit");
         check(!WeaponRules.shouldRecruitOnAttack(true, true, false), "recruit: sneak attack without eligible weapon does not recruit");
         check(!WeaponRules.shouldRecruitOnAttack(true, false, true), "recruit: sneak attack on non-villager does not recruit");
+    }
+
+
+    private static void entityRegistrationChecks() throws Exception {
+        Path idsPath = Path.of("..", "data", "identifiers.json");
+        if (!Files.exists(idsPath)) idsPath = Path.of("data", "identifiers.json");
+        JsonArray arr = JsonParser.parseString(Files.readString(idsPath)).getAsJsonObject().getAsJsonArray("entities");
+        java.util.Set<String> catalog = new java.util.HashSet<>();
+        for (var e : arr) catalog.add(e.getAsJsonObject().get("java_id").getAsString().split(":")[1]);
+        java.util.Set<String> fields = new java.util.HashSet<>(java.util.Arrays.asList(EntityRegistrationIds.FIELDS));
+        java.util.Set<String> gen = new java.util.HashSet<>(java.util.Arrays.asList(EntityRegistrationIds.GENERATED));
+        check(catalog.size() == 281, "entity catalog has 281 unique ids (got " + catalog.size() + ")");
+        check(gen.size() == 278, "generated entity registrations = 278 (got " + gen.size() + ")");
+        check(Collections.disjoint(gen, fields), "generated ids do not overlap dedicated fields");
+        java.util.Set<String> registered = new java.util.HashSet<>(gen); registered.addAll(fields);
+        check(catalog.stream().allMatch(registered::contains), "every catalog entity is registered (fields + generated)");
+        check(registered.size() == gen.size() + fields.size(), "no duplicate registrations");
+        System.out.println("  entity registration coverage: " + catalog.size() + " cataloged, " + gen.size() + " generated, " + fields.size() + " dedicated fields");
     }
 
 }

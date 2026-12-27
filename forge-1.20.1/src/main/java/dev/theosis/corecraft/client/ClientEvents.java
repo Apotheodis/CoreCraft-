@@ -25,6 +25,9 @@ public final class ClientEvents {
         event.registerEntityRenderer(EntityRegistry.ADVANCED_ARCTIC_VILLAGER.get(), VillagerRenderer::new);
         event.registerEntityRenderer(EntityRegistry.ADVANCED_MESA_VILLAGER.get(), VillagerRenderer::new);
         event.registerEntityRenderer(EntityRegistry.QUEST_MASTER.get(), QuestMasterRenderer::new);
+        for (var e : EntityRegistry.GENERATED_SOLDIERS) event.registerEntityRenderer(e.get(), AdvancedSoldierRenderer::new);
+        for (var e : EntityRegistry.GENERATED_VILLAGERS) event.registerEntityRenderer(e.get(), net.minecraft.client.renderer.entity.VillagerRenderer::new);
+        for (var e : EntityRegistry.GENERATED_BULK) event.registerEntityRenderer(e.get(), dev.theosis.corecraft.client.renderer.CoreCraftEntityRenderer::new);
     }
 
     @SubscribeEvent
