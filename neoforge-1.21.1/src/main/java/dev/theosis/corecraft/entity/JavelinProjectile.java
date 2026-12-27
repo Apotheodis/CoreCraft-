@@ -69,7 +69,7 @@ public final class JavelinProjectile extends ThrowableItemProjectile {
     }
 
     @Override
-    protected float getGravity() {
+    protected double getDefaultGravity() {
         return SOURCE_GRAVITY;
     }
 
@@ -191,7 +191,7 @@ public final class JavelinProjectile extends ThrowableItemProjectile {
     }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag tag) {
+    public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putString("CoreCraftJavelinId", this.entityId);
         tag.putBoolean("CoreCraftJavelinLodged", this.lodged);
@@ -199,7 +199,7 @@ public final class JavelinProjectile extends ThrowableItemProjectile {
     }
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag tag) {
+    public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         this.lodged = tag.getBoolean("CoreCraftJavelinLodged");
         this.hasHitEntity = tag.getBoolean("CoreCraftJavelinHitEntity");
