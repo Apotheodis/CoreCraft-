@@ -28,8 +28,7 @@ public final class EntityRegistrationIds {
         "thrown_netherite_javelin",
         "thrown_poison_javelin",
         "thrown_stone_javelin",
-        "thrown_wooden_javelin"
-
+        "thrown_wooden_javelin",
         "rock_projectile",
         "ice_rock_projectile",
         "mesa_rock_projectile"
