@@ -64,7 +64,7 @@ class EntityProfileTest(unittest.TestCase):
     def test_every_generic_registration_has_a_source_profile(self):
         profiles = {**self.profile_data[0]["profiles"], **self.profile_data[0]["legacy_fallbacks"]}
         pattern = re.compile(r'CoreCraftEntity::new, CoreCraftEntityProfiles\.mobCategory\("([a-z0-9_]+)"\)')
-        expected_count = 245
+        expected_count = 244
         for loader in LOADERS:
             path = ROOT / loader / ENTITY_REGISTRY_PATH
             source = path.read_text(encoding="utf-8")
@@ -94,6 +94,21 @@ class EntityProfileTest(unittest.TestCase):
                     source,
                     f"{loader}: {javelin_id} needs a dedicated projectile entity",
                 )
+            self.assertNotIn(
+                'CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("snowball")',
+                source,
+                f"{loader}: custom snowball must not use the generic entity fallback",
+            )
+            self.assertIn(
+                'SNOWBALL = ENTITIES.register("snowball"',
+                source,
+                f"{loader}: custom snowball dedicated entity registration is missing",
+            )
+            self.assertIn(
+                'EntityType.Builder.<CoreCraftSnowballProjectile>of(CoreCraftSnowballProjectile::new, MobCategory.MISC)',
+                source,
+                f"{loader}: custom snowball must use its dedicated projectile class",
+            )
             self.assertNotIn(
                 'CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("thrown_banana")',
                 source,
