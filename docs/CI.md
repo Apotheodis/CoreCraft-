@@ -1,6 +1,10 @@
 # GitLab CI
 
-The pipeline builds Forge 1.20.1 on pushes to main.
+The pipeline runs the Python Bedrock importer unit tests, then builds Forge 1.20.1 and NeoForge 1.21.1, including the existing NeoForge headless server smoke test.
+
+## Validation
+
+The `test-importer` job runs the importer unit suite with `python -m unittest discover -s tools -p 'test_*.py' -v` before either loader build.
 
 ## Dependency JARs
 The following must be present in `forge-1.20.1/libs/` for the build to succeed:
