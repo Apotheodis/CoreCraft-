@@ -104,6 +104,7 @@ class BedrockEntityAssetExportTests(unittest.TestCase):
             self.assertEqual(aliases, {
                 "idle": "animation.cc.guard_idle",
                 "walk": "animation.cc.guard_walk",
+                "death": "animation.cc.guard_death",
             })
             self.assertEqual(files, [animation_file])
             self.assertEqual(len(missing), 1)
@@ -111,6 +112,7 @@ class BedrockEntityAssetExportTests(unittest.TestCase):
             self.assertEqual(states, {
                 "idle": "animation.cc.guard_idle",
                 "walk": "animation.cc.guard_walk",
+                "death": "animation.cc.guard_death",
             })
             _, _, _, no_script_states = exporter.resolve_animation_references(references, index, [])
             self.assertEqual(no_script_states, {})
