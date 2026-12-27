@@ -41,6 +41,11 @@ public final class ClientEvents {
         }
         event.registerEntityRenderer(EntityRegistry.QUEST_MASTER.get(), QuestMasterRenderer::new);
         event.registerEntityRenderer(EntityRegistry.SLINGSHOT_PROJECTILE.get(), ThrownItemRenderer::new);
+        event.registerEntityRenderer(EntityRegistry.END_SPIRIT.get(), ctx -> new BedrockEntityRenderer<>(ctx, "end_spirit"));
+        event.registerEntityRenderer(EntityRegistry.FIRE_SPIRIT.get(), ctx -> new BedrockEntityRenderer<>(ctx, "fire_spirit"));
+        event.registerEntityRenderer(EntityRegistry.ICE_SPIRIT.get(), ctx -> new BedrockEntityRenderer<>(ctx, "ice_spirit"));
+        event.registerEntityRenderer(EntityRegistry.LIGHTNING_SPIRIT.get(), ctx -> new BedrockEntityRenderer<>(ctx, "lightning_spirit"));
+        event.registerEntityRenderer(EntityRegistry.POISON_SPIRIT.get(), ctx -> new BedrockEntityRenderer<>(ctx, "poison_spirit"));
         event.registerEntityRenderer(EntityRegistry.SOUL_SPIRIT.get(), ctx -> new BedrockEntityRenderer<>(ctx, "soul_spirit"));
 
         for (var e : EntityRegistry.GENERATED_SOLDIERS) {
