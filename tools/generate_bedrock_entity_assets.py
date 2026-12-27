@@ -67,7 +67,7 @@ def png_dimensions(path: Path) -> tuple[int, int] | None:
             header = stream.read(24)
     except OSError:
         return None
-    if len(header) != 24 or header[:8] != b"\\x89PNG\\r\\n\\x1a\\n" or header[12:16] != b"IHDR":
+    if len(header) != 24 or header[:8] != b"\x89PNG\r\n\x1a\n" or header[12:16] != b"IHDR":
         return None
     width = int.from_bytes(header[16:20], "big")
     height = int.from_bytes(header[20:24], "big")
@@ -234,9 +234,11 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
             "geometry_cubes": cubes,
             "entities_with_default_model_and_png_texture": len(entities),
             "exported_unique_png_textures": texture_files,
-            "default_texture_dimensions": {
-                "min_width": min((png_dimensions(find_texture(resource_root, item["texture_reference"])) or (0, 0))[0] for item in candidates),
-                "max_width": max((png_dimensions(find_texture(resource_root, item["texture_reference"])) or (0, 0))[0] for item in candidates),
+            "exported_texture_dimension_range": {
+                "min_width": min(png_dimensions(item["texture_source"])[0] for item in candidates),
+                "max_width": max(png_dimensions(item["texture_source"])[0] for item in candidates),
+                "min_height": min(png_dimensions(item["texture_source"])[1] for item in candidates),
+                "max_height": max(png_dimensions(item["texture_source"])[1] for item in candidates),
             } if candidates else {},
             "missing_client_definitions": sorted(missing_client),
             "missing_geometry": missing_geometry,
