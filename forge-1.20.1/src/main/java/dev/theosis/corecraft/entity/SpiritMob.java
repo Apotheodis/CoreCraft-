@@ -39,6 +39,7 @@ public class SpiritMob extends PathfinderMob {
     public static final int MIN_HOVER_HEIGHT = 1;
     public static final int MAX_HOVER_HEIGHT = 4;
     public static final int HOVER_Y_OFFSET = -1;
+    public static final boolean AVOID_WATER = true;
 
     public SpiritMob(EntityType<? extends SpiritMob> type, Level level) {
         super(type, level);
@@ -119,6 +120,9 @@ public class SpiritMob extends PathfinderMob {
                     this.spirit.getY() + dy,
                     this.spirit.getZ() + dz
                 );
+                if (AVOID_WATER && !this.spirit.level().getFluidState(destinationBlock).isEmpty()) {
+                    continue;
+                }
                 this.destination = Vec3.atBottomCenterOf(destinationBlock);
                 return true;
             }
