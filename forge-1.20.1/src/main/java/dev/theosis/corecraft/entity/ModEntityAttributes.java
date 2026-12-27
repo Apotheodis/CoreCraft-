@@ -23,7 +23,7 @@ public final class ModEntityAttributes {
             event.put(EntityRegistry.QUEST_MASTER.get(), Villager.createAttributes().build());
             for (var e : EntityRegistry.GENERATED_SOLDIERS) event.put(e.get(), AdvancedSoldier.createAttributes().build());
             for (var e : EntityRegistry.GENERATED_VILLAGERS) event.put(e.get(), Villager.createAttributes().build());
-            for (var e : EntityRegistry.GENERATED_BULK) event.put(e.get(), CoreCraftEntity.createAttributes().build());
+            for (var e : EntityRegistry.GENERATED_BULK) event.put(e.get(), CoreCraftEntity.createAttributes(e.getId().getPath()).build());
         }
     }
 
