@@ -23,18 +23,18 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         if (BedrockEntityAssets.contains(EntityRegistry.ADVANCED_ARCTIC_SOLDIER.getId().getPath())) {
-            event.registerEntityRenderer(EntityRegistry.ADVANCED_ARCTIC_SOLDIER.get(), BedrockEntityRenderer::new);
+            event.registerEntityRenderer(EntityRegistry.ADVANCED_ARCTIC_SOLDIER.get(), ctx -> new BedrockEntityRenderer<>(ctx, "advanced_arctic_soldier"));
         } else {
             event.registerEntityRenderer(EntityRegistry.ADVANCED_ARCTIC_SOLDIER.get(), AdvancedSoldierRenderer::new);
         }
         event.registerEntityRenderer(EntityRegistry.ANIMATED_SOLDIER.get(), AnimatedSoldierRenderer::new);
         if (BedrockEntityAssets.contains(EntityRegistry.ADVANCED_ARCTIC_VILLAGER.getId().getPath())) {
-            event.registerEntityRenderer(EntityRegistry.ADVANCED_ARCTIC_VILLAGER.get(), BedrockEntityRenderer::new);
+            event.registerEntityRenderer(EntityRegistry.ADVANCED_ARCTIC_VILLAGER.get(), ctx -> new BedrockEntityRenderer<>(ctx, "advanced_arctic_villager"));
         } else {
             event.registerEntityRenderer(EntityRegistry.ADVANCED_ARCTIC_VILLAGER.get(), VillagerRenderer::new);
         }
         if (BedrockEntityAssets.contains(EntityRegistry.ADVANCED_MESA_VILLAGER.getId().getPath())) {
-            event.registerEntityRenderer(EntityRegistry.ADVANCED_MESA_VILLAGER.get(), BedrockEntityRenderer::new);
+            event.registerEntityRenderer(EntityRegistry.ADVANCED_MESA_VILLAGER.get(), ctx -> new BedrockEntityRenderer<>(ctx, "advanced_mesa_villager"));
         } else {
             event.registerEntityRenderer(EntityRegistry.ADVANCED_MESA_VILLAGER.get(), VillagerRenderer::new);
         }
@@ -42,21 +42,21 @@ public final class ClientEvents {
 
         for (var e : EntityRegistry.GENERATED_SOLDIERS) {
             if (BedrockEntityAssets.contains(e.getId().getPath())) {
-                event.registerEntityRenderer(e.get(), BedrockEntityRenderer::new);
+                event.registerEntityRenderer(e.get(), ctx -> new BedrockEntityRenderer<>(ctx, e.getId().getPath()));
             } else {
                 event.registerEntityRenderer(e.get(), AdvancedSoldierRenderer::new);
             }
         }
         for (var e : EntityRegistry.GENERATED_VILLAGERS) {
             if (BedrockEntityAssets.contains(e.getId().getPath())) {
-                event.registerEntityRenderer(e.get(), BedrockEntityRenderer::new);
+                event.registerEntityRenderer(e.get(), ctx -> new BedrockEntityRenderer<>(ctx, e.getId().getPath()));
             } else {
                 event.registerEntityRenderer(e.get(), net.minecraft.client.renderer.entity.VillagerRenderer::new);
             }
         }
         for (var e : EntityRegistry.GENERATED_BULK) {
             if (BedrockEntityAssets.contains(e.getId().getPath())) {
-                event.registerEntityRenderer(e.get(), BedrockEntityRenderer::new);
+                event.registerEntityRenderer(e.get(), ctx -> new BedrockEntityRenderer<>(ctx, e.getId().getPath()));
             } else {
                 event.registerEntityRenderer(e.get(), dev.theosis.corecraft.client.renderer.CoreCraftEntityRenderer::new);
             }
