@@ -53,7 +53,7 @@ build-neoforge:
         cat smoke.log
         exit "$status"
       fi
-      if ! grep -E 'Done \\([0-9]+(\\.[0-9]+)?s\\)|Starting Minecraft server on|Started .* on' smoke.log; then
+      if ! grep -E 'Done \([0-9]+(\.[0-9]+)?s\)|Starting Minecraft server on|Started .* on' smoke.log; then
         echo "NeoForge server startup marker not found; captured log:"
         cat smoke.log
         exit 1
