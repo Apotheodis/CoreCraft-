@@ -531,7 +531,13 @@ public final class SelfTest {
 
         check(CoreCraftEntityProfiles.get("target_marker").maxHealth() == 1024.0D,
             "entity health is clamped to Minecraft's attribute maximum");
-        check(CoreCraftEntityProfiles.size() == profiles.size(), "runtime entity profile loader reads every bundled profile");
+        CoreCraftEntityProfiles.Profile unresolved = CoreCraftEntityProfiles.get("tumbleweed");
+        check(unresolved.role().equals("UNRESOLVED") && unresolved.category().name().equals("MISC"),
+            "legacy-only entity ids use explicit non-spawning fallback profiles");
+        check(CoreCraftEntityProfiles.sourceSize() == profiles.size() && profiles.size() == 279,
+            "runtime loader reads all 279 source-backed profiles");
+        check(CoreCraftEntityProfiles.size() == profiles.size() + 2,
+            "runtime loader also reads both documented legacy fallbacks");
     }
 
     private static void entityRegistrationChecks() throws Exception {
