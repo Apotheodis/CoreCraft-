@@ -117,7 +117,14 @@ animation is mapped to AzureLib's movement predicate only when the alias appears
 in `scripts.animate` with a recognized movement query. This is a deliberately
 narrow compatibility bridge, not a general Bedrock script interpreter.
 
-The original keyframe data is retained in normalized animation JSON. The runtime
+The original keyframe data is retained in normalized animation JSON. Original
+Bedrock animation-controller JSON files referenced by client definitions are also
+indexed and exported under `assets/corecraft/animation_controllers/bedrock/**`;
+the renderer manifest records resolved controller aliases, files and unresolved
+references. These exported state machines retain their original transition and
+Molang payloads, but the current Java renderer does not execute them yet.
+
+The runtime
 does **not** yet evaluate arbitrary Bedrock Molang expressions, state-machine
 controllers, render-controller conditions, texture/geometry variants, or
 particle/sound timeline semantics. Those remain explicit follow-up work. The
