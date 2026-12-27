@@ -409,6 +409,7 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
             "entity_animation_references_unresolved": sum(len(item["missing_animation_references"]) for item in candidates),
             "entities_with_automatic_idle": sum("idle" in item["automatic_states"] for item in candidates),
             "entities_with_automatic_walk": sum("walk" in item["automatic_states"] for item in candidates),
+            "entities_with_automatic_death": sum("death" in item["automatic_states"] for item in candidates),
             "exported_texture_dimension_range": {
                 "min_width": min(png_dimensions(item["texture_source"])[0] for item in candidates),
                 "max_width": max(png_dimensions(item["texture_source"])[0] for item in candidates),
