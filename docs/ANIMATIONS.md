@@ -25,8 +25,8 @@ identifiers are registered as triggerable animation actions. If a direct
 state. A direct `walk` alias referenced by `scripts.animate` is connected to
 AzureLib's ordinary entity-movement predicate only when the source expression
 contains a recognized movement query such as `query.modified_move_speed`,
-`query.is_moving`, `query.ground_speed`, `query.walk_distance`, or
-`query.speed`. This mapping is intentionally
+`query.is_moving`, `query.ground_speed`, `query.walk_distance`, `query.speed`, or
+those same queries with the Bedrock `q.*` shorthand. This mapping is intentionally
 restricted to conventional aliases; it does not claim to reproduce arbitrary
 Bedrock script conditions.
 
