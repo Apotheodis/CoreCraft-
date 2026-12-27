@@ -174,6 +174,9 @@ public final class SelfTest {
         check(SoldierRules.isRangedWeaponId("cc:end_stone_slingshot_unusable"), "soldier: end-stone slingshot variant selects ranged combat");
         check(!SoldierRules.isRangedWeaponId("minecraft:iron_sword"), "soldier: melee weapon does not select ranged combat");
         check(!SoldierRules.isSlingshotId("cc:slingshot_projectile"), "soldier: projectile entity id is not an equipped weapon");
+        check(SoldierRules.shouldUseMelee(true, 63.99D), "soldier: ranged weapon falls back to melee inside 8 blocks");
+        check(!SoldierRules.shouldUseMelee(true, 64.0D), "soldier: ranged weapon keeps firing at the 8-block boundary");
+        check(SoldierRules.shouldUseMelee(false, 900.0D), "soldier: melee weapon keeps melee behavior at range");
         check(SoldierRules.isEligibleWeapon("minecraft:bow", false, false, false, none, none), "recruit: bow eligible");
         check(SoldierRules.isEligibleWeapon("minecraft:iron_sword", false, false, false, none, none), "recruit: sword eligible");
         check(SoldierRules.isEligibleWeapon("minecraft:diamond_axe", false, false, false, none, none), "recruit: axe eligible");
