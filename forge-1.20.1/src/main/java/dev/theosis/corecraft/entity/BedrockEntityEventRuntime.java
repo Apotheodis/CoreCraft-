@@ -3,6 +3,7 @@ package dev.theosis.corecraft.entity;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import java.math.BigDecimal;
 import java.util.Map;
 import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.DoubleTag;
@@ -128,15 +129,20 @@ public final class BedrockEntityEventRuntime {
             } else if (primitive.isBoolean()) {
                 entity.setBedrockProperty(property.getKey(), ByteTag.valueOf(primitive.getAsBoolean()));
             } else if (primitive.isNumber()) {
-                double number = primitive.getAsDouble();
-                if (!Double.isFinite(number)) {
-                    counter.unsupported++;
-                } else if (number == Math.rint(number) && number >= Integer.MIN_VALUE && number <= Integer.MAX_VALUE) {
-                    entity.setBedrockProperty(property.getKey(), IntTag.valueOf((int) number));
-                } else if (number == Math.rint(number) && number >= Long.MIN_VALUE && number <= Long.MAX_VALUE) {
-                    entity.setBedrockProperty(property.getKey(), LongTag.valueOf((long) number));
-                } else {
-                    entity.setBedrockProperty(property.getKey(), DoubleTag.valueOf(number));
+                BigDecimal number = primitive.getAsBigDecimal();
+                try {
+                    entity.setBedrockProperty(property.getKey(), IntTag.valueOf(number.intValueExact()));
+                } catch (ArithmeticException notAnInt) {
+                    try {
+                        entity.setBedrockProperty(property.getKey(), LongTag.valueOf(number.longValueExact()));
+                    } catch (ArithmeticException notAnExactLong) {
+                        double decimal = number.doubleValue();
+                        if (!Double.isFinite(decimal)) {
+                            counter.unsupported++;
+                            continue;
+                        }
+                        entity.setBedrockProperty(property.getKey(), DoubleTag.valueOf(decimal));
+                    }
                 }
             } else {
                 counter.unsupported++;
