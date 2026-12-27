@@ -136,16 +136,17 @@ def build_animation_index(resource_root: Path) -> dict[str, Path]:
     return index
 
 
-def script_animation_aliases(script_animate: Any) -> set[str]:
-    """Extract alias names from Bedrock scripts.animate without interpreting their Molang expressions."""
-    aliases: set[str] = set()
+def script_animation_conditions(script_animate: Any) -> dict[str, str | None]:
+    """Extract script aliases and their source expressions without evaluating Molang."""
+    conditions: dict[str, str | None] = {}
     entries = script_animate if isinstance(script_animate, list) else [script_animate]
     for entry in entries:
         if isinstance(entry, str):
-            aliases.add(entry)
+            conditions[entry] = None
         elif isinstance(entry, dict):
-            aliases.update(str(key) for key in entry)
-    return aliases
+            for key, expression in entry.items():
+                conditions[str(key)] = expression if isinstance(expression, str) else None
+    return conditions
 
 
 def normalize_animation_alias(alias: str) -> str:
@@ -179,16 +180,34 @@ def resolve_animation_references(
         aliases[alias] = target
         source_files.add(source)
 
-    scripted_aliases = {normalize_animation_alias(alias) for alias in script_animation_aliases(script_animate)}
+    scripted_conditions = {
+        normalize_animation_alias(alias): expression
+        for alias, expression in script_animation_conditions(script_animate).items()
+    }
 
     def conventional_state(suffix: str) -> str | None:
         candidates = []
         for alias, target in aliases.items():
             normalized = normalize_animation_alias(alias)
-            if normalized not in scripted_aliases:
+            if normalized not in scripted_conditions:
                 continue
-            if normalized == suffix or normalized.endswith("." + suffix) or normalized.endswith("_" + suffix):
-                candidates.append((alias, target))
+            if normalized != suffix and not normalized.endswith("." + suffix) and not normalized.endswith("_" + suffix):
+                continue
+            expression = scripted_conditions[normalized]
+            if suffix == "walk":
+                # AzureLib's walk state uses entity movement, so only auto-map a Bedrock
+                # script that explicitly tests a common movement query.
+                lowered = (expression or "").lower()
+                movement_queries = (
+                    "query.modified_move_speed",
+                    "query.is_moving",
+                    "query.ground_speed",
+                    "query.walk_distance",
+                    "query.speed",
+                )
+                if not any(query in lowered for query in movement_queries):
+                    continue
+            candidates.append((alias, target))
         return sorted(candidates, key=lambda pair: pair[0])[0][1] if candidates else None
 
     automatic_states = {}
