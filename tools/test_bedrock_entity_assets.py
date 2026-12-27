@@ -162,9 +162,18 @@ class BedrockEntityAssetExportTests(unittest.TestCase):
                 "reason": "animation controller definition not found",
             }])
 
-            output = Path(temp) / "exported.json"
-            exporter.write_json(output, exporter.import_bedrock_pack.read_json(controller_file))
-            self.assertEqual(json.loads(output.read_text(encoding="utf-8")), payload)
+            output = Path(temp) / "output"
+            exported = exporter.export_animation_controller_files(
+                output,
+                root,
+                {controller_file},
+            )
+            self.assertEqual(set(exported), {controller_file})
+            self.assertTrue(exported[controller_file].startswith(
+                "corecraft:animation_controllers/bedrock/"
+            ))
+            exported_path = output / "assets" / exported[controller_file].split(":", 1)[1]
+            self.assertEqual(json.loads(exported_path.read_text(encoding="utf-8")), payload)
 
     def test_source_index_records_animation_controller_identifiers(self):
         with tempfile.TemporaryDirectory() as temp:
