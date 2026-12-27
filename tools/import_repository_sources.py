@@ -314,12 +314,13 @@ def build_entity_index(import_root: Path, coverage: dict[str, Any]) -> dict[str,
         group_payloads = payloads["component_group_components"]
         events = payloads["events"]
         all_component_keys = set(components)
+        group_component_keys = set()
         for group_keys in group_components.values():
             all_component_keys.update(group_keys)
+            group_component_keys.update(group_keys)
         component_frequency.update(all_component_keys)
         root_component_frequency.update(components.keys())
-        for group_keys in group_components.values():
-            group_component_frequency.update(group_keys)
+        group_component_frequency.update(group_component_keys)
         event_action_frequency.update(payloads["event_action_counts"])
         entities_with_component_groups += bool(group_payloads)
         entities_with_events += bool(events)
@@ -378,6 +379,7 @@ def build_entity_index(import_root: Path, coverage: dict[str, Any]) -> dict[str,
             "unresolved_geometry_ids": [gid for gid in geometry_ids if isinstance(gid, str) and gid not in geometry],
         })
     return {
+        "schema_version": 2,
         "source_entity_count": len(entities),
         "entities_with_behavior": sum(bool(e["behavior_file"]) for e in entities),
         "entities_with_client_definition": sum(bool(e["client_entity_file"]) for e in entities),
