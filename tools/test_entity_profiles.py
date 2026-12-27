@@ -64,7 +64,7 @@ class EntityProfileTest(unittest.TestCase):
     def test_every_generic_registration_has_a_source_profile(self):
         profiles = {**self.profile_data[0]["profiles"], **self.profile_data[0]["legacy_fallbacks"]}
         pattern = re.compile(r'CoreCraftEntity::new, CoreCraftEntityProfiles\.mobCategory\("([a-z0-9_]+)"\)')
-        expected_count = 254
+        expected_count = 246
         for loader in LOADERS:
             path = ROOT / loader / ENTITY_REGISTRY_PATH
             source = path.read_text(encoding="utf-8")
@@ -82,6 +82,18 @@ class EntityProfileTest(unittest.TestCase):
                 source,
                 f"{loader}: dedicated slingshot projectile registration is missing",
             )
+            for javelin_id in ("thrown_copper_javelin", "thrown_diamond_javelin", "thrown_gold_javelin", "thrown_iron_javelin", "thrown_netherite_javelin", "thrown_poison_javelin", "thrown_stone_javelin", "thrown_wooden_javelin"):
+                self.assertNotIn(
+                    f'CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("{javelin_id}")',
+                    source,
+                    f"{loader}: {javelin_id} must not use the generic entity fallback",
+                )
+                field_name = "THROWN_" + javelin_id.removeprefix("thrown_").upper()
+                self.assertIn(
+                    f'{field_name} = registerJavelin("{javelin_id}")',
+                    source,
+                    f"{loader}: {javelin_id} needs a dedicated projectile entity",
+                )
             for spirit_id in ("end_spirit", "fire_spirit", "ice_spirit", "lightning_spirit", "poison_spirit", "soul_spirit"):
                 self.assertNotIn(
                     f'CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("{spirit_id}")',
