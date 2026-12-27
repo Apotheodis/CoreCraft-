@@ -43,6 +43,21 @@ public final class ClientEvents {
         event.registerEntityRenderer(EntityRegistry.SLINGSHOT_PROJECTILE.get(), ThrownItemRenderer::new);
         event.registerEntityRenderer(EntityRegistry.THROWN_BANANA.get(), ThrownItemRenderer::new);
         event.registerEntityRenderer(EntityRegistry.SNOWBALL.get(), ThrownItemRenderer::new);
+        if (BedrockEntityAssets.contains("rock_projectile")) {
+            event.registerEntityRenderer(EntityRegistry.ROCK_PROJECTILE.get(), ctx -> new BedrockEntityRenderer<>(ctx, "rock_projectile"));
+        } else {
+            event.registerEntityRenderer(EntityRegistry.ROCK_PROJECTILE.get(), ThrownItemRenderer::new);
+        }
+        if (BedrockEntityAssets.contains("ice_rock_projectile")) {
+            event.registerEntityRenderer(EntityRegistry.ICE_ROCK_PROJECTILE.get(), ctx -> new BedrockEntityRenderer<>(ctx, "ice_rock_projectile"));
+        } else {
+            event.registerEntityRenderer(EntityRegistry.ICE_ROCK_PROJECTILE.get(), ThrownItemRenderer::new);
+        }
+        if (BedrockEntityAssets.contains("mesa_rock_projectile")) {
+            event.registerEntityRenderer(EntityRegistry.MESA_ROCK_PROJECTILE.get(), ctx -> new BedrockEntityRenderer<>(ctx, "mesa_rock_projectile"));
+        } else {
+            event.registerEntityRenderer(EntityRegistry.MESA_ROCK_PROJECTILE.get(), ThrownItemRenderer::new);
+        }
         event.registerEntityRenderer(EntityRegistry.THROWN_COPPER_JAVELIN.get(), ThrownItemRenderer::new);
         event.registerEntityRenderer(EntityRegistry.THROWN_DIAMOND_JAVELIN.get(), ThrownItemRenderer::new);
         event.registerEntityRenderer(EntityRegistry.THROWN_GOLD_JAVELIN.get(), ThrownItemRenderer::new);
