@@ -124,7 +124,7 @@ public final class JavelinProjectile extends ThrowableItemProjectile {
             // multiple_targets=false: after the first non-bounced entity hit,
             // stop acquiring additional targets. Gravity remains active so the
             // javelin can fall and stick to a block as in the source component.
-            this.hasHitEntity = !SOURCE_MULTIPLE_TARGETS;
+            this.hasHitEntity = !JavelinRules.SOURCE_MULTIPLE_TARGETS;
             this.setDeltaMovement(Vec3.ZERO);
         }
     }
