@@ -99,6 +99,135 @@ def build_geometry_index(resource_root: Path) -> dict[str, tuple[dict[str, Any],
     return index
 
 
+def animation_reference(value: Any) -> str | None:
+    """Read a direct Bedrock animation identifier without evaluating Molang/controller references."""
+    if isinstance(value, str):
+        reference = value.strip()
+        if reference.lstrip("!").startswith(("query.", "q.", "variable.", "v.", "math.", "temp.", "context.")):
+            return None
+        if any(operator in reference for operator in (" ", ">", "<", "==", "!=", "&&", "||")):
+            return None
+        return reference
+    if isinstance(value, dict):
+        for key in ("default", "animation", "value"):
+            if isinstance(value.get(key), str):
+                return animation_reference(value[key])
+    return None
+
+
+def build_animation_index(resource_root: Path) -> dict[str, Path]:
+    """Map Bedrock animation identifiers to their original JSON files."""
+    animation_root = resource_root / "animations"
+    index: dict[str, Path] = {}
+    if not animation_root.is_dir():
+        return index
+    for path in sorted(animation_root.rglob("*.json")):
+        try:
+            data = import_bedrock_pack.read_json(path)
+        except Exception:
+            continue
+        definitions = data.get("animations", {})
+        if not isinstance(definitions, dict):
+            continue
+        for identifier in definitions:
+            if isinstance(identifier, str):
+                # Keep the first deterministic source if a malformed pack duplicates an identifier.
+                index.setdefault(identifier, path)
+    return index
+
+
+def script_animation_conditions(script_animate: Any) -> dict[str, str | None]:
+    """Extract script aliases and their source expressions without evaluating Molang."""
+    conditions: dict[str, str | None] = {}
+    entries = script_animate if isinstance(script_animate, list) else [script_animate]
+    for entry in entries:
+        if isinstance(entry, str):
+            conditions[entry] = None
+        elif isinstance(entry, dict):
+            for key, expression in entry.items():
+                conditions[str(key)] = expression if isinstance(expression, str) else None
+    return conditions
+
+
+def normalize_animation_alias(alias: str) -> str:
+    normalized = alias.lower().replace("-", "_")
+    if normalized.startswith("animation."):
+        normalized = normalized[len("animation."):]
+    return normalized
+
+
+def resolve_animation_references(
+    references: Any,
+    animation_index: dict[str, Path],
+    script_animate: Any = None,
+) -> tuple[dict[str, str], list[Path], list[dict[str, str]], dict[str, str]]:
+    """Resolve direct animation aliases; controller/Molang expressions remain explicit diagnostics."""
+    if not isinstance(references, dict):
+        references = {}
+    aliases: dict[str, str] = {}
+    source_files: set[Path] = set()
+    missing: list[dict[str, str]] = []
+    for alias, raw_value in sorted(references.items(), key=lambda item: str(item[0])):
+        target = animation_reference(raw_value)
+        if not isinstance(alias, str) or target is None:
+            missing.append({"alias": str(alias), "reference": str(raw_value), "reason": "not a direct animation identifier"})
+            continue
+        source = animation_index.get(target)
+        if source is None:
+            reason = "controller reference or missing animation definition"
+            missing.append({"alias": alias, "reference": target, "reason": reason})
+            continue
+        aliases[alias] = target
+        source_files.add(source)
+
+    scripted_conditions = {
+        normalize_animation_alias(alias): expression
+        for alias, expression in script_animation_conditions(script_animate).items()
+    }
+
+    def conventional_state(suffix: str) -> str | None:
+        candidates = []
+        for alias, target in aliases.items():
+            normalized = normalize_animation_alias(alias)
+            if normalized not in scripted_conditions:
+                continue
+            if normalized != suffix and not normalized.endswith("." + suffix) and not normalized.endswith("_" + suffix):
+                continue
+            expression = scripted_conditions[normalized]
+            if suffix == "walk":
+                # AzureLib's walk state uses entity movement, so only auto-map a Bedrock
+                # script that explicitly tests a common movement query.
+                lowered = (expression or "").lower()
+                movement_queries = (
+                    "query.modified_move_speed",
+                    "query.is_moving",
+                    "query.ground_speed",
+                    "query.walk_distance",
+                    "query.speed",
+                    "q.modified_move_speed",
+                    "q.is_moving",
+                    "q.ground_speed",
+                    "q.walk_distance",
+                    "q.speed",
+                )
+                if not any(query in lowered for query in movement_queries):
+                    continue
+            candidates.append((alias, target))
+        return sorted(candidates, key=lambda pair: pair[0])[0][1] if candidates else None
+
+    automatic_states = {}
+    idle = conventional_state("idle")
+    walk = conventional_state("walk")
+    death = conventional_state("death")
+    if idle is not None:
+        automatic_states["idle"] = idle
+    if walk is not None:
+        automatic_states["walk"] = walk
+    if death is not None:
+        automatic_states["death"] = death
+    return aliases, sorted(source_files), missing, automatic_states
+
+
 def export_assets(output: Path, report_path: Path | None = None) -> dict[str, Any]:
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="corecraft-entity-assets-") as temp:
@@ -111,6 +240,7 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
         resource_root = generated / "bedrock" / "resource_packs" / "0"
         catalog = json.loads((imported / "data" / "identifiers.json").read_text(encoding="utf-8"))
         geometry_index = build_geometry_index(resource_root)
+        animation_index = build_animation_index(resource_root)
 
         candidates = []
         referenced_geometry: set[str] = set()
@@ -158,6 +288,10 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
 
             model_slug = resource_slug(geometry_id)
             texture_slug = resource_slug(texture_ref or texture_file.stem)
+            script_animate = description.get("scripts", {}).get("animate", []) if isinstance(description.get("scripts", {}), dict) else []
+            animation_aliases, animation_source_files, missing_animation_references, automatic_states = (
+                resolve_animation_references(description.get("animations", {}), animation_index, script_animate)
+            )
             candidates.append({
                 "id": entity_id,
                 "geometry_id": geometry_id,
@@ -170,6 +304,11 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
                 "geometry_variants": description.get("geometry", {}),
                 "texture_variants": description.get("textures", {}),
                 "animation_references": description.get("animations", {}),
+                "animation_aliases": animation_aliases,
+                "animation_source_files": animation_source_files,
+                "missing_animation_references": missing_animation_references,
+                "automatic_states": automatic_states,
+                "script_animate": script_animate,
                 "render_controllers": description.get("render_controllers", []),
                 "texture_source": texture_file,
             })
@@ -189,6 +328,24 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
         entities: dict[str, dict[str, Any]] = {}
         copied_textures: set[str] = set()
         texture_files = 0
+        exported_animation_resources: dict[Path, str] = {}
+        animation_root = resource_root / "animations"
+        for candidate in candidates:
+            for source_file in candidate["animation_source_files"]:
+                if source_file in exported_animation_resources:
+                    continue
+                relative = source_file.relative_to(animation_root)
+                # Minecraft resource paths must be lower-case and use a restricted character set.
+                # A stable hash keeps similarly named source files distinct after normalization.
+                animation_resource_path = resource_slug(relative.as_posix()) + ".json"
+                destination = output / "assets" / "corecraft" / "animations" / "bedrock" / animation_resource_path
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                # Normalize comments/trailing commas accepted by the Bedrock importer into strict JSON
+                # that the Minecraft/AzureLib resource loader can parse reliably.
+                write_json(destination, import_bedrock_pack.read_json(source_file))
+                exported_animation_resources[source_file] = (
+                    "corecraft:animations/bedrock/" + animation_resource_path
+                )
         for candidate in candidates:
             texture_slug = candidate["texture_slug"]
             relative_texture = f"assets/corecraft/textures/entity/bedrock/{texture_slug}.png"
@@ -206,12 +363,24 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
                 "geometry_variants": candidate["geometry_variants"],
                 "texture_variants": candidate["texture_variants"],
                 "animation_references": candidate["animation_references"],
+                "animation_aliases": candidate["animation_aliases"],
+                "animation_files": [
+                    exported_animation_resources[source_file]
+                    for source_file in candidate["animation_source_files"]
+                ],
+                "animation_source_files": [
+                    source_file.relative_to(animation_root).as_posix()
+                    for source_file in candidate["animation_source_files"]
+                ],
+                "automatic_states": candidate["automatic_states"],
+                "script_animate": candidate["script_animate"],
+                "missing_animation_references": candidate["missing_animation_references"],
                 "render_controllers": candidate["render_controllers"],
                 "source_client_entity": candidate["source_client_entity"],
             }
 
         write_json(output / "assets/corecraft/bedrock/entity-renderers.json", {
-            "schema_version": 1,
+            "schema_version": 2,
             "source": SOURCE,
             "entities": dict(sorted(entities.items())),
         })
@@ -234,6 +403,13 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
             "geometry_cubes": cubes,
             "entities_with_default_model_and_png_texture": len(entities),
             "exported_unique_png_textures": texture_files,
+            "animation_identifiers_indexed": len(animation_index),
+            "animation_files_exported": len(exported_animation_resources),
+            "entity_animation_aliases_resolved": sum(len(item["animation_aliases"]) for item in candidates),
+            "entity_animation_references_unresolved": sum(len(item["missing_animation_references"]) for item in candidates),
+            "entities_with_automatic_idle": sum("idle" in item["automatic_states"] for item in candidates),
+            "entities_with_automatic_walk": sum("walk" in item["automatic_states"] for item in candidates),
+            "entities_with_automatic_death": sum("death" in item["automatic_states"] for item in candidates),
             "exported_texture_dimension_range": {
                 "min_width": min(png_dimensions(item["texture_source"])[0] for item in candidates),
                 "max_width": max(png_dimensions(item["texture_source"])[0] for item in candidates),
