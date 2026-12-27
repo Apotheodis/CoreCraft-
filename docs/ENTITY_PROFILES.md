@@ -27,7 +27,7 @@ current import profile uses its midpoint as the Java base attack attribute.
 
 ## Runtime use
 
-All 246 generic bulk registrations now obtain their `MobCategory`, width and
+All 245 generic bulk registrations now obtain their `MobCategory`, width and
 height from `CoreCraftEntityProfiles`. The bulk attribute registration also
 obtains max health and attack damage from that profile instead of applying the
 same 20 health / 1 attack values to every entity.
@@ -44,7 +44,7 @@ convert the full Bedrock behavior system into Java AI, and the generic
 `PathfinderMob` implementation is still a transitional fallback for many entities.
 Entities classified as projectile, vehicle or utility receive `MobCategory.MISC`
 to prevent accidental natural spawning, but still need dedicated Java classes and
-source-mapped runtime behavior. The source-defined `cc:slingshot_projectile` is a dedicated bouncing projectile. The eight material javelin projectile IDs now use a shared dedicated throwable-item runtime with source impact-damage values, matching item render models, launch parameters, liquid inertia, one-target stopping, conditional bounce from invulnerable or shield-blocking targets, and block-only stick-in-ground behavior. Material javelin items launch their matching projectile on a charged normal release; a charged sneaking release retains the existing lunge secondary attack.
+source-mapped runtime behavior. The source-defined `cc:slingshot_projectile` is a dedicated bouncing projectile. The `thrown_banana` entity now has a dedicated source-profiled throwable runtime with the matching banana item model, 3 impact damage, 0.075 gravity, 0.5 launch power, 0.1-block eye offset, knockback and remove-on-hit behavior. The catalog banana remains edible on ordinary use; sneaking while using it throws the projectile and consumes one banana. The eight material javelin projectile IDs now use a shared dedicated throwable-item runtime with source impact-damage values, matching item render models, launch parameters, liquid inertia, one-target stopping, conditional bounce from invulnerable or shield-blocking targets, and block-only stick-in-ground behavior. Material javelin items launch their matching projectile on a charged normal release; a charged sneaking release retains the existing lunge secondary attack.
 The six spirit entities (`end_spirit`, `fire_spirit`, `ice_spirit`, `lightning_spirit`, `poison_spirit`, and `soul_spirit`) now share a dedicated no-gravity hover AI rather than the generic mob fallback. Their Java adapter covers source-profile attributes, hover navigation bounds, panic/look goals, and each entity's exported model/animation mapping; Fire and Lightning Spirit entity types also preserve the source `fire_immune` component. Balloon attachment, the owner-filtered damage sensor, `hurt_on_condition` lava damage, exact breathable/suffocation semantics, and Bedrock's detailed hover path scoring remain unported; these are not silently approximated.
 The AzureLib geometry/texture export and animation bridge are documented below.
 
