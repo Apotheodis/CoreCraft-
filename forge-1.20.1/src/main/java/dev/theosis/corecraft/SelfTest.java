@@ -548,14 +548,15 @@ public final class SelfTest {
             check(stream != null, "generated Bedrock entity renderer manifest is packaged");
             if (stream == null) return;
             var root = JsonParser.parseReader(new java.io.InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
-            check(root.get("schema_version").getAsInt() == 1, "Bedrock renderer manifest schema version");
+            check(root.get("schema_version").getAsInt() == 2, "Bedrock renderer manifest schema version");
             var entities = root.getAsJsonObject("entities");
             check(entities != null && entities.size() >= 100,
                 "at least 100 Bedrock entity renderer mappings exported");
             if (entities == null) return;
 
             boolean resourcesPresent = true;
-            int checked = 0;
+            int modelAndTextureResources = 0;
+            int animationResources = 0;
             for (var entry : entities.entrySet()) {
                 var value = entry.getValue().getAsJsonObject();
                 for (String field : new String[] {"model", "texture"}) {
@@ -564,11 +565,24 @@ public final class SelfTest {
                     try (var asset = SelfTest.class.getClassLoader().getResourceAsStream(resourcePath)) {
                         resourcesPresent &= asset != null;
                     }
-                    checked++;
+                    modelAndTextureResources++;
+                }
+
+                var animationFiles = value.getAsJsonArray("animation_files");
+                if (animationFiles != null) {
+                    for (var animation : animationFiles) {
+                        String resource = animation.getAsString();
+                        String resourcePath = "assets/" + resource.replace(':', '/');
+                        try (var asset = SelfTest.class.getClassLoader().getResourceAsStream(resourcePath)) {
+                            resourcesPresent &= asset != null;
+                        }
+                        animationResources++;
+                    }
                 }
             }
-            check(checked == entities.size() * 2 && resourcesPresent,
-                "every Bedrock renderer manifest entry resolves to packaged model and texture resources");
+            check(modelAndTextureResources == entities.size() * 2 && resourcesPresent,
+                "every Bedrock model, texture, and referenced animation file is packaged");
+            check(animationResources >= 0, "Bedrock animation resource scan completed");
         }
     }
 
