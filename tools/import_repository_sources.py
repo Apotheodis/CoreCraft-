@@ -273,8 +273,7 @@ def behavior_payloads(body: Any) -> dict[str, Any]:
         wrapped = group.get("components")
         group_components = wrapped if isinstance(wrapped, dict) and len(group) == 1 else group
         group_keys[str(group_name)] = sorted(
-            key for key in group_components
-            if isinstance(key, str) and key.startswith("minecraft:")
+            key for key in group_components if isinstance(key, str)
         )
         # Preserve the entire original component map, including namespaced addon
         # components, rather than only the subset used by Java adapters.
