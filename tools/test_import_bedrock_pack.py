@@ -278,6 +278,24 @@ class ImporterTest(unittest.TestCase):
         self.assertEqual(cov["blocks"]["with_texture"], 2)
         self.assertEqual(snapshot(out), snapshot_after(self.bp, self.rp, self.tmp / "out_dir2"))
 
+    def test_nested_mcaddon_inside_archive_is_recursively_extracted(self):
+        bp_pack = zip_dir(self.bp, self.tmp / "nested_bp.mcpack")
+        rp_pack = zip_dir(self.rp, self.tmp / "nested_rp.mcpack")
+        nested_addon = self.tmp / "nested_addon.mcaddon"
+        with zipfile.ZipFile(nested_addon, "w") as addon:
+            addon.write(bp_pack, "nested_bp.mcpack")
+            addon.write(rp_pack, "nested_rp.mcpack")
+        outer_archive = self.tmp / "outer_source.zip"
+        with zipfile.ZipFile(outer_archive, "w") as outer:
+            outer.write(nested_addon, "packs/corecraft.mcaddon")
+
+        out = self.tmp / "out_nested"
+        coverage = imp.run_import(outer_archive, None, out)
+        self.assertEqual(coverage["behavior_packs"], 1)
+        self.assertEqual(coverage["resource_packs"], 1)
+        self.assertEqual(coverage["entities"]["behavior_definitions"], 1)
+        self.assertEqual(coverage["entities"]["client_definitions"], 1)
+
     def test_idempotent_and_deterministic(self):
         imp.run_import(self.bp, self.rp, self.out)
         first = snapshot(self.out)
