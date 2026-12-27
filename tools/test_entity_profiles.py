@@ -57,7 +57,7 @@ class EntityProfileTest(unittest.TestCase):
 
     def test_every_generic_registration_has_a_source_profile(self):
         profiles = self.profile_data[0]["profiles"]
-        pattern = re.compile(r'CoreCraftEntityProfiles\\.mobCategory\\("([a-z0-9_]+)"\\)')
+        pattern = re.compile(r'CoreCraftEntityProfiles\.mobCategory\("([a-z0-9_]+)"\)')
         expected_count = 261
         for loader in LOADERS:
             path = ROOT / loader / ENTITY_REGISTRY_PATH
