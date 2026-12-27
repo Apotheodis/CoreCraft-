@@ -107,6 +107,36 @@ public final class SoldierRules {
         return rangedWeaponEquipped ? Math.max(baseFollowRange, 30.0D) : baseFollowRange;
     }
 
+    /** Bedrock swordsmen only enter the shield timer/block cycle with an offhand shield and a target. */
+    public static boolean shouldShieldBlock(boolean shieldEquipped, boolean rangedWeaponEquipped, boolean hasTarget) {
+        return shieldEquipped && !rangedWeaponEquipped && hasTarget;
+    }
+
+    /** Source cc:hit_shield filters vanilla axes and Core Craft battle axes, but not pickaxes. */
+    public static boolean isShieldBreakingWeaponId(String itemId) {
+        if (itemId == null || itemId.isEmpty()) return false;
+        String path = itemId.toLowerCase(Locale.ROOT);
+        int colon = path.indexOf(':');
+        if (colon >= 0) path = path.substring(colon + 1);
+        return path.endsWith("_axe");
+    }
+
+    /** Source minecraft:reflect_projectiles allowlist (plus Java registry aliases for equivalent entities). */
+    public static boolean isReflectableProjectileId(String entityId) {
+        if (entityId == null || entityId.isEmpty()) return false;
+        String path = entityId.toLowerCase(Locale.ROOT);
+        int colon = path.indexOf(':');
+        if (colon >= 0) path = path.substring(colon + 1);
+        return switch (path) {
+            case "xp_bottle", "experience_bottle", "thrown_trident", "trident", "shulker_bullet",
+                "dragon_fireball", "arrow", "snowball", "egg", "fireball", "ender_pearl",
+                "wither_skull", "wither_skull_dangerous", "small_fireball", "splash_potion",
+                "lingering_potion", "llama_spit", "fireworks_rocket", "firework_rocket",
+                "fishing_hook", "fishing_bobber" -> true;
+            default -> false;
+        };
+    }
+
     /** Armor quality score: defense plus toughness. Empty slots score 0. */
     public static double armorScore(double defense, double toughness) {
         if (defense < 0.0D) {
