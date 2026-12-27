@@ -1,5 +1,6 @@
 package dev.theosis.corecraft.gametest;
 
+import dev.theosis.corecraft.entity.AbstractSoldier;
 import dev.theosis.corecraft.registry.EntityRegistry;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -31,8 +32,17 @@ public final class SoldierShieldGameTests {
         soldier.setItemSlot(EquipmentSlot.OFFHAND, Items.SHIELD.getDefaultInstance());
         soldier.setTarget(attacker);
 
-        helper.runAfterDelay(45, () -> {
-            helper.assertTrue(soldier.isShieldBlocking(), "melee soldier with offhand shield must enter timed blocking");
+        awaitShieldBlock(helper, soldier, attacker, 0);
+    }
+
+    /** Polls through the source's randomized 1–2 second wind-up instead of assuming a fixed roll. */
+    private static void awaitShieldBlock(
+        GameTestHelper helper,
+        AbstractSoldier soldier,
+        Zombie attacker,
+        int waitedTicks
+    ) {
+        if (soldier.isShieldBlocking()) {
             double blockingSpeed = soldier.getAttributeValue(Attributes.MOVEMENT_SPEED);
             helper.assertTrue(Math.abs(blockingSpeed - 0.115D) < 0.002D,
                 "shield block must apply the source movement-speed reduction");
@@ -55,6 +65,13 @@ public final class SoldierShieldGameTests {
             helper.assertTrue(soldier.getAttributeValue(Attributes.MOVEMENT_SPEED) > blockingSpeed,
                 "axe counter must restore the soldier's original movement speed");
             helper.succeed();
-        });
+            return;
+        }
+
+        if (waitedTicks >= 60) {
+            helper.assertTrue(false, "soldier did not enter the shield stance within 60 ticks");
+            return;
+        }
+        helper.runAfterDelay(1, () -> awaitShieldBlock(helper, soldier, attacker, waitedTicks + 1));
     }
 }
