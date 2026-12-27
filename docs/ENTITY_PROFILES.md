@@ -46,6 +46,7 @@ Entities classified as projectile, vehicle or utility receive `MobCategory.MISC`
 to prevent accidental natural spawning, but still need dedicated Java classes and
 source-mapped runtime behavior. The source-defined `cc:slingshot_projectile` is
 being promoted to a dedicated bouncing projectile rather than a generic mob.
+The soldier runtime also maps the `cc:timer`/`cc:blocking` shield groups for swordsmen: timed blocking, reduced movement, damage negation, the source projectile-reflection allowlist, and axe-triggered unblock.
 The AzureLib geometry/texture export and animation bridge are documented below.
 
 The 13 behavior entities without client definitions and 11 unresolved geometry
