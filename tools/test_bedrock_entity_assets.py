@@ -91,7 +91,7 @@ class BedrockEntityAssetExportTests(unittest.TestCase):
             aliases, files, missing, states = exporter.resolve_animation_references(
                 references,
                 index,
-                ["idle", {"walk": "query.modified_move_speed > 0.0"}],
+                ["idle", {"walk": "q.modified_move_speed > 0.0"}],
             )
 
             self.assertEqual(aliases, {
