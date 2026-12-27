@@ -266,8 +266,19 @@ class Materialized:
         self._tmp.append(tmp)
         dest = Path(tmp.name)
         safe_extract(src, dest)
-        for nested in sorted(dest.rglob("*")):
-            if nested.is_file() and nested.suffix.lower() in {".mcpack", ".zip"}:
+        # A split source archive may contain an .mcaddon, which itself contains
+        # .mcpack archives. Keep unpacking supported nested archives until the
+        # directory tree is fully materialized; process each archive exactly once.
+        processed: set[Path] = set()
+        while True:
+            nested_archives = [
+                path for path in sorted(dest.rglob("*"))
+                if path.is_file() and path.suffix.lower() in ARCHIVE_SUFFIXES and path not in processed
+            ]
+            if not nested_archives:
+                break
+            for nested in nested_archives:
+                processed.add(nested)
                 target = nested.with_name(nested.name + "__extracted")
                 target.mkdir(exist_ok=True)
                 safe_extract(nested, target)
@@ -1194,6 +1205,18 @@ def _import(bps: list[Path], rps: list[Path], out: Path, install: bool = False) 
     if install:
         installed = _install(out, gen, identifiers, assets)
 
+    def is_geometry_asset(path: Path) -> bool:
+        try:
+            data = read_json(path)
+            return isinstance(data, dict) and "minecraft:geometry" in data
+        except Exception:
+            return False
+
+    geometry_file_count = sum(
+        1 for _, rel, source in resource_entity_assets
+        if rel.startswith("models/") and source.suffix.lower() == ".json" and is_geometry_asset(source)
+    )
+
     coverage = {
         "schema_version": SCHEMA_VERSION,
         "behavior_packs": len(bps),
@@ -1209,7 +1232,7 @@ def _import(bps: list[Path], rps: list[Path], out: Path, install: bool = False) 
             "client_definitions": len(client_entities),
             "missing_client_definitions": sum(1 for ident in entities if ident not in client_entities),
             "spawn_rules": len(spawn_rule_files),
-            "geometry_files": sum(1 for _, rel, _ in resource_entity_assets if rel.startswith("models/") and rel.endswith(".geo.json")),
+            "geometry_files": geometry_file_count,
             "animation_files": sum(1 for _, rel, _ in resource_entity_assets if rel.startswith("animations/")),
             "resource_files_preserved": len(resource_entity_assets),
         },

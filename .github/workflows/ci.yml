@@ -26,6 +26,28 @@ jobs:
       - name: Run importer unit tests
         run: python -m unittest discover -s tools -p "test_*.py" -v
 
+  source-pack-import:
+    name: Reconstruct and import original Bedrock packs
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile source audit tooling
+        run: python -m py_compile tools/import_bedrock_pack.py tools/import_repository_sources.py
+      - name: Reconstruct source archive parts and run importer
+        run: python tools/import_repository_sources.py --out artifacts/corecraft-source-analysis
+      - name: Upload source import audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: corecraft-source-import-audit
+          path: artifacts/corecraft-source-analysis/
+          if-no-files-found: error
+          retention-days: 14
+
   forge-build:
     name: Forge 1.20.1 build and self-tests
     runs-on: ubuntu-latest
