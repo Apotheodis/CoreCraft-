@@ -1,0 +1,20 @@
+package dev.theosis.corecraft.client.renderer;
+
+import dev.theosis.corecraft.client.BedrockEntityAssets;
+import mod.azure.azurelib.render.entity.AzEntityRenderer;
+import mod.azure.azurelib.render.entity.AzEntityRendererConfig;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.world.entity.Entity;
+
+/** AzureLib renderer for geometry and textures exported from Core Craft's Bedrock RP. */
+public final class BedrockEntityRenderer<T extends Entity> extends AzEntityRenderer<T> {
+    public BedrockEntityRenderer(EntityRendererProvider.Context context) {
+        super(
+            AzEntityRendererConfig.<T>builder(
+                BedrockEntityAssets::modelLocation,
+                BedrockEntityAssets::textureLocation
+            ).setShadowRadius(0.5F).build(),
+            context
+        );
+    }
+}
