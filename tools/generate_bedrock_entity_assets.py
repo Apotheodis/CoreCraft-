@@ -419,8 +419,6 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
         texture_files = 0
         exported_animation_resources: dict[Path, str] = {}
         animation_root = resource_root / "animations"
-        exported_animation_resources: dict[Path, str] = {}
-        animation_root = resource_root / "animations"
         for candidate in candidates:
             for source_file in candidate["animation_source_files"]:
                 if source_file in exported_animation_resources:
