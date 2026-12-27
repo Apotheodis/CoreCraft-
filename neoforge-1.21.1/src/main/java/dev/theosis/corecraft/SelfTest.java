@@ -6,6 +6,7 @@ import dev.theosis.corecraft.config.CoreCraftConfig;
 import dev.theosis.corecraft.entity.CoreCraftEntityProfiles;
 import dev.theosis.corecraft.entity.SpiritMob;
 import dev.theosis.corecraft.systems.JavelinRules;
+import dev.theosis.corecraft.systems.BananaProjectileRules;
 import dev.theosis.corecraft.data.ContentCatalog;
 import dev.theosis.corecraft.data.IdentifiersSchema;
 import dev.theosis.corecraft.registry.EntityRegistrationIds;
@@ -633,7 +634,7 @@ public final class SelfTest {
         java.util.Set<String> fields = new java.util.HashSet<>(java.util.Arrays.asList(EntityRegistrationIds.FIELDS));
         java.util.Set<String> gen = new java.util.HashSet<>(java.util.Arrays.asList(EntityRegistrationIds.GENERATED));
         check(catalog.size() == 281, "entity catalog has 281 unique ids (got " + catalog.size() + ")");
-        check(gen.size() == 263, "generated entity registrations = 263 (got " + gen.size() + ")");
+        check(gen.size() == 262, "generated entity registrations = 262 (got " + gen.size() + ")");
         check(Collections.disjoint(gen, fields), "generated ids do not overlap dedicated fields");
         boolean dedicatedSpirits = true;
         for (String spiritId : new String[] {"end_spirit", "fire_spirit", "ice_spirit", "lightning_spirit", "poison_spirit", "soul_spirit"}) {
@@ -645,6 +646,23 @@ public final class SelfTest {
             dedicatedJavelins &= fields.contains(projectileId) && !gen.contains(projectileId);
         }
         check(dedicatedJavelins, "all eight thrown javelin variants use dedicated projectile registrations");
+        check(fields.contains(BananaProjectileRules.ENTITY_ID) && !gen.contains(BananaProjectileRules.ENTITY_ID),
+            "thrown banana uses a dedicated projectile registration");
+        check(BananaProjectileRules.ITEM_ID.equals("banana")
+            && BananaProjectileRules.IMPACT_DAMAGE == 3.0F
+            && BananaProjectileRules.GRAVITY == 0.075F
+            && BananaProjectileRules.LAUNCH_POWER == 0.5F
+            && BananaProjectileRules.ANGLE_OFFSET == 0.0F
+            && BananaProjectileRules.UNCERTAINTY == 0.0F
+            && BananaProjectileRules.OFFSET_Y == -0.1D
+            && BananaProjectileRules.KNOCKBACK
+            && BananaProjectileRules.REMOVE_ON_HIT,
+            "thrown banana preserves source item, damage, gravity, launch power, offset, knockback, and remove-on-hit rules");
+        CoreCraftEntityProfiles.Profile bananaProfile = CoreCraftEntityProfiles.get("thrown_banana");
+        check(bananaProfile.category().name().equals("MISC")
+            && Math.abs(bananaProfile.width() - 0.25F) < 0.001F
+            && Math.abs(bananaProfile.height() - 0.25F) < 0.001F,
+            "thrown banana preserves source collision category and dimensions");
         check(JavelinRules.SOURCE_GRAVITY == 0.1F
             && JavelinRules.SOURCE_LAUNCH_POWER == 4.0F
             && JavelinRules.SOURCE_UNCERTAINTY == 1.0F
