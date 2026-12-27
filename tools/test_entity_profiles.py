@@ -51,6 +51,8 @@ class EntityProfileTest(unittest.TestCase):
                 self.assertTrue(health > 0.0)
                 self.assertTrue(0.0 <= damage <= 2048.0)
 
+        for spirit_id in ("end_spirit", "fire_spirit", "ice_spirit", "lightning_spirit", "poison_spirit", "soul_spirit"):
+            self.assertEqual(data["profiles"][spirit_id], [1, 0, 0.35, 0.6, 15.0, 0.0])
         self.assertEqual(data["profiles"]["arctic_iron_golem"], [1, 0, 1.4, 2.9, 100.0, 14.0])
         self.assertEqual(data["profiles"]["cactus_boat"], [7, 2, 1.4, 0.455, 1.0, 0.0])
         self.assertEqual(data["profiles"]["target_marker"][4], 9999.0)
@@ -62,7 +64,7 @@ class EntityProfileTest(unittest.TestCase):
     def test_every_generic_registration_has_a_source_profile(self):
         profiles = {**self.profile_data[0]["profiles"], **self.profile_data[0]["legacy_fallbacks"]}
         pattern = re.compile(r'CoreCraftEntity::new, CoreCraftEntityProfiles\.mobCategory\("([a-z0-9_]+)"\)')
-        expected_count = 259
+        expected_count = 254
         for loader in LOADERS:
             path = ROOT / loader / ENTITY_REGISTRY_PATH
             source = path.read_text(encoding="utf-8")
@@ -80,21 +82,31 @@ class EntityProfileTest(unittest.TestCase):
                 source,
                 f"{loader}: dedicated slingshot projectile registration is missing",
             )
-            self.assertNotIn(
-                'CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("soul_spirit")',
-                source,
-                f"{loader}: soul spirit must not use the generic mob fallback",
-            )
-            self.assertIn(
-                'SoulSpirit::new, CoreCraftEntityProfiles.mobCategory("soul_spirit")',
-                source,
-                f"{loader}: soul spirit must use a dedicated source-profiled entity",
-            )
-            self.assertIn(
-                'SOUL_SPIRIT = ENTITIES.register("soul_spirit"',
-                source,
-                f"{loader}: dedicated soul spirit registration is missing",
-            )
+            for spirit_id in ("end_spirit", "fire_spirit", "ice_spirit", "lightning_spirit", "poison_spirit", "soul_spirit"):
+                self.assertNotIn(
+                    f'CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("{spirit_id}")',
+                    source,
+                    f"{loader}: {spirit_id} must not use the generic mob fallback",
+                )
+                self.assertIn(
+                    f'SpiritMob::new, CoreCraftEntityProfiles.mobCategory("{spirit_id}")',
+                    source,
+                    f"{loader}: {spirit_id} must use the shared dedicated spirit class",
+                )
+                self.assertIn(
+                    f'ENTITIES.register("{spirit_id}"',
+                    source,
+                    f"{loader}: dedicated {spirit_id} registration is missing",
+                )
+
+            for fire_immune_id in ("fire_spirit", "lightning_spirit"):
+                start = source.index(f'ENTITIES.register("{fire_immune_id}"')
+                end = source.index(f'.build("{fire_immune_id}")', start)
+                self.assertIn(
+                    ".fireImmune()",
+                    source[start:end],
+                    f"{loader}: {fire_immune_id} must preserve the Bedrock fire_immune component",
+                )
 
             self.assertNotIn(
                 "CoreCraftEntity::new, MobCategory.CREATURE).sized(0.6F, 1.95F)",
