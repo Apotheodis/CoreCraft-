@@ -41,11 +41,19 @@ missing animation definition are recorded as unresolved instead of being
 misrepresented as animation files.
 
 The JSON conversion stage is a structural pass-through for AzureLib's supported
-Bedrock/Gecko-style animation schema. It does not rewrite unsupported channel
-semantics, convert arbitrary Molang expressions, or guarantee visual parity for
-every imported entity. Client boot/world-load tests verify loader startup and
-resource packaging; visual animation validation still requires entity scenes
-and inspection in a running Minecraft client.
+Bedrock/Gecko-style animation schema. AzureLib's parser supports common rotation,
+position and scale channels, Bedrock `pre`/`post` keyframe forms, loop metadata,
+and sound/particle/timeline keyframe blocks. However, it does not consume the
+Bedrock bone `relative_to` coordinate-space field; six such bone-channel
+annotations were found in this source pack, so those transforms are not guaranteed
+to match Bedrock. The exporter retains the original fields instead of deleting or
+guessing their meaning.
+
+The converter does not rewrite unsupported channel semantics, execute arbitrary
+Molang expressions, or guarantee visual parity for every imported entity.
+Client boot/world-load tests verify loader startup and resource packaging; visual
+animation validation still requires entity scenes and inspection in a running
+Minecraft client.
 
 ## Validation
 
