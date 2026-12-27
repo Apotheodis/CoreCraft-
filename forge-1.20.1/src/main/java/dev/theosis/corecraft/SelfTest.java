@@ -649,8 +649,13 @@ public final class SelfTest {
             && JavelinProjectile.SOURCE_LAUNCH_POWER == 4.0F
             && JavelinProjectile.SOURCE_UNCERTAINTY == 1.0F
             && JavelinProjectile.SOURCE_LIQUID_INERTIA == 1.0D
-            && JavelinProjectile.STUCK_LIFETIME_TICKS == 1200,
-            "javelin projectile preserves source gravity, launch power, uncertainty, water inertia, and stuck lifetime");
+            && JavelinProjectile.SOURCE_BOUNCE_IF_INVULNERABLE
+            && JavelinProjectile.SOURCE_STOP_ON_HURT
+            && !JavelinProjectile.SOURCE_MULTIPLE_TARGETS
+            && JavelinProjectile.SOURCE_STICK_IN_GROUND,
+            "javelin projectile preserves source gravity, launch power, uncertainty, liquid inertia, bounce, stop-on-hurt, single-target and stick-in-ground flags");
+        check(JavelinProjectile.shouldBounce(true) && !JavelinProjectile.shouldBounce(false),
+            "javelin projectile bounces only from invulnerable or shield-blocking targets");
         boolean javelinProfilesValid = true;
         String[] javelinIds = new String[] {"thrown_copper_javelin", "thrown_diamond_javelin", "thrown_gold_javelin", "thrown_iron_javelin", "thrown_netherite_javelin", "thrown_poison_javelin", "thrown_stone_javelin", "thrown_wooden_javelin"};
         String[] javelinItems = new String[] {"copper_javelin", "diamond_javelin", "golden_javelin", "iron_javelin", "netherite_javelin", "poison_javelin", "stone_javelin", "wooden_javelin"};
