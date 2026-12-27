@@ -20,12 +20,10 @@ class EntityBehaviorAuditTests(unittest.TestCase):
             },
             "component_groups": {
                 "archer": {
-                    "components": {
-                        "minecraft:shooter": {"def": "cc:guard_arrow"},
-                        "minecraft:behavior.ranged_attack": {"priority": 2},
-                    }
+                    "minecraft:shooter": {"def": "cc:guard_arrow"},
+                    "minecraft:behavior.ranged_attack": {"priority": 2},
                 },
-                "unarmed": {"components": {"minecraft:attack": {"damage": 1}}},
+                "unarmed": {"minecraft:attack": {"damage": 1}},
             },
             "events": {
                 "become_archer": {
@@ -57,7 +55,7 @@ class EntityBehaviorAuditTests(unittest.TestCase):
         )
         self.assertEqual(
             result["component_group_components"],
-            {name: group["components"] for name, group in source["component_groups"].items()},
+            source["component_groups"],
         )
         self.assertEqual(result["events"], source["events"])
         self.assertEqual(result["event_action_counts"], {
