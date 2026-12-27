@@ -8,6 +8,7 @@ import dev.theosis.corecraft.entity.CoreCraftEntityProfiles;
 import dev.theosis.corecraft.entity.QuestMasterEntity;
 import dev.theosis.corecraft.entity.SlingshotProjectile;
 import dev.theosis.corecraft.entity.JavelinProjectile;
+import dev.theosis.corecraft.entity.BananaProjectile;
 import dev.theosis.corecraft.entity.SpiritMob;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -81,6 +82,11 @@ public final class EntityRegistry {
             (type, level) -> new JavelinProjectile(type, level, entityId), MobCategory.MISC)
             .sized(0.25F, 0.35F).clientTrackingRange(4).updateInterval(10).build(entityId));
     }
+
+    public static final DeferredHolder<EntityType<?>, EntityType<BananaProjectile>> THROWN_BANANA = ENTITIES.register("thrown_banana",
+        () -> EntityType.Builder.<BananaProjectile>of(BananaProjectile::new, MobCategory.MISC)
+            .sized(BananaProjectileRules.COLLISION_WIDTH, BananaProjectileRules.COLLISION_HEIGHT)
+            .clientTrackingRange(4).updateInterval(10).build("thrown_banana"));
 
     // Generated entity registrations for the cataloged Bedrock entities (Wave 6).
     public static final List<DeferredHolder<EntityType<?>, EntityType<AdvancedSoldier>>> GENERATED_SOLDIERS = registerGeneratedSoldiers();
@@ -349,7 +355,6 @@ public final class EntityRegistry {
         out.add(ENTITIES.register("swamp_iron_golem", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("swamp_iron_golem")).sized(CoreCraftEntityProfiles.width("swamp_iron_golem"), CoreCraftEntityProfiles.height("swamp_iron_golem")).clientTrackingRange(10).build("swamp_iron_golem")));
         out.add(ENTITIES.register("taiga_iron_golem", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("taiga_iron_golem")).sized(CoreCraftEntityProfiles.width("taiga_iron_golem"), CoreCraftEntityProfiles.height("taiga_iron_golem")).clientTrackingRange(10).build("taiga_iron_golem")));
         out.add(ENTITIES.register("target_marker", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("target_marker")).sized(CoreCraftEntityProfiles.width("target_marker"), CoreCraftEntityProfiles.height("target_marker")).clientTrackingRange(10).build("target_marker")));
-        out.add(ENTITIES.register("thrown_banana", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("thrown_banana")).sized(CoreCraftEntityProfiles.width("thrown_banana"), CoreCraftEntityProfiles.height("thrown_banana")).clientTrackingRange(10).build("thrown_banana")));
         out.add(ENTITIES.register("tumbleweed", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("tumbleweed")).sized(CoreCraftEntityProfiles.width("tumbleweed"), CoreCraftEntityProfiles.height("tumbleweed")).clientTrackingRange(10).build("tumbleweed")));
         out.add(ENTITIES.register("umbral_end_spire_boat", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("umbral_end_spire_boat")).sized(CoreCraftEntityProfiles.width("umbral_end_spire_boat"), CoreCraftEntityProfiles.height("umbral_end_spire_boat")).clientTrackingRange(10).build("umbral_end_spire_boat")));
         out.add(ENTITIES.register("umbral_end_spire_chest_boat", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("umbral_end_spire_chest_boat")).sized(CoreCraftEntityProfiles.width("umbral_end_spire_chest_boat"), CoreCraftEntityProfiles.height("umbral_end_spire_chest_boat")).clientTrackingRange(10).build("umbral_end_spire_chest_boat")));
