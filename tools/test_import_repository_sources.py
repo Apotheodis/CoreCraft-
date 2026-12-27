@@ -41,7 +41,7 @@ class EntityBehaviorAuditTests(unittest.TestCase):
             },
         }
 
-        result = source_audit.behavior_payloads({"minecraft:entity": source})
+        result = source_audit.behavior_payloads(source)
 
         self.assertEqual(
             result["root_components"],
