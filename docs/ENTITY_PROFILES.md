@@ -63,3 +63,33 @@ unresolved legacy fallback, that the source tuple schema is valid, and that no
 generic entry still uses the old uniform dimensions/category.
 Both loader self-tests load the packaged resource through the runtime classloader
 and check representative hostile, vehicle, and high-health marker profiles.
+
+
+## AzureLib geometry and texture export
+
+`tools/generate_bedrock_entity_assets.py` reconstructs the three uploaded main-pack
+archive parts, imports the original BP/RP, and exports the Bedrock geometry objects
+referenced by entity client definitions as AzureLib `geo.json` resources. It copies
+each referenced default PNG texture and writes the client-side lookup manifest at
+`assets/corecraft/bedrock/entity-renderers.json`.
+
+Both loader builds run this exporter during `processResources`; generated assets
+are placed under the module's Gradle build directory and packaged into the mod JAR.
+The CI source-import job also publishes the geometry export report and asset tree in
+the `corecraft-source-import-audit` artifact.
+
+The client-only `BedrockEntityRenderer` uses AzureLib's entity renderer/config
+pipeline with per-entity model and texture providers. Client registration selects
+this renderer only when the generated manifest contains a matching entity ID.
+Unmapped entities retain their existing fallback renderers. Renderer asset lookup
+uses the registered Java entity ID, and the manifest plus all referenced model and
+texture resources are checked by the loader self-tests.
+
+This first rendering pass selects the Bedrock client definition's `default`
+geometry and texture mapping (or a deterministic first mapping if no default
+exists). It preserves the geometry JSON, bone transforms, cube geometry and UV
+data, and copies valid PNG texture assets. It records alternate geometry/texture
+variants, animation references and render-controller references in the manifest,
+but does not yet execute the Bedrock Molang/render-controller condition system or
+convert the referenced Bedrock animation files into AzureLib animation controllers.
+Entities without a matching model or PNG continue to use the explicit safe fallback.

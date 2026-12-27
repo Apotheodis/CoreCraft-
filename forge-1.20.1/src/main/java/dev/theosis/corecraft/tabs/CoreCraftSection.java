@@ -7,6 +7,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.registries.RegistryObject;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 public final class CoreCraftSection extends SectionColored {
     public static final ResourceLocation ID = new ResourceLocation("corecraft", "main");
@@ -24,7 +25,8 @@ public final class CoreCraftSection extends SectionColored {
     private static ConglomerateOfItems buildItems() {
         ConglomerateOfItems items = ConglomerateOfItems.create();
         for (RegistryObject<Item> item : BlockRegistry.ITEMS.getEntries()) {
-            items.add(item);
+            // Fancy Tab Sections resolves suppliers after registry binding; don't dereference here.
+            items.add(() -> item.get().getDefaultInstance());
         }
         return items;
     }

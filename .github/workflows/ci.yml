@@ -35,10 +35,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Compile source audit tooling
-        run: python -m py_compile tools/import_bedrock_pack.py tools/import_repository_sources.py
+      - name: Compile source audit and renderer export tooling
+        run: >-
+          python -m py_compile
+          tools/import_bedrock_pack.py
+          tools/import_repository_sources.py
+          tools/generate_bedrock_entity_assets.py
       - name: Reconstruct source archive parts and run importer
         run: python tools/import_repository_sources.py --out artifacts/corecraft-source-analysis
+      - name: Export AzureLib entity geometry and textures
+        run: >-
+          python tools/generate_bedrock_entity_assets.py
+          --out artifacts/corecraft-source-analysis/azurelib-entity-resources
+          --report artifacts/corecraft-source-analysis/azurelib-entity-export-report.json
       - name: Upload source import audit
         if: always()
         uses: actions/upload-artifact@v4
@@ -53,6 +62,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -64,12 +76,30 @@ jobs:
       - name: Build and verify
         working-directory: forge-1.20.1
         run: bash ./gradlew clean build --no-daemon --no-configuration-cache --stacktrace
+      - name: Stage Forge mod and runtime dependencies
+        run: |
+          mkdir -p run/mods
+          cp forge-1.20.1/build/libs/corecraft-forge-1.20.1-*.jar run/mods/corecraft-forge.jar
+          cp forge-1.20.1/libs/*.jar run/mods/
+      - name: Boot Forge client and load a single-player world
+        uses: headlesshq/mc-runtime-test@5.1.0
+        with:
+          mc: "1.20.1"
+          modloader: forge
+          mc-runtime-test: forge
+          mc-runtime-test-version: "5.1.0"
+          java: "17"
+          dummy-assets: "false"
+          xvfb: "true"
 
   neoforge-build:
     name: NeoForge 1.21.1 build and self-tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -81,3 +111,18 @@ jobs:
       - name: Build and verify
         working-directory: neoforge-1.21.1
         run: bash ./gradlew clean build --no-daemon --stacktrace
+      - name: Stage NeoForge mod and runtime dependencies
+        run: |
+          mkdir -p run/mods
+          cp neoforge-1.21.1/build/libs/corecraft-*.jar run/mods/corecraft-neoforge.jar
+          cp neoforge-1.21.1/libs/*.jar run/mods/
+      - name: Boot NeoForge client and load a single-player world
+        uses: headlesshq/mc-runtime-test@5.1.0
+        with:
+          mc: "1.21.1"
+          modloader: neoforge
+          mc-runtime-test: neoforge
+          mc-runtime-test-version: "5.1.0"
+          java: "21"
+          dummy-assets: "false"
+          xvfb: "true"

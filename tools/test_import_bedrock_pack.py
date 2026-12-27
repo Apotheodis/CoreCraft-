@@ -144,6 +144,7 @@ def make_rp(root: Path) -> Path:
         "render_controllers": ["controller.render.corecraft.soldier"],
     })
     write(rp / "textures" / "entity" / "soldier.png", PNG)
+    write(rp / "textures" / "cc" / "enti" / "soldier_custom.png", PNG)
     write(rp / "texts" / "en_US.lang", "tile.cc:acacia_chair.name=Acacia Chair\nitem.cc:quest_book.name=Quest Book\n")
     return rp
 
@@ -209,6 +210,7 @@ class ImporterTest(unittest.TestCase):
         self.assertEqual((gen / "resource_packs" / "0" / "render_controllers" / "soldier.render_controllers.json").read_bytes(),
                          (self.rp / "render_controllers" / "soldier.render_controllers.json").read_bytes())
         self.assertEqual((gen / "resource_packs" / "0" / "textures" / "entity" / "soldier.png").read_bytes(), PNG)
+        self.assertEqual((gen / "resource_packs" / "0" / "textures" / "cc" / "enti" / "soldier_custom.png").read_bytes(), PNG)
         self.assertEqual(cov["entities"]["behavior_definitions"], 1)
         self.assertEqual(cov["entities"]["client_definitions"], 1)
         self.assertEqual(cov["entities"]["missing_client_definitions"], 0)

@@ -46,6 +46,7 @@ public final class SelfTest {
         entityRegistrationChecks();
         Path resourceRoot = args.length > 1 ? Path.of(args[1]) : Path.of("src", "main", "resources", "data", "corecraft");
         entityProfileChecks(resourceRoot);
+        bedrockRendererResourceChecks();
         contentChecks(resourceRoot);
         weaponAndRecruitmentChecks();
         System.out.println("Core Craft selfTest: " + checks + " checks, " + failures + " failures");
@@ -539,6 +540,36 @@ public final class SelfTest {
             "runtime loader reads all 279 source-backed profiles");
         check(CoreCraftEntityProfiles.size() == profiles.size() + 2,
             "runtime loader also reads both documented legacy fallbacks");
+    }
+
+    private static void bedrockRendererResourceChecks() throws Exception {
+        String manifestPath = "assets/corecraft/bedrock/entity-renderers.json";
+        try (var stream = SelfTest.class.getClassLoader().getResourceAsStream(manifestPath)) {
+            check(stream != null, "generated Bedrock entity renderer manifest is packaged");
+            if (stream == null) return;
+            var root = JsonParser.parseReader(new java.io.InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
+            check(root.get("schema_version").getAsInt() == 1, "Bedrock renderer manifest schema version");
+            var entities = root.getAsJsonObject("entities");
+            check(entities != null && entities.size() >= 100,
+                "at least 100 Bedrock entity renderer mappings exported");
+            if (entities == null) return;
+
+            boolean resourcesPresent = true;
+            int checked = 0;
+            for (var entry : entities.entrySet()) {
+                var value = entry.getValue().getAsJsonObject();
+                for (String field : new String[] {"model", "texture"}) {
+                    String resource = value.get(field).getAsString();
+                    String resourcePath = "assets/" + resource.replace(':', '/');
+                    try (var asset = SelfTest.class.getClassLoader().getResourceAsStream(resourcePath)) {
+                        resourcesPresent &= asset != null;
+                    }
+                    checked++;
+                }
+            }
+            check(checked == entities.size() * 2 && resourcesPresent,
+                "every Bedrock renderer manifest entry resolves to packaged model and texture resources");
+        }
     }
 
     private static void entityRegistrationChecks() throws Exception {
