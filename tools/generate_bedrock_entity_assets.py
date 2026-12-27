@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""Export original Bedrock entity geometry and default PNG textures for AzureLib."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import import_bedrock_pack  # noqa: E402
+import import_repository_sources  # noqa: E402
+
+SOURCE = "Core Craft v1.2.10 Behavior Pack / Resource Pack"
+ROOT = import_repository_sources.ROOT
+
+
+def resource_slug(value: str) -> str:
+    slug = re.sub(r"[^a-zA-Z0-9_/-]+", "_", value.replace(".", "_").replace(":", "_"))
+    slug = re.sub(r"/+", "/", slug).strip("/_").lower().replace("/", "_")
+    return f"{(slug or 'unnamed')[:72]}_{hashlib.sha1(value.encode()).hexdigest()[:8]}"
+
+
+def select_variant(mapping: Any) -> tuple[str | None, Any]:
+    if not isinstance(mapping, dict) or not mapping:
+        return None, None
+    key = "default" if "default" in mapping else sorted(mapping, key=str)[0]
+    return str(key), mapping[key]
+
+
+def resource_reference(value: Any) -> str | None:
+    if isinstance(value, str):
+        return value.replace("\\", "/")
+    if isinstance(value, dict):
+        for key in ("default", "texture", "path"):
+            if isinstance(value.get(key), str):
+                return value[key].replace("\\", "/")
+    return None
+
+
+def write_json(path: Path, data: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def find_texture(resource_root: Path, reference: str | None) -> Path | None:
+    if not reference:
+        return None
+    normalized = reference.replace("\\", "/").lstrip("/")
+    if ".." in Path(normalized).parts:
+        return None
+    candidates = [resource_root / normalized]
+    if not Path(normalized).suffix:
+        candidates.extend(resource_root / (normalized + ext) for ext in (".png", ".tga"))
+    return next((path for path in candidates if path.is_file()), None)
+
+
+def build_geometry_index(resource_root: Path) -> dict[str, tuple[dict[str, Any], str]]:
+    index: dict[str, tuple[dict[str, Any], str]] = {}
+    models = resource_root / "models"
+    if not models.is_dir():
+        return index
+    for path in sorted(models.rglob("*.json")):
+        try:
+            data = import_bedrock_pack.read_json(path)
+        except Exception:
+            continue
+        geometries = data.get("minecraft:geometry", [])
+        if isinstance(geometries, dict):
+            geometries = [geometries]
+        if not isinstance(geometries, list):
+            continue
+        for geometry in geometries:
+            if not isinstance(geometry, dict):
+                continue
+            description = geometry.get("description", {})
+            identifier = description.get("identifier") if isinstance(description, dict) else None
+            if isinstance(identifier, str):
+                index.setdefault(identifier, (geometry, str(data.get("format_version", "1.12.0"))))
+    return index
+
+
+def export_assets(output: Path, report_path: Path | None = None) -> dict[str, Any]:
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="corecraft-entity-assets-") as temp:
+        tmp = Path(temp)
+        combined = tmp / "core-craft_v1.2.10.zip"
+        import_repository_sources.join_parts(import_repository_sources.source_parts(), combined)
+        imported = tmp / "imported"
+        coverage = import_bedrock_pack.run_import([combined], [], imported, install=False)
+        generated = imported / "generated" / "bedrock-import"
+        resource_root = generated / "bedrock" / "resource_packs" / "0"
+        catalog = json.loads((imported / "data" / "identifiers.json").read_text(encoding="utf-8"))
+        geometry_index = build_geometry_index(resource_root)
+
+        candidates = []
+        referenced_geometry: set[str] = set()
+        missing_client: list[str] = []
+        missing_geometry: list[dict[str, str]] = []
+        missing_texture: list[dict[str, str]] = []
+        invalid_client: list[dict[str, str]] = []
+
+        for entry in catalog.get("entities", []):
+            java_id = entry.get("java_id", "")
+            entity_id = java_id.split(":", 1)[-1]
+            client_rel = entry.get("client_entity_file")
+            if not client_rel:
+                missing_client.append(entity_id)
+                continue
+            client_path = generated / client_rel
+            try:
+                client = import_bedrock_pack.read_json(client_path)
+                description = client.get("minecraft:client_entity", {}).get("description", {})
+                if not isinstance(description, dict):
+                    raise ValueError("missing client entity description")
+            except Exception as exc:
+                invalid_client.append({"entity": entity_id, "reason": str(exc)})
+                continue
+
+            geometry_key, geometry_value = select_variant(description.get("geometry"))
+            texture_key, texture_value = select_variant(description.get("textures"))
+            geometry_id = resource_reference(geometry_value)
+            texture_ref = resource_reference(texture_value)
+            if geometry_id:
+                referenced_geometry.add(geometry_id)
+            model = geometry_index.get(geometry_id) if geometry_id else None
+            texture_file = find_texture(resource_root, texture_ref)
+            if model is None:
+                missing_geometry.append({"entity": entity_id, "reference": geometry_id or "", "reason": "model JSON not found"})
+            if texture_file is None or texture_file.suffix.lower() != ".png":
+                missing_texture.append({"entity": entity_id, "reference": texture_ref or "", "reason": "PNG texture not found"})
+            if model is None or texture_file is None or texture_file.suffix.lower() != ".png":
+                continue
+
+            model_slug = resource_slug(geometry_id)
+            texture_slug = resource_slug(texture_ref or texture_file.stem)
+            candidates.append({
+                "id": entity_id,
+                "geometry_id": geometry_id,
+                "geometry_key": geometry_key,
+                "texture_reference": texture_ref,
+                "texture_key": texture_key,
+                "model_slug": model_slug,
+                "texture_slug": texture_slug,
+                "source_client_entity": client_rel,
+                "geometry_variants": description.get("geometry", {}),
+                "texture_variants": description.get("textures", {}),
+                "animation_references": description.get("animations", {}),
+                "render_controllers": description.get("render_controllers", []),
+                "texture_source": texture_file,
+            })
+
+        exported_models = set()
+        for geometry_id in sorted(referenced_geometry):
+            if geometry_id not in geometry_index:
+                continue
+            geometry, format_version = geometry_index[geometry_id]
+            slug = resource_slug(geometry_id)
+            write_json(output / "assets/corecraft/geo/bedrock" / f"{slug}.geo.json", {
+                "format_version": format_version,
+                "minecraft:geometry": [geometry],
+            })
+            exported_models.add(geometry_id)
+
+        entities: dict[str, dict[str, Any]] = {}
+        copied_textures: set[str] = set()
+        texture_files = 0
+        for candidate in candidates:
+            texture_slug = candidate["texture_slug"]
+            relative_texture = f"assets/corecraft/textures/entity/bedrock/{texture_slug}.png"
+            if texture_slug not in copied_textures:
+                destination = output / relative_texture
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(candidate["texture_source"], destination)
+                copied_textures.add(texture_slug)
+                texture_files += 1
+            entities[candidate["id"]] = {
+                "model": f"corecraft:geo/bedrock/{candidate['model_slug']}.geo.json",
+                "texture": f"corecraft:textures/entity/bedrock/{texture_slug}.png",
+                "geometry_id": candidate["geometry_id"],
+                "texture_reference": candidate["texture_reference"],
+                "geometry_variants": candidate["geometry_variants"],
+                "texture_variants": candidate["texture_variants"],
+                "animation_references": candidate["animation_references"],
+                "render_controllers": candidate["render_controllers"],
+                "source_client_entity": candidate["source_client_entity"],
+            }
+
+        write_json(output / "assets/corecraft/bedrock/entity-renderers.json", {
+            "schema_version": 1,
+            "source": SOURCE,
+            "entities": dict(sorted(entities.items())),
+        })
+
+        bones = cubes = 0
+        for geometry_id in exported_models:
+            geometry, _ = geometry_index[geometry_id]
+            for bone in geometry.get("bones", []) or []:
+                if isinstance(bone, dict):
+                    bones += 1
+                    cubes += sum(1 for cube in bone.get("cubes", []) or [] if isinstance(cube, dict))
+
+        report = {
+            "source": SOURCE,
+            "source_behavior_entities": len(catalog.get("entities", [])),
+            "source_client_definitions": coverage.get("entities", {}).get("client_definitions", 0),
+            "referenced_geometry_identifiers": len(referenced_geometry),
+            "exported_geometry_files": len(exported_models),
+            "geometry_bones": bones,
+            "geometry_cubes": cubes,
+            "entities_with_default_model_and_png_texture": len(entities),
+            "exported_unique_png_textures": texture_files,
+            "missing_client_definitions": sorted(missing_client),
+            "missing_geometry": missing_geometry,
+            "missing_default_png_texture": missing_texture,
+            "invalid_client_definitions": invalid_client,
+            "manifest_resource": "assets/corecraft/bedrock/entity-renderers.json",
+        }
+        if report_path:
+            write_json(report_path, report)
+        if not entities or not exported_models or not texture_files:
+            raise RuntimeError("No usable Bedrock model/texture mappings were exported")
+        return report
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--report", type=Path)
+    args = parser.parse_args()
+    report = export_assets(args.out.resolve(), args.report.resolve() if args.report else None)
+    print(json.dumps({k: v for k, v in report.items() if k not in {
+        "missing_client_definitions", "missing_geometry", "missing_default_png_texture", "invalid_client_definitions"
+    }} | {
+        "missing_client_definitions": len(report["missing_client_definitions"]),
+        "missing_geometry_entries": len(report["missing_geometry"]),
+        "missing_texture_entries": len(report["missing_default_png_texture"]),
+    }, indent=2, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
