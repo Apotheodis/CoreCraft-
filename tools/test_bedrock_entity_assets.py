@@ -166,6 +166,33 @@ class BedrockEntityAssetExportTests(unittest.TestCase):
             exporter.write_json(output, exporter.import_bedrock_pack.read_json(controller_file))
             self.assertEqual(json.loads(output.read_text(encoding="utf-8")), payload)
 
+    def test_source_index_records_animation_controller_identifiers(self):
+        with tempfile.TemporaryDirectory() as temp:
+            generated = Path(temp) / "generated"
+            controller_file = (
+                generated / "bedrock" / "resource_packs" / "0"
+                / "animation_controllers" / "entities" / "guard.json"
+            )
+            controller_file.parent.mkdir(parents=True)
+            controller_file.write_text(json.dumps({
+                "format_version": "1.10.0",
+                "animation_controllers": {
+                    "controller.animation.guard.attack": {"initial_state": "charging"},
+                    "controller.animation.guard.idle": {"initial_state": "default"},
+                },
+            }), encoding="utf-8")
+
+            index = exporter.import_repository_sources.json_asset_index(
+                generated,
+                "animation_controllers",
+            )
+            self.assertEqual(index, {
+                "bedrock/resource_packs/0/animation_controllers/entities/guard.json": [
+                    "controller.animation.guard.attack",
+                    "controller.animation.guard.idle",
+                ],
+            })
+
     def test_animation_reference_reader_does_not_execute_molang(self):
         self.assertEqual(
             exporter.animation_reference({"default": "animation.cc.idle"}),
