@@ -231,6 +231,57 @@ def spawn_rule_index(source_root: Path) -> dict[str, list[str]]:
     return dict(result)
 
 
+EVENT_ACTION_KEYS = {
+    "add", "remove", "trigger", "sequence", "randomize", "set_property", "set_variant",
+    "queue_command", "run_command", "play_sound", "play_particle", "play_effect",
+    "set_potion", "set_movement", "set_equipment", "set_name", "set_target",
+    "set_block", "replace_block", "spawn_entity", "shoot", "die", "transform_to_item",
+}
+
+
+def count_event_actions(value: Any, counts: Counter[str]) -> None:
+    """Count Bedrock event action nodes without interpreting their expressions."""
+    if isinstance(value, dict):
+        for key, child in value.items():
+            if key in EVENT_ACTION_KEYS:
+                counts[key] += 1
+            count_event_actions(child, counts)
+    elif isinstance(value, list):
+        for child in value:
+            count_event_actions(child, counts)
+
+
+def behavior_payloads(body: Any) -> dict[str, Any]:
+    """Return exact behavior components, component groups and event definitions."""
+    if not isinstance(body, dict):
+        body = {}
+    components = body.get("components", {})
+    groups = body.get("component_groups", {})
+    events = body.get("events", {})
+    components = components if isinstance(components, dict) else {}
+    groups = groups if isinstance(groups, dict) else {}
+    events = events if isinstance(events, dict) else {}
+
+    group_keys: dict[str, list[str]] = {}
+    group_payloads: dict[str, dict[str, Any]] = {}
+    for group_name, group in groups.items():
+        group_components = group.get("components", {}) if isinstance(group, dict) else {}
+        if isinstance(group_components, dict):
+            group_keys[str(group_name)] = sorted(group_components)
+            # These are original parsed source values, not inferred Java behaviors.
+            group_payloads[str(group_name)] = group_components
+
+    action_counts: Counter[str] = Counter()
+    count_event_actions(events, action_counts)
+    return {
+        "root_components": components,
+        "component_group_keys": group_keys,
+        "component_group_components": group_payloads,
+        "events": events,
+        "event_action_counts": dict(action_counts.most_common()),
+    }
+
+
 def build_entity_index(import_root: Path, coverage: dict[str, Any]) -> dict[str, Any]:
     generated = import_root / "generated" / "bedrock-import"
     catalog_file = import_root / "data" / "identifiers.json"
@@ -240,6 +291,11 @@ def build_entity_index(import_root: Path, coverage: dict[str, Any]) -> dict[str,
     render_controller_files = json_asset_index(generated, "render_controllers")
     spawn_rules = spawn_rule_index(generated)
     component_frequency: Counter[str] = Counter()
+    root_component_frequency: Counter[str] = Counter()
+    group_component_frequency: Counter[str] = Counter()
+    event_action_frequency: Counter[str] = Counter()
+    entities_with_component_groups = 0
+    entities_with_events = 0
     entities = []
     for entry in catalog.get("entities", []):
         behavior_rel = entry.get("behavior_file")
@@ -252,20 +308,21 @@ def build_entity_index(import_root: Path, coverage: dict[str, Any]) -> dict[str,
                 behavior = {}
         body = behavior.get("minecraft:entity", {}) if isinstance(behavior, dict) else {}
         description = body.get("description", {}) if isinstance(body, dict) else {}
-        components = body.get("components", {}) if isinstance(body, dict) else {}
-        groups = body.get("component_groups", {}) if isinstance(body, dict) else {}
-        events = body.get("events", {}) if isinstance(body, dict) else {}
-        components = components if isinstance(components, dict) else {}
-        groups = groups if isinstance(groups, dict) else {}
-        events = events if isinstance(events, dict) else {}
+        payloads = behavior_payloads(body)
+        components = payloads["root_components"]
+        group_components = payloads["component_group_keys"]
+        group_payloads = payloads["component_group_components"]
+        events = payloads["events"]
         all_component_keys = set(components)
-        group_components = {}
-        for group_name, group in groups.items():
-            group_map = group.get("components", {}) if isinstance(group, dict) else {}
-            if isinstance(group_map, dict):
-                all_component_keys.update(group_map)
-                group_components[group_name] = sorted(group_map)
+        for group_keys in group_components.values():
+            all_component_keys.update(group_keys)
         component_frequency.update(all_component_keys)
+        root_component_frequency.update(components)
+        for group_keys in group_components.values():
+            group_component_frequency.update(group_keys)
+        event_action_frequency.update(payloads["event_action_counts"])
+        entities_with_component_groups += bool(group_payloads)
+        entities_with_events += bool(events)
         important = {}
         prefixes = (
             "minecraft:behavior.", "minecraft:navigation.", "minecraft:movement",
@@ -306,8 +363,14 @@ def build_entity_index(import_root: Path, coverage: dict[str, Any]) -> dict[str,
             "type_family": components.get("minecraft:type_family"),
             "root_component_keys": sorted(components),
             "ai_and_physics_components": important,
+            # Full parsed source payloads let later conversion preserve group transitions
+            # and event action values instead of approximating from component names.
+            "root_component_data": components,
             "component_groups": group_components,
+            "component_group_data": group_payloads,
             "event_names": sorted(events),
+            "event_data": events,
+            "event_action_counts": payloads["event_action_counts"],
             "spawn_rule_files": spawn_rules.get(entry.get("bedrock_identifier"), []),
             "client_entity_file": client_rel,
             "client_description": compact(client_summary, 4000),
@@ -324,6 +387,11 @@ def build_entity_index(import_root: Path, coverage: dict[str, Any]) -> dict[str,
         "animation_file_count": len(animation_files),
         "render_controller_file_count": len(render_controller_files),
         "component_frequency": dict(component_frequency.most_common()),
+        "root_component_frequency": dict(root_component_frequency.most_common()),
+        "component_group_frequency": dict(group_component_frequency.most_common()),
+        "event_action_frequency": dict(event_action_frequency.most_common()),
+        "entities_with_component_groups": entities_with_component_groups,
+        "entities_with_events": entities_with_events,
         "animation_files": animation_files,
         "render_controller_files": render_controller_files,
         "entities": entities,
@@ -403,6 +471,9 @@ def main() -> int:
             )
         }
         summary["most_common_components"] = list(index["component_frequency"].items())[:25]
+        summary["most_common_root_components"] = list(index["root_component_frequency"].items())[:25]
+        summary["most_common_component_group_components"] = list(index["component_group_frequency"].items())[:25]
+        summary["event_action_frequency"] = index["event_action_frequency"]
     print(json.dumps(summary, indent=2, sort_keys=True, ensure_ascii=False))
     return 0
 
