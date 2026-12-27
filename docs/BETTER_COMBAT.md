@@ -40,9 +40,9 @@ on fallback regex matching.
 
 `tools/test_better_combat_compat.py` checks that both loader resource trees
 contain the same complete set of item attribute files, that each JSON document
-is valid, and that every preset reference is in the expected mapping. It runs
-under the repository's existing Python unittest discovery in GitHub Actions
-and GitLab CI.
+is valid, that every weapon-marked item in `data/identifiers.json` has a mapping,
+and that mappings use the supported preset families. It runs under the
+repository's existing Python unittest discovery in GitHub Actions and GitLab CI.
 
 The repository CI build and client boot tests are still required to validate
 the two native loader targets. In-game attack animation, hitbox, off-hand and
