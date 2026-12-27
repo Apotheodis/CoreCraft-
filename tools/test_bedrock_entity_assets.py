@@ -56,6 +56,18 @@ class BedrockEntityAssetExportTests(unittest.TestCase):
             self.assertEqual(version, "1.12.0")
             self.assertEqual(second["bones"][0]["cubes"][0]["size"], [8, 12, 4])
 
+    def test_fancy_tab_sections_defer_registry_holder_resolution(self):
+        for loader in ("forge-1.20.1", "neoforge-1.21.1"):
+            path = ROOT / loader / "src/main/java/dev/theosis/corecraft/tabs/CoreCraftSection.java"
+            source = path.read_text(encoding="utf-8")
+            self.assertIn(
+                "items.add(() -> item.get().getDefaultInstance())",
+                source,
+                f"{loader} must defer holder access until Fancy Tab Sections resolves entries",
+            )
+            self.assertNotIn("items.add(item.get())", source)
+            self.assertNotIn("items.add(item);", source)
+
     def test_png_signature_and_ihdr_dimensions_are_validated(self):
         with tempfile.TemporaryDirectory() as temp:
             valid = Path(temp) / "valid.png"
