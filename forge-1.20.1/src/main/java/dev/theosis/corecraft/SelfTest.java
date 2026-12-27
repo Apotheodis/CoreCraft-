@@ -347,7 +347,7 @@ public final class SelfTest {
         check(furnitureTable != null && furnitureTable.explosionResistance() == 30.0D,
             "Bedrock explosion resistance preserved independently of hardness");
         ContentCatalog legacy = ContentCatalog.parse(new java.io.StringReader(
-            "{\\"blocks\\":[{\\"id\\":\\"legacy_block\\",\\"destroy_time\\":2.0}],\\"items\\":[]}"));
+            "{\"blocks\":[{\"id\":\"legacy_block\",\"destroy_time\":2.0}],\"items\":[]}"));
         check(legacy.blocks().get(0).explosionResistance() == 3.0D,
             "legacy catalog entries retain the previous resistance fallback");
         boolean invalidResistance = catalog.blocks().stream()
