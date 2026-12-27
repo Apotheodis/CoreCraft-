@@ -179,7 +179,9 @@ public final class JavelinProjectile extends ThrowableItemProjectile {
                 SoundEvents.TRIDENT_HIT_GROUND, SoundSource.NEUTRAL, 1.0F, 1.0F
             );
         }
-        this.lodgeAt(result.getLocation());
+        if (SOURCE_STICK_IN_GROUND) {
+            this.lodgeAt(result.getLocation());
+        }
     }
 
     private void lodgeAt(Vec3 position) {
