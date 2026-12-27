@@ -575,6 +575,7 @@ public final class SelfTest {
             check(entities != null && entities.size() >= 100,
                 "at least 100 Bedrock entity renderer mappings exported");
             if (entities == null) return;
+            check(entities.has("soul_spirit"), "source Soul Spirit geometry and texture mapping is exported");
 
             boolean resourcesPresent = true;
             int modelAndTextureResources = 0;
