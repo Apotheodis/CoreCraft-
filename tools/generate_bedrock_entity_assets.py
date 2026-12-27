@@ -136,9 +136,29 @@ def build_animation_index(resource_root: Path) -> dict[str, Path]:
     return index
 
 
+def script_animation_aliases(script_animate: Any) -> set[str]:
+    """Extract alias names from Bedrock scripts.animate without interpreting their Molang expressions."""
+    aliases: set[str] = set()
+    entries = script_animate if isinstance(script_animate, list) else [script_animate]
+    for entry in entries:
+        if isinstance(entry, str):
+            aliases.add(entry)
+        elif isinstance(entry, dict):
+            aliases.update(str(key) for key in entry)
+    return aliases
+
+
+def normalize_animation_alias(alias: str) -> str:
+    normalized = alias.lower().replace("-", "_")
+    if normalized.startswith("animation."):
+        normalized = normalized[len("animation."):]
+    return normalized
+
+
 def resolve_animation_references(
     references: Any,
     animation_index: dict[str, Path],
+    script_animate: Any = None,
 ) -> tuple[dict[str, str], list[Path], list[dict[str, str]], dict[str, str]]:
     """Resolve direct animation aliases; controller/Molang expressions remain explicit diagnostics."""
     if not isinstance(references, dict):
@@ -159,10 +179,14 @@ def resolve_animation_references(
         aliases[alias] = target
         source_files.add(source)
 
+    scripted_aliases = {normalize_animation_alias(alias) for alias in script_animation_aliases(script_animate)}
+
     def conventional_state(suffix: str) -> str | None:
         candidates = []
         for alias, target in aliases.items():
-            normalized = alias.lower().replace("animation.", "").replace("-", "_")
+            normalized = normalize_animation_alias(alias)
+            if normalized not in scripted_aliases:
+                continue
             if normalized == suffix or normalized.endswith("." + suffix) or normalized.endswith("_" + suffix):
                 candidates.append((alias, target))
         return sorted(candidates, key=lambda pair: pair[0])[0][1] if candidates else None
@@ -237,8 +261,9 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
 
             model_slug = resource_slug(geometry_id)
             texture_slug = resource_slug(texture_ref or texture_file.stem)
+            script_animate = description.get("scripts", {}).get("animate", []) if isinstance(description.get("scripts", {}), dict) else []
             animation_aliases, animation_source_files, missing_animation_references, automatic_states = (
-                resolve_animation_references(description.get("animations", {}), animation_index)
+                resolve_animation_references(description.get("animations", {}), animation_index, script_animate)
             )
             candidates.append({
                 "id": entity_id,
@@ -256,7 +281,7 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
                 "animation_source_files": animation_source_files,
                 "missing_animation_references": missing_animation_references,
                 "automatic_states": automatic_states,
-                "script_animate": description.get("scripts", {}).get("animate", []) if isinstance(description.get("scripts", {}), dict) else [],
+                "script_animate": script_animate,
                 "render_controllers": description.get("render_controllers", []),
                 "texture_source": texture_file,
             })
