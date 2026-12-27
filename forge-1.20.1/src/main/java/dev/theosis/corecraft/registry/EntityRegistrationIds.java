@@ -11,7 +11,8 @@ public final class EntityRegistrationIds {
         "advanced_arctic_villager",
         "advanced_mesa_villager",
         "animated_soldier",
-        "quest_master"
+        "quest_master",
+        "slingshot_projectile"
     };
 
     public static final String[] GENERATED = {
@@ -263,7 +264,6 @@ public final class EntityRegistrationIds {
         "shield_marker",
         "siren",
         "siren_bolt",
-        "slingshot_projectile",
         "snowball",
         "soul_astral",
         "soul_skeleton",
