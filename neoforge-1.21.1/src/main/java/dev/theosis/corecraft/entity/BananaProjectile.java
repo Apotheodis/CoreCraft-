@@ -25,7 +25,7 @@ public final class BananaProjectile extends ThrowableItemProjectile {
     @Override
     protected Item getDefaultItem() {
         ResourceLocation id = ResourceLocation.tryParse("corecraft:" + BananaProjectileRules.ITEM_ID);
-        return id == null ? net.minecraft.world.item.Items.BANANA : BuiltInRegistries.ITEM.get(id);
+        return id == null ? net.minecraft.world.item.Items.SNOWBALL : BuiltInRegistries.ITEM.get(id);
     }
 
     @Override
