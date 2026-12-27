@@ -99,6 +99,79 @@ def build_geometry_index(resource_root: Path) -> dict[str, tuple[dict[str, Any],
     return index
 
 
+def animation_reference(value: Any) -> str | None:
+    """Read a direct Bedrock animation identifier without evaluating Molang/controller references."""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, dict):
+        for key in ("default", "animation", "value"):
+            if isinstance(value.get(key), str):
+                return value[key]
+    return None
+
+
+def build_animation_index(resource_root: Path) -> dict[str, Path]:
+    """Map Bedrock animation identifiers to their original JSON files."""
+    animation_root = resource_root / "animations"
+    index: dict[str, Path] = {}
+    if not animation_root.is_dir():
+        return index
+    for path in sorted(animation_root.rglob("*.json")):
+        try:
+            data = import_bedrock_pack.read_json(path)
+        except Exception:
+            continue
+        definitions = data.get("animations", {})
+        if not isinstance(definitions, dict):
+            continue
+        for identifier in definitions:
+            if isinstance(identifier, str):
+                # Keep the first deterministic source if a malformed pack duplicates an identifier.
+                index.setdefault(identifier, path)
+    return index
+
+
+def resolve_animation_references(
+    references: Any,
+    animation_index: dict[str, Path],
+) -> tuple[dict[str, str], list[Path], list[dict[str, str]], dict[str, str]]:
+    """Resolve direct animation aliases; controller/Molang expressions remain explicit diagnostics."""
+    if not isinstance(references, dict):
+        references = {}
+    aliases: dict[str, str] = {}
+    source_files: set[Path] = set()
+    missing: list[dict[str, str]] = []
+    for alias, raw_value in sorted(references.items(), key=lambda item: str(item[0])):
+        target = animation_reference(raw_value)
+        if not isinstance(alias, str) or target is None:
+            missing.append({"alias": str(alias), "reference": str(raw_value), "reason": "not a direct animation identifier"})
+            continue
+        source = animation_index.get(target)
+        if source is None:
+            reason = "controller reference or missing animation definition"
+            missing.append({"alias": alias, "reference": target, "reason": reason})
+            continue
+        aliases[alias] = target
+        source_files.add(source)
+
+    def conventional_state(suffix: str) -> str | None:
+        candidates = []
+        for alias, target in aliases.items():
+            normalized = alias.lower().replace("animation.", "").replace("-", "_")
+            if normalized == suffix or normalized.endswith("." + suffix) or normalized.endswith("_" + suffix):
+                candidates.append((alias, target))
+        return sorted(candidates, key=lambda pair: pair[0])[0][1] if candidates else None
+
+    automatic_states = {}
+    idle = conventional_state("idle")
+    walk = conventional_state("walk")
+    if idle is not None:
+        automatic_states["idle"] = idle
+    if walk is not None:
+        automatic_states["walk"] = walk
+    return aliases, sorted(source_files), missing, automatic_states
+
+
 def export_assets(output: Path, report_path: Path | None = None) -> dict[str, Any]:
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="corecraft-entity-assets-") as temp:
@@ -111,6 +184,7 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
         resource_root = generated / "bedrock" / "resource_packs" / "0"
         catalog = json.loads((imported / "data" / "identifiers.json").read_text(encoding="utf-8"))
         geometry_index = build_geometry_index(resource_root)
+        animation_index = build_animation_index(resource_root)
 
         candidates = []
         referenced_geometry: set[str] = set()
@@ -170,6 +244,11 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
                 "geometry_variants": description.get("geometry", {}),
                 "texture_variants": description.get("textures", {}),
                 "animation_references": description.get("animations", {}),
+                "animation_aliases": resolve_animation_references(description.get("animations", {}), animation_index)[0],
+                "animation_source_files": resolve_animation_references(description.get("animations", {}), animation_index)[1],
+                "missing_animation_references": resolve_animation_references(description.get("animations", {}), animation_index)[2],
+                "automatic_states": resolve_animation_references(description.get("animations", {}), animation_index)[3],
+                "script_animate": description.get("scripts", {}).get("animate", []) if isinstance(description.get("scripts", {}), dict) else [],
                 "render_controllers": description.get("render_controllers", []),
                 "texture_source": texture_file,
             })
@@ -189,6 +268,19 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
         entities: dict[str, dict[str, Any]] = {}
         copied_textures: set[str] = set()
         texture_files = 0
+        exported_animation_resources: dict[Path, str] = {}
+        animation_root = resource_root / "animations"
+        for candidate in candidates:
+            for source_file in candidate["animation_source_files"]:
+                if source_file in exported_animation_resources:
+                    continue
+                relative = source_file.relative_to(animation_root)
+                destination = output / "assets" / "corecraft" / "animations" / "bedrock" / relative
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source_file, destination)
+                exported_animation_resources[source_file] = (
+                    "corecraft:animations/bedrock/" + relative.as_posix()
+                )
         for candidate in candidates:
             texture_slug = candidate["texture_slug"]
             relative_texture = f"assets/corecraft/textures/entity/bedrock/{texture_slug}.png"
@@ -206,12 +298,20 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
                 "geometry_variants": candidate["geometry_variants"],
                 "texture_variants": candidate["texture_variants"],
                 "animation_references": candidate["animation_references"],
+                "animation_aliases": candidate["animation_aliases"],
+                "animation_files": [
+                    exported_animation_resources[source_file]
+                    for source_file in candidate["animation_source_files"]
+                ],
+                "automatic_states": candidate["automatic_states"],
+                "script_animate": candidate["script_animate"],
+                "missing_animation_references": candidate["missing_animation_references"],
                 "render_controllers": candidate["render_controllers"],
                 "source_client_entity": candidate["source_client_entity"],
             }
 
         write_json(output / "assets/corecraft/bedrock/entity-renderers.json", {
-            "schema_version": 1,
+            "schema_version": 2,
             "source": SOURCE,
             "entities": dict(sorted(entities.items())),
         })
@@ -234,6 +334,12 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
             "geometry_cubes": cubes,
             "entities_with_default_model_and_png_texture": len(entities),
             "exported_unique_png_textures": texture_files,
+            "animation_identifiers_indexed": len(animation_index),
+            "animation_files_exported": len(exported_animation_resources),
+            "entity_animation_aliases_resolved": sum(len(item["animation_aliases"]) for item in candidates),
+            "entity_animation_references_unresolved": sum(len(item["missing_animation_references"]) for item in candidates),
+            "entities_with_automatic_idle": sum("idle" in item["automatic_states"] for item in candidates),
+            "entities_with_automatic_walk": sum("walk" in item["automatic_states"] for item in candidates),
             "exported_texture_dimension_range": {
                 "min_width": min(png_dimensions(item["texture_source"])[0] for item in candidates),
                 "max_width": max(png_dimensions(item["texture_source"])[0] for item in candidates),
