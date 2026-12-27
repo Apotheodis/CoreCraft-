@@ -62,7 +62,7 @@ class EntityProfileTest(unittest.TestCase):
     def test_every_generic_registration_has_a_source_profile(self):
         profiles = {**self.profile_data[0]["profiles"], **self.profile_data[0]["legacy_fallbacks"]}
         pattern = re.compile(r'CoreCraftEntityProfiles\.mobCategory\("([a-z0-9_]+)"\)')
-        expected_count = 261
+        expected_count = 260
         for loader in LOADERS:
             path = ROOT / loader / ENTITY_REGISTRY_PATH
             source = path.read_text(encoding="utf-8")
@@ -70,6 +70,16 @@ class EntityProfileTest(unittest.TestCase):
             self.assertEqual(len(ids), expected_count, f"{loader}: generic registration count")
             self.assertEqual(len(ids), len(set(ids)), f"{loader}: duplicate generic registration")
             self.assertEqual(set(ids) - set(profiles), set(), f"{loader}: missing profile entries")
+            self.assertNotIn(
+                'CoreCraftEntityProfiles.mobCategory("slingshot_projectile")',
+                source,
+                f"{loader}: slingshot projectile must not use the generic mob fallback",
+            )
+            self.assertIn(
+                'register("slingshot_projectile"',
+                source,
+                f"{loader}: dedicated slingshot projectile registration is missing",
+            )
 
             self.assertNotIn(
                 "CoreCraftEntity::new, MobCategory.CREATURE).sized(0.6F, 1.95F)",

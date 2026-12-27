@@ -10,6 +10,7 @@ import dev.theosis.corecraft.registry.EntityRegistry;
 import dev.theosis.corecraft.registry.ParticleRegistry;
 import net.minecraft.client.particle.FlameParticle;
 import net.minecraft.client.renderer.entity.VillagerRenderer;
+import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.RegisterParticleProvidersEvent;
@@ -39,6 +40,7 @@ public final class ClientEvents {
             event.registerEntityRenderer(EntityRegistry.ADVANCED_MESA_VILLAGER.get(), VillagerRenderer::new);
         }
         event.registerEntityRenderer(EntityRegistry.QUEST_MASTER.get(), QuestMasterRenderer::new);
+        event.registerEntityRenderer(EntityRegistry.SLINGSHOT_PROJECTILE.get(), ThrownItemRenderer::new);
 
         for (var e : EntityRegistry.GENERATED_SOLDIERS) {
             if (BedrockEntityAssets.contains(e.getId().getPath())) {

@@ -27,7 +27,7 @@ current import profile uses its midpoint as the Java base attack attribute.
 
 ## Runtime use
 
-All 261 generic bulk registrations now obtain their `MobCategory`, width and
+All 260 generic bulk registrations now obtain their `MobCategory`, width and
 height from `CoreCraftEntityProfiles`. The bulk attribute registration also
 obtains max health and attack damage from that profile instead of applying the
 same 20 health / 1 attack values to every entity.
@@ -40,14 +40,13 @@ Runtime safety bounds are applied without rewriting the source manifest:
 - Attack damage: 0–2048.
 
 This stage changes registration metadata and base attributes only. It does **not**
-convert Bedrock behavior components into Java AI, and it does not make the current
-generic `PathfinderMob` implementation act as a real projectile or vehicle.
+convert the full Bedrock behavior system into Java AI, and the generic
+`PathfinderMob` implementation is still a transitional fallback for many entities.
 Entities classified as projectile, vehicle or utility receive `MobCategory.MISC`
-to prevent accidental natural spawning, but they still need dedicated Java
-`Entity`/vehicle/projectile classes and source-mapped runtime behavior. The generic
-humanoid renderer is also still a fallback; the 262 geometry-bearing model files,
-71 animation files and 54 render-controller files need a separate renderer and
-animation conversion stage.
+to prevent accidental natural spawning, but still need dedicated Java classes and
+source-mapped runtime behavior. The source-defined `cc:slingshot_projectile` is
+being promoted to a dedicated bouncing projectile rather than a generic mob.
+The AzureLib geometry/texture export and animation bridge are documented below.
 
 The 13 behavior entities without client definitions and 11 unresolved geometry
 references remain explicit source gaps. They are not assigned fabricated models.

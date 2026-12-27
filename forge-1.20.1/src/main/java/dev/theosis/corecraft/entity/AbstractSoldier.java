@@ -1,7 +1,9 @@
 package dev.theosis.corecraft.entity;
 
 import dev.theosis.corecraft.config.CoreCraftConfig;
+import dev.theosis.corecraft.registry.EntityRegistry;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
@@ -11,18 +13,24 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import net.minecraft.world.entity.ai.goal.RangedAttackGoal;
 import net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import dev.theosis.corecraft.systems.SoldierRules;
 
 import java.util.List;
@@ -33,7 +41,7 @@ import java.util.UUID;
  * when hurt (alerting nearby soldiers), optionally engages hostile monsters, and applies the
  * configurable combat scaling from {@link CoreCraftConfig}.
  */
-public abstract class AbstractSoldier extends PathfinderMob {
+public abstract class AbstractSoldier extends PathfinderMob implements RangedAttackMob {
     public static final double BASE_HEALTH = 24.0D;
     public static final double BASE_SPEED = 0.28D;
     public static final double BASE_DAMAGE = 4.0D;
@@ -55,10 +63,54 @@ public abstract class AbstractSoldier extends PathfinderMob {
         super(type, level);
     }
 
+    private boolean isRangedWeaponEquipped() {
+        var itemId = BuiltInRegistries.ITEM.getKey(this.getMainHandItem().getItem());
+        return itemId != null && SoldierRules.isRangedWeaponId(itemId.toString());
+    }
+
+    private boolean isSlingshotEquipped() {
+        var itemId = BuiltInRegistries.ITEM.getKey(this.getMainHandItem().getItem());
+        return itemId != null && SoldierRules.isSlingshotId(itemId.toString());
+    }
+
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.1D, true));
+        // Bedrock archer groups use a 30-block attack radius and a minimum range of 8 blocks.
+        this.goalSelector.addGoal(1, new RangedAttackGoal(this, 1.0D, 30, 30.0F) {
+            @Override
+            public boolean canUse() {
+                LivingEntity target = AbstractSoldier.this.getTarget();
+                if (!AbstractSoldier.this.isRangedWeaponEquipped() || target == null) return false;
+                double distance = AbstractSoldier.this.distanceToSqr(target);
+                return distance >= 64.0D && distance <= 900.0D && super.canUse();
+            }
+
+            @Override
+            public boolean canContinueToUse() {
+                LivingEntity target = AbstractSoldier.this.getTarget();
+                if (!AbstractSoldier.this.isRangedWeaponEquipped() || target == null) return false;
+                double distance = AbstractSoldier.this.distanceToSqr(target);
+                return distance >= 64.0D && distance <= 1024.0D && super.canContinueToUse();
+            }
+        });
+        this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.1D, true) {
+            @Override
+            public boolean canUse() {
+                LivingEntity target = AbstractSoldier.this.getTarget();
+                return target != null
+                    && SoldierRules.shouldUseMelee(AbstractSoldier.this.isRangedWeaponEquipped(), AbstractSoldier.this.distanceToSqr(target))
+                    && super.canUse();
+            }
+
+            @Override
+            public boolean canContinueToUse() {
+                LivingEntity target = AbstractSoldier.this.getTarget();
+                return target != null
+                    && SoldierRules.shouldUseMelee(AbstractSoldier.this.isRangedWeaponEquipped(), AbstractSoldier.this.distanceToSqr(target))
+                    && super.canContinueToUse();
+            }
+        });
         this.goalSelector.addGoal(3, new MoveTowardsRestrictionGoal(this, 0.9D));
         this.goalSelector.addGoal(4, new WaterAvoidingRandomStrollGoal(this, 0.7D));
         this.goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 8.0F));
@@ -66,6 +118,31 @@ public abstract class AbstractSoldier extends PathfinderMob {
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this, AbstractSoldier.class).setAlertOthers());
         this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Monster.class, 10, true, false,
             target -> CoreCraftConfig.get().soldierGuardHostiles));
+    }
+
+    /** Implements the Bedrock archer_bow and archer_slingshot groups for recruited soldiers. */
+    @Override
+    public void performRangedAttack(LivingEntity target, float distanceFactor) {
+        if (this.level().isClientSide || target == null || !target.isAlive()) return;
+        double dx = target.getX() - this.getX();
+        double dz = target.getZ() - this.getZ();
+        double dy;
+        double horizontal = Math.sqrt(dx * dx + dz * dz);
+        if (this.isSlingshotEquipped()) {
+            SlingshotProjectile projectile = new SlingshotProjectile(EntityRegistry.SLINGSHOT_PROJECTILE.get(), this.level());
+            projectile.setOwner(this);
+            projectile.setPos(this.getX(), this.getEyeY() - 0.1D, this.getZ());
+            dy = target.getY(0.3333333333333333D) - projectile.getY();
+            projectile.shoot(dx, dy + horizontal * 0.2D, dz, 5.0F, 0.0F);
+            this.level().addFreshEntity(projectile);
+        } else {
+            Arrow arrow = new Arrow(this.level(), this);
+            dy = target.getY(0.3333333333333333D) - arrow.getY();
+            arrow.shoot(dx, dy + horizontal * 0.2D, dz, 1.6F,
+                14.0F - (float) this.level().getDifficulty().getId() * 4.0F);
+            this.level().addFreshEntity(arrow);
+        }
+        this.level().playSound(null, this.blockPosition(), SoundEvents.SKELETON_SHOOT, SoundSource.HOSTILE, 1.0F, 1.0F);
     }
 
     public static AttributeSupplier.Builder createAttributes() {

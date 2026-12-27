@@ -78,6 +78,30 @@ public final class SoldierRules {
         return false;
     }
 
+    /** Source-mapped Bedrock archer equipment: vanilla bow and Core Craft slingshots. */
+    public static boolean isRangedWeaponId(String itemId) {
+        if (itemId == null || itemId.isEmpty()) return false;
+        String path = itemId.toLowerCase(Locale.ROOT);
+        int colon = path.indexOf(':');
+        if (colon >= 0) path = path.substring(colon + 1);
+        return path.equals("bow") || path.endsWith("_bow") || isSlingshotId(path);
+    }
+
+    /** Core Craft's archer_slingshot group accepts the standard and end-stone slingshot variants. */
+    public static boolean isSlingshotId(String itemId) {
+        if (itemId == null || itemId.isEmpty()) return false;
+        String path = itemId.toLowerCase(Locale.ROOT);
+        int colon = path.indexOf(':');
+        if (colon >= 0) path = path.substring(colon + 1);
+        return path.equals("slingshot") || path.equals("slingshot_unusable")
+            || path.equals("end_stone_slingshot") || path.equals("end_stone_slingshot_unusable");
+    }
+
+    /** Ranged soldiers switch to melee inside the eight-block minimum firing distance. */
+    public static boolean shouldUseMelee(boolean rangedWeaponEquipped, double distanceSq) {
+        return !rangedWeaponEquipped || (Double.isFinite(distanceSq) && distanceSq < 64.0D);
+    }
+
     /** Armor quality score: defense plus toughness. Empty slots score 0. */
     public static double armorScore(double defense, double toughness) {
         if (defense < 0.0D) {
