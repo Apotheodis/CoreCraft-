@@ -53,6 +53,30 @@ class BetterCombatCompatibilityTests(unittest.TestCase):
             resource_sets.append(resources)
         self.assertEqual(resource_sets[0], resource_sets[1], "Forge and NeoForge compatibility resources must match")
 
+    def test_every_catalog_weapon_has_a_compatibility_definition(self):
+        catalog_path = ROOT / "data/identifiers.json"
+        with catalog_path.open(encoding="utf-8") as stream:
+            catalog = json.load(stream)
+        catalog_weapon_ids = {
+            item["id"] for item in catalog.get("items", [])
+            if item.get("weapon")
+        }
+        self.assertEqual(
+            catalog_weapon_ids,
+            set(EXPECTED),
+            "Every catalog item marked as a weapon must have a Better Combat mapping",
+        )
+
+    def test_all_parent_presets_are_supported_weapon_families(self):
+        supported_presets = {
+            "bettercombat:heavy_axe",
+            "bettercombat:spear",
+            "bettercombat:scythe",
+            "bettercombat:staff",
+            "bettercombat:claymore",
+        }
+        self.assertTrue(set(EXPECTED.values()).issubset(supported_presets))
+
     def test_weapon_attribute_ids_are_valid_resource_locations(self):
         for item_id, preset in EXPECTED.items():
             self.assertRegex(item_id, r"^[a-z0-9_]+$")
