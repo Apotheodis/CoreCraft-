@@ -327,13 +327,16 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
                 if source_file in exported_animation_resources:
                     continue
                 relative = source_file.relative_to(animation_root)
-                destination = output / "assets" / "corecraft" / "animations" / "bedrock" / relative
+                # Minecraft resource paths must be lower-case and use a restricted character set.
+                # A stable hash keeps similarly named source files distinct after normalization.
+                animation_resource_path = resource_slug(relative.as_posix()) + ".json"
+                destination = output / "assets" / "corecraft" / "animations" / "bedrock" / animation_resource_path
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 # Normalize comments/trailing commas accepted by the Bedrock importer into strict JSON
                 # that the Minecraft/AzureLib resource loader can parse reliably.
                 write_json(destination, import_bedrock_pack.read_json(source_file))
                 exported_animation_resources[source_file] = (
-                    "corecraft:animations/bedrock/" + relative.as_posix()
+                    "corecraft:animations/bedrock/" + animation_resource_path
                 )
         for candidate in candidates:
             texture_slug = candidate["texture_slug"]
@@ -355,6 +358,10 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
                 "animation_aliases": candidate["animation_aliases"],
                 "animation_files": [
                     exported_animation_resources[source_file]
+                    for source_file in candidate["animation_source_files"]
+                ],
+                "animation_source_files": [
+                    source_file.relative_to(animation_root).as_posix()
                     for source_file in candidate["animation_source_files"]
                 ],
                 "automatic_states": candidate["automatic_states"],
