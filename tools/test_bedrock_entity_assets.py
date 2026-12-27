@@ -172,7 +172,10 @@ class BedrockEntityAssetExportTests(unittest.TestCase):
             self.assertTrue(exported[controller_file].startswith(
                 "corecraft:animation_controllers/bedrock/"
             ))
-            exported_path = output / "assets" / exported[controller_file].split(":", 1)[1]
+            exported_path = (
+                output / "assets" / "corecraft"
+                / exported[controller_file].split(":", 1)[1]
+            )
             self.assertEqual(json.loads(exported_path.read_text(encoding="utf-8")), payload)
 
     def test_source_index_records_animation_controller_identifiers(self):
