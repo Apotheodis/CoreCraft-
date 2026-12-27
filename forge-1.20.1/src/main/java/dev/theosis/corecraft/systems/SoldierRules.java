@@ -97,6 +97,11 @@ public final class SoldierRules {
             || path.equals("end_stone_slingshot") || path.equals("end_stone_slingshot_unusable");
     }
 
+    /** Ranged soldiers switch to melee inside the eight-block minimum firing distance. */
+    public static boolean shouldUseMelee(boolean rangedWeaponEquipped, double distanceSq) {
+        return !rangedWeaponEquipped || (Double.isFinite(distanceSq) && distanceSq < 64.0D);
+    }
+
     /** Armor quality score: defense plus toughness. Empty slots score 0. */
     public static double armorScore(double defense, double toughness) {
         if (defense < 0.0D) {
