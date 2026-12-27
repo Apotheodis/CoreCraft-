@@ -93,6 +93,7 @@ jobs:
           cp forge-1.20.1/libs/*.jar run/mods/
       - name: Boot Forge client and load a single-player world
         uses: headlesshq/mc-runtime-test@5.1.0
+        timeout-minutes: 30
         with:
           mc: "1.20.1"
           modloader: forge
@@ -139,6 +140,7 @@ jobs:
           cp neoforge-1.21.1/libs/*.jar run/mods/
       - name: Boot NeoForge client and load a single-player world
         uses: headlesshq/mc-runtime-test@5.1.0
+        timeout-minutes: 30
         with:
           mc: "1.21.1"
           modloader: neoforge
