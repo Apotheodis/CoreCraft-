@@ -123,6 +123,9 @@ class BedrockEntityAssetExportTests(unittest.TestCase):
             "animation.cc.idle",
         )
         self.assertIsNone(exporter.animation_reference("query.is_moving > 0.1"))
+        self.assertIsNone(exporter.animation_reference("q.modified_move_speed"))
+        self.assertIsNone(exporter.animation_reference({"default": "q.is_moving"}))
+        self.assertEqual(exporter.animation_reference({"default": "animation.cc.idle"}), "animation.cc.idle")
         self.assertIsNone(exporter.animation_reference(None))
 
     def test_fancy_tab_sections_defer_registry_holder_resolution(self):
