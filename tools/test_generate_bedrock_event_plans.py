@@ -57,6 +57,7 @@ class BedrockEventPlanTests(unittest.TestCase):
         self.assertEqual([branch["weight"] for branch in branches], [2, 5])
         self.assertEqual(branches[0]["source"]["weight"], 2)
         self.assertEqual(branches[1]["action"]["operation"], "trigger")
+        self.assertEqual(branches[1]["action"]["support"], "adapter_required")
 
     def test_sorts_entity_and_event_names_deterministically(self):
         plan = plans.build_plan({"schema_version": 2, "entities": [
