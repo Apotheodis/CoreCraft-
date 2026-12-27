@@ -38,6 +38,9 @@ public final class BedrockEntityRenderer<T extends Entity> extends AzSimpleEntit
         if (asset.walkAnimation() != null) {
             builder.walk(asset.walkAnimation());
         }
+        if (asset.deathAnimation() != null) {
+            builder.death(asset.deathAnimation());
+        }
         for (String animationName : asset.animationNames()) {
             builder.animation(animationName);
         }
