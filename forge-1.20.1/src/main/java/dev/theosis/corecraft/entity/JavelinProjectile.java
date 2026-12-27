@@ -9,7 +9,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.projectile.Snowball;
+import net.minecraft.world.entity.projectile.ThrowableItemProjectile;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
@@ -19,16 +19,18 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Shared runtime for the eight material javelin projectiles imported from Core Craft.
  *
- * Source values are kept per projectile ID: each variant resolves to its matching
- * held-item model and impact damage. The projectile uses the Bedrock launch power,
- * gravity, inaccuracy, one-target collision, stop-on-hurt, and stick-in-ground rules.
+ * A successful entity hit stops the projectile after one target; an invulnerable
+ * target causes the source-configured bounce. Block hits embed the projectile.
+ * The thrown item stack is synchronized by ThrowableItemProjectile.
  */
-public final class JavelinProjectile extends Snowball {
+public final class JavelinProjectile extends ThrowableItemProjectile {
     public static final float SOURCE_GRAVITY = 0.1F;
     public static final float SOURCE_LAUNCH_POWER = 4.0F;
     public static final float SOURCE_UNCERTAINTY = 1.0F;
     public static final double SOURCE_LIQUID_INERTIA = 1.0D;
-    public static final int STUCK_LIFETIME_TICKS = 1200;
+    public static final boolean SOURCE_BOUNCE_IF_INVULNERABLE = true;
+    public static final boolean SOURCE_STOP_ON_HURT = true;
+    public static final boolean SOURCE_MULTIPLE_TARGETS = false;
     private static final double DEFAULT_THROWN_INERTIA = 0.8D;
     private static final double KNOCKBACK_STRENGTH = 0.5D;
 
@@ -37,7 +39,7 @@ public final class JavelinProjectile extends Snowball {
     private final String entityId;
     private final Profile profile;
     private boolean lodged;
-    private int lodgedTicks;
+    private boolean hasHitEntity;
 
     public JavelinProjectile(EntityType<? extends JavelinProjectile> type, Level level, String entityId) {
         super(type, level);
@@ -70,7 +72,13 @@ public final class JavelinProjectile extends Snowball {
         return SOURCE_GRAVITY;
     }
 
-    /** Launch adapter for item and mob callers; owner filtering remains vanilla Projectile behavior. */
+    @Override
+    public boolean canHitEntity(Entity entity) {
+        return !this.lodged && (!SOURCE_MULTIPLE_TARGETS && this.hasHitEntity
+            ? false : super.canHitEntity(entity));
+    }
+
+    /** Launch adapter for player and mob callers. */
     public void launchFrom(LivingEntity owner) {
         this.setOwner(owner);
         this.setPos(owner.getX(), owner.getEyeY() - 0.1D, owner.getZ());
@@ -88,9 +96,6 @@ public final class JavelinProjectile extends Snowball {
     public void tick() {
         if (this.lodged) {
             super.tick();
-            if (!this.level().isClientSide && ++this.lodgedTicks >= STUCK_LIFETIME_TICKS) {
-                this.discard();
-            }
             return;
         }
 
@@ -102,24 +107,59 @@ public final class JavelinProjectile extends Snowball {
     }
 
     @Override
+    public boolean hurt(DamageSource source, float amount) {
+        boolean hurt = super.hurt(source, amount);
+        if (hurt && SOURCE_STOP_ON_HURT) {
+            this.setDeltaMovement(Vec3.ZERO);
+        }
+        return hurt;
+    }
+
+    @Override
     protected void onHitEntity(EntityHitResult result) {
-        if (this.lodged) {
+        if (this.lodged || this.hasHitEntity) {
             return;
         }
 
         Entity target = result.getEntity();
+        DamageSource source = this.level().damageSources().thrown(this, this.getOwner());
         if (!this.level().isClientSide) {
-            DamageSource source = this.level().damageSources().thrown(this, this.getOwner());
-            if (target instanceof LivingEntity living && living.hurt(source, this.profile.impactDamage())) {
+            boolean invulnerable = target.isInvulnerableTo(source);
+            boolean damageDealt = target instanceof LivingEntity living
+                && living.hurt(source, this.profile.impactDamage());
+
+            if (damageDealt && target instanceof LivingEntity living) {
                 Vec3 velocity = this.getDeltaMovement();
                 living.knockback(KNOCKBACK_STRENGTH, -velocity.x, -velocity.z);
             }
+
             this.level().playSound(
                 null, result.getLocation().x, result.getLocation().y, result.getLocation().z,
                 SoundEvents.TRIDENT_HIT, SoundSource.NEUTRAL, 1.0F, 1.0F
             );
+
+            if (invulnerable && SOURCE_BOUNCE_IF_INVULNERABLE) {
+                this.bounceFrom(target);
+                return;
+            }
+
+            // multiple_targets=false: after the first non-bounced entity hit,
+            // stop acquiring additional targets. Gravity remains active so the
+            // javelin can fall and stick to a block as in the source component.
+            this.hasHitEntity = !SOURCE_MULTIPLE_TARGETS;
+            this.setDeltaMovement(Vec3.ZERO);
         }
-        this.lodgeAt(result.getLocation());
+    }
+
+    private void bounceFrom(Entity target) {
+        Vec3 normal = this.position().subtract(target.position()).normalize();
+        if (normal.lengthSqr() < 1.0E-6D) {
+            normal = this.getDeltaMovement().scale(-1.0D).normalize();
+        }
+        Vec3 velocity = this.getDeltaMovement();
+        Vec3 reflected = velocity.subtract(normal.scale(2.0D * velocity.dot(normal)));
+        this.setDeltaMovement(reflected);
+        this.setPos(this.position().add(normal.scale(0.03D)));
     }
 
     @Override
@@ -146,14 +186,14 @@ public final class JavelinProjectile extends Snowball {
         super.addAdditionalSaveData(tag);
         tag.putString("CoreCraftJavelinId", this.entityId);
         tag.putBoolean("CoreCraftJavelinLodged", this.lodged);
-        tag.putInt("CoreCraftJavelinLodgedTicks", this.lodgedTicks);
+        tag.putBoolean("CoreCraftJavelinHitEntity", this.hasHitEntity);
     }
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         this.lodged = tag.getBoolean("CoreCraftJavelinLodged");
-        this.lodgedTicks = Math.max(0, tag.getInt("CoreCraftJavelinLodgedTicks"));
+        this.hasHitEntity = tag.getBoolean("CoreCraftJavelinHitEntity");
         if (this.lodged) {
             this.setDeltaMovement(Vec3.ZERO);
             this.setNoGravity(true);
