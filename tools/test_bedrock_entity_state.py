@@ -48,5 +48,30 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn('value == null || value.isBlank()', self.sources[0])
 
 
+    def test_event_runtime_is_identical_across_loaders(self):
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        runtimes = [
+            (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            for loader in LOADERS
+        ]
+        self.assertEqual(runtimes[0], runtimes[1])
+
+    def test_event_runtime_executes_only_explicitly_supported_actions(self):
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        source = (ROOT / LOADERS[0] / runtime_path).read_text(encoding="utf-8")
+        for token in (
+            'case "sequence"',
+            'case "add"',
+            'case "remove"',
+            'case "set_property"',
+            'default -> counter.unsupported++',
+            "BigDecimal number = primitive.getAsBigDecimal()",
+            "StringTag.valueOf(primitive.getAsString())",
+            "ByteTag.valueOf(primitive.getAsBoolean())",
+        ):
+            self.assertIn(token, source)
+        self.assertIn("Molang expressions, randomize, trigger dispatch", source)
+
+
 if __name__ == "__main__":
     unittest.main()
