@@ -97,12 +97,18 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
         this.goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.1D, true) {
             @Override
             public boolean canUse() {
-                return !AbstractSoldier.this.isRangedWeaponEquipped() && super.canUse();
+                LivingEntity target = AbstractSoldier.this.getTarget();
+                return target != null
+                    && SoldierRules.shouldUseMelee(AbstractSoldier.this.isRangedWeaponEquipped(), AbstractSoldier.this.distanceToSqr(target))
+                    && super.canUse();
             }
 
             @Override
             public boolean canContinueToUse() {
-                return !AbstractSoldier.this.isRangedWeaponEquipped() && super.canContinueToUse();
+                LivingEntity target = AbstractSoldier.this.getTarget();
+                return target != null
+                    && SoldierRules.shouldUseMelee(AbstractSoldier.this.isRangedWeaponEquipped(), AbstractSoldier.this.distanceToSqr(target))
+                    && super.canContinueToUse();
             }
         });
         this.goalSelector.addGoal(3, new MoveTowardsRestrictionGoal(this, 0.9D));
