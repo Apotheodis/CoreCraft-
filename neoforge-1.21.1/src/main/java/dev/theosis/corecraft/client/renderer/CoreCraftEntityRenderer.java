@@ -12,7 +12,7 @@ import net.minecraft.resources.ResourceLocation;
  * player texture, so a missing custom texture/model cannot crash the client.
  */
 public final class CoreCraftEntityRenderer extends HumanoidMobRenderer<CoreCraftEntity, HumanoidModel<CoreCraftEntity>> {
-    private static final ResourceLocation TEXTURE = new ResourceLocation("minecraft", "textures/entity/player/wide/steve.png");
+    private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath("minecraft", "textures/entity/player/wide/steve.png");
 
     public CoreCraftEntityRenderer(EntityRendererProvider.Context context) {
         super(context, new HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER)), 0.5F);
