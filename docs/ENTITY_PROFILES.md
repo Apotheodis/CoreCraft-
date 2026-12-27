@@ -111,11 +111,12 @@ client entity. Referenced files are normalized to strict JSON and packaged under
 - Original render-controller references.
 
 Both loader renderers now use AzureLib's Simple entity animator. Direct animation
-definitions are available as triggerable AzureLib animation names; a directly
-referenced `idle` animation is used as the idle state, and a directly referenced
-`walk` animation is mapped to AzureLib's movement predicate only when the alias
-appears in `scripts.animate`. This is a deliberately narrow compatibility bridge,
-not a general Bedrock script interpreter.
+definitions are available as triggerable AzureLib animation names. A directly
+referenced `idle` animation is used as the idle state; a direct `death` animation
+is held on its last frame when the entity dies. A directly referenced `walk`
+animation is mapped to AzureLib's movement predicate only when the alias appears
+in `scripts.animate` with a recognized movement query. This is a deliberately
+narrow compatibility bridge, not a general Bedrock script interpreter.
 
 The original keyframe data is retained in normalized animation JSON. The runtime
 does **not** yet evaluate arbitrary Bedrock Molang expressions, state-machine
