@@ -76,6 +76,11 @@ jobs:
       - name: Build and verify
         working-directory: forge-1.20.1
         run: bash ./gradlew clean build --no-daemon --no-configuration-cache --stacktrace
+      - name: Verify Forge GameTest template is packaged
+        run: |
+          jar_file=$(find forge-1.20.1/build/libs -maxdepth 1 -name 'corecraft-forge-1.20.1-*.jar' ! -name '*sources*' | head -n1)
+          test -n "$jar_file"
+          jar tf "$jar_file" | grep -Fx 'data/corecraft/structures/soldiershieldgametests.empty.nbt'
       - name: Stage Forge mod and runtime dependencies
         run: |
           mkdir -p run/mods
@@ -91,6 +96,11 @@ jobs:
           java: "17"
           dummy-assets: "false"
           xvfb: "true"
+          headlessmc-command: >-
+            --jvm "-Djava.awt.headless=true
+            -Dforge.enableGameTest=true
+            -Dforge.enabledGameTestNamespaces=corecraft
+            -DMcRuntimeGameTestMinExpectedGameTests=1"
 
   neoforge-build:
     name: NeoForge 1.21.1 build and self-tests
@@ -111,6 +121,11 @@ jobs:
       - name: Build and verify
         working-directory: neoforge-1.21.1
         run: bash ./gradlew clean build --no-daemon --stacktrace
+      - name: Verify NeoForge GameTest template is packaged
+        run: |
+          jar_file=$(find neoforge-1.21.1/build/libs -maxdepth 1 -name 'corecraft-*.jar' ! -name '*sources*' | head -n1)
+          test -n "$jar_file"
+          jar tf "$jar_file" | grep -Fx 'data/corecraft/structure/soldiershieldgametests.empty.nbt'
       - name: Stage NeoForge mod and runtime dependencies
         run: |
           mkdir -p run/mods
@@ -126,3 +141,8 @@ jobs:
           java: "21"
           dummy-assets: "false"
           xvfb: "true"
+          headlessmc-command: >-
+            --jvm "-Djava.awt.headless=true
+            -Dneoforge.enableGameTest=true
+            -Dneoforge.enabledGameTestNamespaces=corecraft
+            -DMcRuntimeGameTestMinExpectedGameTests=1"
