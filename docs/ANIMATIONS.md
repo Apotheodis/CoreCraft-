@@ -22,6 +22,7 @@ commas that would make the generated resource invalid JSON.
 The renderer uses AzureLib's Simple entity animator. All resolved direct animation
 identifiers are registered as triggerable animation actions. If a direct
 `idle` alias is referenced by `scripts.animate`, it is used as the default idle
+state. A direct `death` alias is mapped to AzureLib's hold-on-last-frame death
 state. A direct `walk` alias referenced by `scripts.animate` is connected to
 AzureLib's ordinary entity-movement predicate only when the source expression
 contains a recognized movement query such as `query.modified_move_speed`,
