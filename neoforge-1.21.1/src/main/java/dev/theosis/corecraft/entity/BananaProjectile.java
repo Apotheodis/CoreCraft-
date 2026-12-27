@@ -29,7 +29,7 @@ public final class BananaProjectile extends ThrowableItemProjectile {
     }
 
     @Override
-    protected float getGravity() {
+    protected double getDefaultGravity() {
         return BananaProjectileRules.GRAVITY;
     }
 
