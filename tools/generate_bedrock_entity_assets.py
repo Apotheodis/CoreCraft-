@@ -204,6 +204,11 @@ def resolve_animation_references(
                     "query.ground_speed",
                     "query.walk_distance",
                     "query.speed",
+                    "q.modified_move_speed",
+                    "q.is_moving",
+                    "q.ground_speed",
+                    "q.walk_distance",
+                    "q.speed",
                 )
                 if not any(query in lowered for query in movement_queries):
                     continue
