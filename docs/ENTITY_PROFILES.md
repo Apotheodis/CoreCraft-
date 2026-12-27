@@ -89,10 +89,10 @@ This first rendering pass selects the Bedrock client definition's `default`
 geometry and texture mapping (or a deterministic first mapping if no default
 exists). It preserves the geometry JSON, bone transforms, cube geometry and UV
 data, and copies valid PNG texture assets. It records alternate geometry/texture
-variants, animation references and render-controller references in the manifest,
-but does not yet execute the Bedrock Molang/render-controller condition system or
-convert the referenced Bedrock animation files into AzureLib animation controllers.
-Entities without a matching model or PNG continue to use the explicit safe fallback.
+variants, animation references and render-controller references in the manifest.
+It does not execute the Bedrock Molang/render-controller condition system; direct
+animation-file integration and its current limits are described below. Entities
+without a matching model or PNG continue to use the explicit safe fallback.
 
 
 ## Bedrock animation export and runtime bridge
