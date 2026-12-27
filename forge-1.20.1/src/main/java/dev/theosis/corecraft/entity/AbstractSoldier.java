@@ -70,6 +70,11 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
     private int shieldBlockDurationTicks;
     private double shieldOriginalMovementSpeed = Double.NaN;
 
+    /** Observable combat state used by runtime GameTests and debugging. */
+    public final boolean isShieldBlocking() {
+        return this.shieldBlocking;
+    }
+
     protected AbstractSoldier(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
     }
