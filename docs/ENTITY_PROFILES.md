@@ -27,7 +27,7 @@ current import profile uses its midpoint as the Java base attack attribute.
 
 ## Runtime use
 
-All 260 generic bulk registrations now obtain their `MobCategory`, width and
+All 259 generic bulk registrations now obtain their `MobCategory`, width and
 height from `CoreCraftEntityProfiles`. The bulk attribute registration also
 obtains max health and attack damage from that profile instead of applying the
 same 20 health / 1 attack values to every entity.
@@ -44,8 +44,8 @@ convert the full Bedrock behavior system into Java AI, and the generic
 `PathfinderMob` implementation is still a transitional fallback for many entities.
 Entities classified as projectile, vehicle or utility receive `MobCategory.MISC`
 to prevent accidental natural spawning, but still need dedicated Java classes and
-source-mapped runtime behavior. The source-defined `cc:slingshot_projectile` is
-being promoted to a dedicated bouncing projectile rather than a generic mob.
+source-mapped runtime behavior. The source-defined `cc:slingshot_projectile` is a dedicated bouncing projectile, and
+`cc:soul_spirit` now uses a dedicated no-gravity hover AI rather than the generic mob fallback.
 The AzureLib geometry/texture export and animation bridge are documented below.
 
 The 13 behavior entities without client definitions and 11 unresolved geometry
