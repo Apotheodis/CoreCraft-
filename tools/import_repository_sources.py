@@ -265,11 +265,20 @@ def behavior_payloads(body: Any) -> dict[str, Any]:
     group_keys: dict[str, list[str]] = {}
     group_payloads: dict[str, dict[str, Any]] = {}
     for group_name, group in groups.items():
-        group_components = group.get("components", {}) if isinstance(group, dict) else {}
-        if isinstance(group_components, dict):
-            group_keys[str(group_name)] = sorted(group_components)
-            # These are original parsed source values, not inferred Java behaviors.
-            group_payloads[str(group_name)] = group_components
+        if not isinstance(group, dict):
+            continue
+        # Bedrock's native schema maps component identifiers directly to their
+        # payloads. Accept a wrapped form too for hand-authored fixtures/tools,
+        # but never discard the native direct-map representation.
+        wrapped = group.get("components")
+        group_components = wrapped if isinstance(wrapped, dict) and len(group) == 1 else group
+        group_keys[str(group_name)] = sorted(
+            key for key in group_components
+            if isinstance(key, str) and key.startswith("minecraft:")
+        )
+        # Preserve the entire original component map, including namespaced addon
+        # components, rather than only the subset used by Java adapters.
+        group_payloads[str(group_name)] = group_components
 
     action_counts: Counter[str] = Counter()
     count_event_actions(events, action_counts)
