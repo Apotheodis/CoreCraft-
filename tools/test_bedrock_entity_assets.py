@@ -74,6 +74,11 @@ class BedrockEntityAssetExportTests(unittest.TestCase):
                         "animation_length": 0.8,
                         "bones": {"body": {"position": {"0.0": [0, 0, 0]}}},
                     },
+                    "animation.cc.guard_death": {
+                        "loop": "hold_on_last_frame",
+                        "animation_length": 1.2,
+                        "bones": {"body": {"rotation": {"0.0": [0, 0, 0]}}},
+                    },
                 },
             }), encoding="utf-8")
 
@@ -81,17 +86,19 @@ class BedrockEntityAssetExportTests(unittest.TestCase):
             self.assertEqual(set(index), {
                 "animation.cc.guard_idle",
                 "animation.cc.guard_walk",
+                "animation.cc.guard_death",
             })
 
             references = {
                 "idle": "animation.cc.guard_idle",
                 "walk": "animation.cc.guard_walk",
+                "death": "animation.cc.guard_death",
                 "attack": "controller.animation.guard.attack",
             }
             aliases, files, missing, states = exporter.resolve_animation_references(
                 references,
                 index,
-                ["idle", {"walk": "q.modified_move_speed > 0.0"}],
+                ["idle", {"walk": "q.modified_move_speed > 0.0"}, "death"],
             )
 
             self.assertEqual(aliases, {
