@@ -31,7 +31,8 @@ public final class BedrockEntityAssets {
         List<ResourceLocation> animationFiles,
         List<String> animationNames,
         String idleAnimation,
-        String walkAnimation
+        String walkAnimation,
+        String deathAnimation
     ) {}
 
     public static boolean contains(String entityId) {
@@ -94,13 +95,15 @@ public final class BedrockEntityAssets {
                 JsonObject states = value.getAsJsonObject("automatic_states");
                 String idle = optionalString(states, "idle");
                 String walk = optionalString(states, "walk");
+                String death = optionalString(states, "death");
                 Asset asset = new Asset(
                     model,
                     texture,
                     List.copyOf(animationFiles),
                     List.copyOf(animationNames),
                     idle,
-                    walk
+                    walk,
+                    death
                 );
                 if (assets.putIfAbsent(entry.getKey(), asset) != null) {
                     throw new IllegalStateException("Duplicate Bedrock entity renderer mapping: " + entry.getKey());
