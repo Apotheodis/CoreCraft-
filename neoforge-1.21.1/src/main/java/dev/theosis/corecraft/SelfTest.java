@@ -338,6 +338,21 @@ public final class SelfTest {
         }
         check(!catalog.blocks().isEmpty(), "imported blocks non-empty (" + catalog.blocks().size() + ")");
         check(!catalog.items().isEmpty(), "imported items non-empty (" + catalog.items().size() + ")");
+        ContentCatalog.Entry reinforced = catalog.blocks().stream()
+            .filter(e -> e.id().equals("reinforced_end_stone_bricks")).findFirst().orElse(null);
+        check(reinforced != null && reinforced.explosionResistance() == 3600000.0D,
+            "Bedrock explosion resistance preserved for reinforced blocks");
+        ContentCatalog.Entry furnitureTable = catalog.blocks().stream()
+            .filter(e -> e.id().equals("furniture_table")).findFirst().orElse(null);
+        check(furnitureTable != null && furnitureTable.explosionResistance() == 30.0D,
+            "Bedrock explosion resistance preserved independently of hardness");
+        ContentCatalog legacy = ContentCatalog.parse(new java.io.StringReader(
+            "{\\"blocks\\":[{\\"id\\":\\"legacy_block\\",\\"destroy_time\\":2.0}],\\"items\\":[]}"));
+        check(legacy.blocks().get(0).explosionResistance() == 3.0D,
+            "legacy catalog entries retain the previous resistance fallback");
+        boolean invalidResistance = catalog.blocks().stream()
+            .anyMatch(e -> !Double.isFinite(e.explosionResistance()) || e.explosionResistance() < 0.0D);
+        check(!invalidResistance, "all imported block explosion resistances are finite and non-negative");
         check(catalog.entities() > 0, "cataloged entities non-empty (" + catalog.entities() + ")");
         check(catalog.recipesConverted() > 0, "converted recipes non-empty (" + catalog.recipesConverted() + "/" + catalog.recipes() + ")");
         Set<String> blockIds = new HashSet<>();
