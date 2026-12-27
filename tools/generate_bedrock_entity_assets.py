@@ -103,7 +103,7 @@ def animation_reference(value: Any) -> str | None:
     """Read a direct Bedrock animation identifier without evaluating Molang/controller references."""
     if isinstance(value, str):
         reference = value.strip()
-        if reference.lstrip("!").startswith(("query.", "variable.", "math.", "temp.", "context.")):
+        if reference.lstrip("!").startswith(("query.", "q.", "variable.", "v.", "math.", "temp.", "context.")):
             return None
         if any(operator in reference for operator in (" ", ">", "<", "==", "!=", "&&", "||")):
             return None
@@ -111,7 +111,7 @@ def animation_reference(value: Any) -> str | None:
     if isinstance(value, dict):
         for key in ("default", "animation", "value"):
             if isinstance(value.get(key), str):
-                return value[key]
+                return animation_reference(value[key])
     return None
 
 
