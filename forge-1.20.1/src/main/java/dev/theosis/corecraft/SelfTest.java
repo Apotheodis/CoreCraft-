@@ -557,6 +557,7 @@ public final class SelfTest {
             boolean resourcesPresent = true;
             int modelAndTextureResources = 0;
             int animationResources = 0;
+            int entitiesWithAnimationAliases = 0;
             for (var entry : entities.entrySet()) {
                 var value = entry.getValue().getAsJsonObject();
                 for (String field : new String[] {"model", "texture"}) {
@@ -568,6 +569,10 @@ public final class SelfTest {
                     modelAndTextureResources++;
                 }
 
+                var aliases = value.getAsJsonObject("animation_aliases");
+                if (aliases != null && !aliases.entrySet().isEmpty()) {
+                    entitiesWithAnimationAliases++;
+                }
                 var animationFiles = value.getAsJsonArray("animation_files");
                 if (animationFiles != null) {
                     for (var animation : animationFiles) {
@@ -582,7 +587,8 @@ public final class SelfTest {
             }
             check(modelAndTextureResources == entities.size() * 2 && resourcesPresent,
                 "every Bedrock model, texture, and referenced animation file is packaged");
-            check(animationResources >= 0, "Bedrock animation resource scan completed");
+            check(animationResources >= entitiesWithAnimationAliases,
+                "every entity with a resolved Bedrock animation alias references at least one animation file");
         }
     }
 
