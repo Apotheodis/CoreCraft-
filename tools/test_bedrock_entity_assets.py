@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Unit tests for the Bedrock-to-AzureLib entity resource exporter."""
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import generate_bedrock_entity_assets as exporter  # noqa: E402
+
+
+class BedrockEntityAssetExportTests(unittest.TestCase):
+    def test_resource_slug_is_deterministic_and_distinguishes_ids(self):
+        first = exporter.resource_slug("geometry.cc.villager_baby")
+        self.assertEqual(first, exporter.resource_slug("geometry.cc.villager_baby"))
+        self.assertNotEqual(first, exporter.resource_slug("geometry.cc.custom_villager"))
+        self.assertRegex(first, r"^[a-z0-9_]+$")
+
+    def test_select_variant_prefers_default_and_has_stable_fallback(self):
+        key, value = exporter.select_variant({
+            "baby": "geometry.cc.baby",
+            "default": "geometry.cc.adult",
+        })
+        self.assertEqual((key, value), ("default", "geometry.cc.adult"))
+        key, value = exporter.select_variant({"z": "last", "a": "first"})
+        self.assertEqual((key, value), ("a", "first"))
+        self.assertEqual(exporter.select_variant({}), (None, None))
+
+    def test_resource_reference_accepts_string_and_common_object_forms(self):
+        self.assertEqual(exporter.resource_reference("textures/entity/test"), "textures/entity/test")
+        self.assertEqual(exporter.resource_reference({"default": "textures/entity/test"}), "textures/entity/test")
+        self.assertIsNone(exporter.resource_reference(None))
+
+    def test_geometry_index_reads_multiple_models_and_keeps_geometry_payload(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "resource_pack"
+            model = root / "models" / "entity" / "obfuscated.json"
+            model.parent.mkdir(parents=True)
+            model.write_text(json.dumps({
+                "format_version": "1.12.0",
+                "minecraft:geometry": [
+                    {"description": {"identifier": "geometry.cc.first", "texture_width": 64, "texture_height": 64},
+                     "bones": [{"name": "root", "pivot": [0, 0, 0], "cubes": []}]},
+                    {"description": {"identifier": "geometry.cc.second", "texture_width": 96, "texture_height": 96},
+                     "bones": [{"name": "body", "pivot": [0, 12, 0], "cubes": [{"origin": [-4, 0, -2], "size": [8, 12, 4], "uv": [0, 0]}]}]},
+                ],
+            }), encoding="utf-8")
+
+            index = exporter.build_geometry_index(root)
+            self.assertEqual(set(index), {"geometry.cc.first", "geometry.cc.second"})
+            second, version = index["geometry.cc.second"]
+            self.assertEqual(version, "1.12.0")
+            self.assertEqual(second["bones"][0]["cubes"][0]["size"], [8, 12, 4])
+
+    def test_texture_resolution_rejects_parent_traversal(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            textures = root / "textures" / "entity"
+            textures.mkdir(parents=True)
+            (textures / "test.png").write_bytes(b"not-a-real-png")
+            self.assertEqual(
+                exporter.find_texture(root, "textures/entity/test.png"),
+                textures / "test.png",
+            )
+            self.assertIsNone(exporter.find_texture(root, "../outside.png"))
+
+
+if __name__ == "__main__":
+    unittest.main()
