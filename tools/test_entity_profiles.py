@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Consistency checks for source-derived Core Craft entity runtime profiles."""
+from __future__ import annotations
+
+import json
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LOADERS = ("forge-1.20.1", "neoforge-1.21.1")
+PROFILE_PATH = Path("src/main/resources/data/corecraft/entity_profiles.json")
+ENTITY_REGISTRY_PATH = Path("src/main/java/dev/theosis/corecraft/registry/EntityRegistry.java")
+ATTRIBUTES_PATH = Path("src/main/java/dev/theosis/corecraft/entity/ModEntityAttributes.java")
+PROFILE_CLASS_PATH = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntityProfiles.java")
+
+
+class EntityProfileTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.profile_files = [ROOT / loader / PROFILE_PATH for loader in LOADERS]
+        cls.profile_data = [json.loads(path.read_text(encoding="utf-8")) for path in cls.profile_files]
+
+    def test_loader_profile_resources_are_identical(self):
+        self.assertEqual(
+            self.profile_files[0].read_bytes(),
+            self.profile_files[1].read_bytes(),
+            "Forge and NeoForge must ship the same source profile manifest",
+        )
+
+    def test_source_manifest_has_expected_shape_and_values(self):
+        data = self.profile_data[0]
+        self.assertEqual(data["schema_version"], 1)
+        self.assertEqual(data["source"], "Core Craft v1.2.10 Behavior Pack / Resource Pack")
+        self.assertEqual(len(data["profiles"]), 279)
+        self.assertEqual(data["role_names"], [
+            "NPC", "CREATURE", "HOSTILE", "PROJECTILE", "VILLAGER", "ANIMAL", "UTILITY", "VEHICLE", "UNRESOLVED"
+        ])
+        self.assertEqual(data["category_names"], ["CREATURE", "MONSTER", "MISC"])
+
+        for entity_id, values in data["profiles"].items():
+            with self.subTest(entity=entity_id):
+                self.assertEqual(len(values), 6)
+                role_index, category_index, width, height, health, damage = values
+                self.assertGreaterEqual(role_index, 0)
+                self.assertLess(role_index, len(data["role_names"]))
+                self.assertGreaterEqual(category_index, 0)
+                self.assertLess(category_index, len(data["category_names"]))
+                self.assertTrue(0.0 < width <= 16.0)
+                self.assertTrue(0.0 < height <= 32.0)
+                self.assertTrue(health > 0.0)
+                self.assertTrue(0.0 <= damage <= 2048.0)
+
+        self.assertEqual(data["profiles"]["arctic_iron_golem"], [1, 0, 1.4, 2.9, 100.0, 14.0])
+        self.assertEqual(data["profiles"]["cactus_boat"], [7, 2, 1.4, 0.455, 1.0, 0.0])
+        self.assertEqual(data["profiles"]["target_marker"][4], 9999.0)
+        self.assertIn("fishing_1_5_quest_npc", data["profiles"])
+        self.assertEqual(set(data["legacy_fallbacks"]), {"place_particles", "tumbleweed"})
+        for fallback in data["legacy_fallbacks"].values():
+            self.assertEqual(fallback, [8, 2, 0.6, 1.95, 20.0, 1.0])
+
+    def test_every_generic_registration_has_a_source_profile(self):
+        profiles = {**self.profile_data[0]["profiles"], **self.profile_data[0]["legacy_fallbacks"]}
+        pattern = re.compile(r'CoreCraftEntityProfiles\.mobCategory\("([a-z0-9_]+)"\)')
+        expected_count = 261
+        for loader in LOADERS:
+            path = ROOT / loader / ENTITY_REGISTRY_PATH
+            source = path.read_text(encoding="utf-8")
+            ids = pattern.findall(source)
+            self.assertEqual(len(ids), expected_count, f"{loader}: generic registration count")
+            self.assertEqual(len(ids), len(set(ids)), f"{loader}: duplicate generic registration")
+            self.assertEqual(set(ids) - set(profiles), set(), f"{loader}: missing profile entries")
+
+            self.assertNotIn(
+                "CoreCraftEntity::new, MobCategory.CREATURE).sized(0.6F, 1.95F)",
+                source,
+                f"{loader}: stale uniform entity dimensions/category remain",
+            )
+
+    def test_both_loaders_use_profile_attributes_and_ship_loader(self):
+        for loader in LOADERS:
+            root = ROOT / loader
+            attributes = (root / ATTRIBUTES_PATH).read_text(encoding="utf-8")
+            profile_class = (root / PROFILE_CLASS_PATH).read_text(encoding="utf-8")
+            self.assertIn("CoreCraftEntity.createAttributes(e.getId().getPath())", attributes)
+            self.assertIn('getResourceAsStream(RESOURCE)', profile_class)
+            self.assertIn("1024.0D", profile_class)
+            self.assertIn('"UNRESOLVED"', profile_class)
+            self.assertIn("readEntries(legacyFallbacks, profiles)", profile_class)
+            self.assertIn("CoreCraftEntityProfiles.mobCategory", (root / ENTITY_REGISTRY_PATH).read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()

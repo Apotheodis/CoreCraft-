@@ -3,6 +3,7 @@ package dev.theosis.corecraft;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 import dev.theosis.corecraft.config.CoreCraftConfig;
+import dev.theosis.corecraft.entity.CoreCraftEntityProfiles;
 import dev.theosis.corecraft.data.ContentCatalog;
 import dev.theosis.corecraft.data.IdentifiersSchema;
 import dev.theosis.corecraft.registry.EntityRegistrationIds;
@@ -43,7 +44,9 @@ public final class SelfTest {
         questChecks(args.length > 1 ? Path.of(args[1]) : Path.of("src", "main", "resources", "data", "corecraft"));
         identifierChecks(args.length > 0 ? Path.of(args[0]) : Path.of("..", "data", "identifiers.json"));
         entityRegistrationChecks();
-        contentChecks(args.length > 1 ? Path.of(args[1]) : Path.of("src", "main", "resources", "data", "corecraft"));
+        Path resourceRoot = args.length > 1 ? Path.of(args[1]) : Path.of("src", "main", "resources", "data", "corecraft");
+        entityProfileChecks(resourceRoot);
+        contentChecks(resourceRoot);
         weaponAndRecruitmentChecks();
         System.out.println("Core Craft selfTest: " + checks + " checks, " + failures + " failures");
         if (failures > 0) {
@@ -490,6 +493,53 @@ public final class SelfTest {
         check(!WeaponRules.shouldRecruitOnAttack(true, false, true), "recruit: sneak attack on non-villager does not recruit");
     }
 
+
+    private static void entityProfileChecks(Path resourceRoot) throws Exception {
+        Path profileFile = resourceRoot.resolve("entity_profiles.json");
+        check(Files.isRegularFile(profileFile), "source entity profile resource exists");
+        if (!Files.isRegularFile(profileFile)) return;
+
+        var root = JsonParser.parseString(Files.readString(profileFile, StandardCharsets.UTF_8)).getAsJsonObject();
+        var profiles = root.getAsJsonObject("profiles");
+        check(root.get("schema_version").getAsInt() == 1, "entity profile schema version");
+        check(profiles != null && profiles.size() == 279, "source profile count = 279");
+        boolean tuplesValid = profiles != null;
+        if (profiles != null) {
+            for (var entry : profiles.entrySet()) {
+                var tuple = entry.getValue().getAsJsonArray();
+                tuplesValid &= tuple.size() == 6
+                    && tuple.get(0).getAsInt() >= 0 && tuple.get(0).getAsInt() < 8
+                    && tuple.get(1).getAsInt() >= 0 && tuple.get(1).getAsInt() < 3
+                    && Double.isFinite(tuple.get(2).getAsDouble()) && tuple.get(2).getAsDouble() > 0.0D
+                    && Double.isFinite(tuple.get(3).getAsDouble()) && tuple.get(3).getAsDouble() > 0.0D
+                    && Double.isFinite(tuple.get(4).getAsDouble()) && tuple.get(4).getAsDouble() > 0.0D
+                    && Double.isFinite(tuple.get(5).getAsDouble()) && tuple.get(5).getAsDouble() >= 0.0D;
+            }
+        }
+        check(tuplesValid, "entity profile tuples contain finite positive source stats");
+
+        CoreCraftEntityProfiles.Profile golem = CoreCraftEntityProfiles.get("arctic_iron_golem");
+        check(golem.category().name().equals("CREATURE")
+            && Math.abs(golem.width() - 1.4F) < 0.001F
+            && Math.abs(golem.height() - 2.9F) < 0.001F
+            && golem.maxHealth() == 100.0D
+            && golem.attackDamage() == 14.0D, "iron golem profile preserves source dimensions and combat stats");
+
+        CoreCraftEntityProfiles.Profile boat = CoreCraftEntityProfiles.get("cactus_boat");
+        check(boat.category().name().equals("MISC")
+            && Math.abs(boat.width() - 1.4F) < 0.001F
+            && Math.abs(boat.height() - 0.455F) < 0.001F, "boat profile preserves source bounds and MISC category");
+
+        check(CoreCraftEntityProfiles.get("target_marker").maxHealth() == 1024.0D,
+            "entity health is clamped to Minecraft's attribute maximum");
+        CoreCraftEntityProfiles.Profile unresolved = CoreCraftEntityProfiles.get("tumbleweed");
+        check(unresolved.role().equals("UNRESOLVED") && unresolved.category().name().equals("MISC"),
+            "legacy-only entity ids use explicit non-spawning fallback profiles");
+        check(CoreCraftEntityProfiles.sourceSize() == profiles.size() && profiles.size() == 279,
+            "runtime loader reads all 279 source-backed profiles");
+        check(CoreCraftEntityProfiles.size() == profiles.size() + 2,
+            "runtime loader also reads both documented legacy fallbacks");
+    }
 
     private static void entityRegistrationChecks() throws Exception {
         Path idsPath = Path.of("..", "data", "identifiers.json");

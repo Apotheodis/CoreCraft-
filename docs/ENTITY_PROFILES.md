@@ -1,0 +1,65 @@
+# Source-driven entity profiles
+
+Core Craft 1.2.10's original Behavior Pack and Resource Pack are now imported by
+`tools/import_repository_sources.py`. The resulting entity-source index is used
+to generate the runtime profile manifest shipped by both loaders:
+
+- Forge: `forge-1.20.1/src/main/resources/data/corecraft/entity_profiles.json`
+- NeoForge: `neoforge-1.21.1/src/main/resources/data/corecraft/entity_profiles.json`
+
+The manifest contains 279 source entity profiles plus two explicit legacy fallbacks
+(`tumbleweed` and `place_particles`) whose behavior definitions are absent from the
+uploaded 1.2.10 pack but whose IDs remain in the pre-existing Java registration list.
+The legacy fallbacks use the former generic dimensions/attributes and `MobCategory.MISC`
+so they do not spawn naturally; their role is `UNRESOLVED`, not an inferred source class.
+A missing source entity profile discovered during import is kept distinct from these
+fallbacks. Each compact profile tuple is:
+
+```text
+[role_index, mob_category_index, width, height, max_health, attack_damage]
+```
+
+The role index maps through `role_names` (including the reserved `UNRESOLVED` role for
+legacy fallbacks) and the category index maps through `category_names`. Width and height come from the Bedrock collision-box component;
+health comes from the Bedrock health component; attack damage comes from the
+Bedrock attack component. When an attack component provides a numeric range, the
+current import profile uses its midpoint as the Java base attack attribute.
+
+## Runtime use
+
+All 261 generic bulk registrations now obtain their `MobCategory`, width and
+height from `CoreCraftEntityProfiles`. The bulk attribute registration also
+obtains max health and attack damage from that profile instead of applying the
+same 20 health / 1 attack values to every entity.
+
+Runtime safety bounds are applied without rewriting the source manifest:
+
+- Width: 0.05–16 blocks.
+- Height: 0.05–32 blocks.
+- Max health: 1–1024 (Minecraft's max-health attribute ceiling).
+- Attack damage: 0–2048.
+
+This stage changes registration metadata and base attributes only. It does **not**
+convert Bedrock behavior components into Java AI, and it does not make the current
+generic `PathfinderMob` implementation act as a real projectile or vehicle.
+Entities classified as projectile, vehicle or utility receive `MobCategory.MISC`
+to prevent accidental natural spawning, but they still need dedicated Java
+`Entity`/vehicle/projectile classes and source-mapped runtime behavior. The generic
+humanoid renderer is also still a fallback; the 262 geometry-bearing model files,
+71 animation files and 54 render-controller files need a separate renderer and
+animation conversion stage.
+
+The 13 behavior entities without client definitions and 11 unresolved geometry
+references remain explicit source gaps. They are not assigned fabricated models.
+The source profile manifest deliberately includes the original source values;
+the Java loader performs runtime clamping (for example, Bedrock marker health
+values of 9999 become a safe Java attribute value of 1024).
+
+## Validation
+
+The Python CI test suite verifies that both loader manifests are byte-identical,
+that every generic registration has either a source profile or an explicitly
+unresolved legacy fallback, that the source tuple schema is valid, and that no
+generic entry still uses the old uniform dimensions/category.
+Both loader self-tests load the packaged resource through the runtime classloader
+and check representative hostile, vehicle, and high-health marker profiles.

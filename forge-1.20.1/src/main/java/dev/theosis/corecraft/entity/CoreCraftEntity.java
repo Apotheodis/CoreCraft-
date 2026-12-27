@@ -7,20 +7,29 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 
 /**
- * Generic registered entity for cataloged Bedrock entities with no dedicated Java
- * class/geo model in the port. Registered per-id so the full catalog is present in
- * the EntityType registry; visuals use a safe vanilla humanoid fallback until
- * Bedrock geometry is converted (the pack ships no .geo.json).
+ * Transitional registered entity implementation for source-catalogued entities
+ * that do not yet have a dedicated Java runtime class. Its dimensions, spawn
+ * category and basic combat attributes are sourced per identifier; entity-specific
+ * projectile physics, vehicle behavior, AI and models remain separate work.
  */
 public class CoreCraftEntity extends PathfinderMob {
     public CoreCraftEntity(EntityType<? extends CoreCraftEntity> type, Level level) {
         super(type, level);
     }
 
+    public static AttributeSupplier.Builder createAttributes(String id) {
+        CoreCraftEntityProfiles.Profile profile = CoreCraftEntityProfiles.get(id);
+        return PathfinderMob.createMobAttributes()
+            .add(Attributes.MAX_HEALTH, profile.maxHealth())
+            .add(Attributes.MOVEMENT_SPEED, 0.25F)
+            .add(Attributes.ATTACK_DAMAGE, profile.attackDamage());
+    }
+
+    /** Compatibility fallback for non-catalogue callers. */
     public static AttributeSupplier.Builder createAttributes() {
         return PathfinderMob.createMobAttributes()
-            .add(Attributes.MAX_HEALTH, 20.0)
+            .add(Attributes.MAX_HEALTH, 20.0D)
             .add(Attributes.MOVEMENT_SPEED, 0.25F)
-            .add(Attributes.ATTACK_DAMAGE, 1.0);
+            .add(Attributes.ATTACK_DAMAGE, 1.0D);
     }
 }
