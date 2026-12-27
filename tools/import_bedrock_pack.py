@@ -1205,6 +1205,18 @@ def _import(bps: list[Path], rps: list[Path], out: Path, install: bool = False) 
     if install:
         installed = _install(out, gen, identifiers, assets)
 
+    def is_geometry_asset(path: Path) -> bool:
+        try:
+            data = read_json(path)
+            return isinstance(data, dict) and "minecraft:geometry" in data
+        except Exception:
+            return False
+
+    geometry_file_count = sum(
+        1 for _, rel, source in resource_entity_assets
+        if rel.startswith("models/") and source.suffix.lower() == ".json" and is_geometry_asset(source)
+    )
+
     coverage = {
         "schema_version": SCHEMA_VERSION,
         "behavior_packs": len(bps),
@@ -1220,7 +1232,7 @@ def _import(bps: list[Path], rps: list[Path], out: Path, install: bool = False) 
             "client_definitions": len(client_entities),
             "missing_client_definitions": sum(1 for ident in entities if ident not in client_entities),
             "spawn_rules": len(spawn_rule_files),
-            "geometry_files": sum(1 for _, rel, _ in resource_entity_assets if rel.startswith("models/") and rel.endswith(".geo.json")),
+            "geometry_files": geometry_file_count,
             "animation_files": sum(1 for _, rel, _ in resource_entity_assets if rel.startswith("animations/")),
             "resource_files_preserved": len(resource_entity_assets),
         },
