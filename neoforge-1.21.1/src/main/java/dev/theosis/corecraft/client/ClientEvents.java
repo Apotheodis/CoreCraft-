@@ -44,6 +44,14 @@ public final class ClientEvents {
         }
         event.registerEntityRenderer(EntityRegistry.QUEST_MASTER.get(), QuestMasterRenderer::new);
         event.registerEntityRenderer(EntityRegistry.SLINGSHOT_PROJECTILE.get(), ThrownItemRenderer::new);
+        event.registerEntityRenderer(EntityRegistry.THROWN_COPPER_JAVELIN.get(), ThrownItemRenderer::new);
+        event.registerEntityRenderer(EntityRegistry.THROWN_DIAMOND_JAVELIN.get(), ThrownItemRenderer::new);
+        event.registerEntityRenderer(EntityRegistry.THROWN_GOLD_JAVELIN.get(), ThrownItemRenderer::new);
+        event.registerEntityRenderer(EntityRegistry.THROWN_IRON_JAVELIN.get(), ThrownItemRenderer::new);
+        event.registerEntityRenderer(EntityRegistry.THROWN_NETHERITE_JAVELIN.get(), ThrownItemRenderer::new);
+        event.registerEntityRenderer(EntityRegistry.THROWN_POISON_JAVELIN.get(), ThrownItemRenderer::new);
+        event.registerEntityRenderer(EntityRegistry.THROWN_STONE_JAVELIN.get(), ThrownItemRenderer::new);
+        event.registerEntityRenderer(EntityRegistry.THROWN_WOODEN_JAVELIN.get(), ThrownItemRenderer::new);
         event.registerEntityRenderer(EntityRegistry.END_SPIRIT.get(), ctx -> new BedrockEntityRenderer<>(ctx, "end_spirit"));
         event.registerEntityRenderer(EntityRegistry.FIRE_SPIRIT.get(), ctx -> new BedrockEntityRenderer<>(ctx, "fire_spirit"));
         event.registerEntityRenderer(EntityRegistry.ICE_SPIRIT.get(), ctx -> new BedrockEntityRenderer<>(ctx, "ice_spirit"));

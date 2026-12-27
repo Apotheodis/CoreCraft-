@@ -3,6 +3,7 @@ package dev.theosis.corecraft.registry;
 import dev.theosis.corecraft.CoreCraftMod;
 import dev.theosis.corecraft.data.ContentCatalog;
 import dev.theosis.corecraft.item.CoreCraftWeaponItem;
+import dev.theosis.corecraft.item.JavelinWeaponItem;
 import dev.theosis.corecraft.systems.WeaponRules;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.level.block.Block;
@@ -57,7 +58,11 @@ public class BlockRegistry {
             }
             WeaponRules.Archetype archetype = WeaponRules.archetype(entry.weapon());
             if (archetype != null) {
-                ITEMS.register(entry.id(), () -> new CoreCraftWeaponItem(itemProperties(entry), archetype, entry.attackDamage()));
+                if (entry.id().endsWith("_javelin")) {
+                    ITEMS.register(entry.id(), () -> new JavelinWeaponItem(itemProperties(entry), archetype, entry.attackDamage(), entry.id()));
+                } else {
+                    ITEMS.register(entry.id(), () -> new CoreCraftWeaponItem(itemProperties(entry), archetype, entry.attackDamage()));
+                }
                 importedWeapons++;
             } else {
                 ITEMS.register(entry.id(), () -> new Item(itemProperties(entry)));

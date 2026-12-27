@@ -18,7 +18,15 @@ public final class EntityRegistrationIds {
         "ice_spirit",
         "lightning_spirit",
         "poison_spirit",
-        "soul_spirit"
+        "soul_spirit",
+        "thrown_copper_javelin",
+        "thrown_diamond_javelin",
+        "thrown_gold_javelin",
+        "thrown_iron_javelin",
+        "thrown_netherite_javelin",
+        "thrown_poison_javelin",
+        "thrown_stone_javelin",
+        "thrown_wooden_javelin"
     };
 
     public static final String[] GENERATED = {
@@ -276,14 +284,6 @@ public final class EntityRegistrationIds {
         "taiga_iron_golem",
         "target_marker",
         "thrown_banana",
-        "thrown_copper_javelin",
-        "thrown_diamond_javelin",
-        "thrown_gold_javelin",
-        "thrown_iron_javelin",
-        "thrown_netherite_javelin",
-        "thrown_poison_javelin",
-        "thrown_stone_javelin",
-        "thrown_wooden_javelin",
         "tumbleweed",
         "umbral_end_spire_boat",
         "umbral_end_spire_chest_boat",

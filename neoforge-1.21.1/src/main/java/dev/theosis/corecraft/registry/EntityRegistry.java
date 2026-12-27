@@ -7,6 +7,7 @@ import dev.theosis.corecraft.entity.CoreCraftEntity;
 import dev.theosis.corecraft.entity.CoreCraftEntityProfiles;
 import dev.theosis.corecraft.entity.QuestMasterEntity;
 import dev.theosis.corecraft.entity.SlingshotProjectile;
+import dev.theosis.corecraft.entity.JavelinProjectile;
 import dev.theosis.corecraft.entity.SpiritMob;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -65,6 +66,21 @@ public final class EntityRegistry {
         () -> EntityType.Builder.<SpiritMob>of(SpiritMob::new, CoreCraftEntityProfiles.mobCategory("soul_spirit"))
             .sized(CoreCraftEntityProfiles.width("soul_spirit"), CoreCraftEntityProfiles.height("soul_spirit"))
             .clientTrackingRange(10).build("soul_spirit"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<JavelinProjectile>> THROWN_COPPER_JAVELIN = registerJavelin("thrown_copper_javelin");
+    public static final DeferredHolder<EntityType<?>, EntityType<JavelinProjectile>> THROWN_DIAMOND_JAVELIN = registerJavelin("thrown_diamond_javelin");
+    public static final DeferredHolder<EntityType<?>, EntityType<JavelinProjectile>> THROWN_GOLD_JAVELIN = registerJavelin("thrown_gold_javelin");
+    public static final DeferredHolder<EntityType<?>, EntityType<JavelinProjectile>> THROWN_IRON_JAVELIN = registerJavelin("thrown_iron_javelin");
+    public static final DeferredHolder<EntityType<?>, EntityType<JavelinProjectile>> THROWN_NETHERITE_JAVELIN = registerJavelin("thrown_netherite_javelin");
+    public static final DeferredHolder<EntityType<?>, EntityType<JavelinProjectile>> THROWN_POISON_JAVELIN = registerJavelin("thrown_poison_javelin");
+    public static final DeferredHolder<EntityType<?>, EntityType<JavelinProjectile>> THROWN_STONE_JAVELIN = registerJavelin("thrown_stone_javelin");
+    public static final DeferredHolder<EntityType<?>, EntityType<JavelinProjectile>> THROWN_WOODEN_JAVELIN = registerJavelin("thrown_wooden_javelin");
+
+    private static DeferredHolder<EntityType<?>, EntityType<JavelinProjectile>> registerJavelin(String entityId) {
+        return ENTITIES.register(entityId, () -> EntityType.Builder.<JavelinProjectile>of(
+            (type, level) -> new JavelinProjectile(type, level, entityId), MobCategory.MISC)
+            .sized(0.25F, 0.35F).clientTrackingRange(4).updateInterval(10).build(entityId));
+    }
 
     // Generated entity registrations for the cataloged Bedrock entities (Wave 6).
     public static final List<DeferredHolder<EntityType<?>, EntityType<AdvancedSoldier>>> GENERATED_SOLDIERS = registerGeneratedSoldiers();
@@ -334,14 +350,6 @@ public final class EntityRegistry {
         out.add(ENTITIES.register("taiga_iron_golem", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("taiga_iron_golem")).sized(CoreCraftEntityProfiles.width("taiga_iron_golem"), CoreCraftEntityProfiles.height("taiga_iron_golem")).clientTrackingRange(10).build("taiga_iron_golem")));
         out.add(ENTITIES.register("target_marker", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("target_marker")).sized(CoreCraftEntityProfiles.width("target_marker"), CoreCraftEntityProfiles.height("target_marker")).clientTrackingRange(10).build("target_marker")));
         out.add(ENTITIES.register("thrown_banana", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("thrown_banana")).sized(CoreCraftEntityProfiles.width("thrown_banana"), CoreCraftEntityProfiles.height("thrown_banana")).clientTrackingRange(10).build("thrown_banana")));
-        out.add(ENTITIES.register("thrown_copper_javelin", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("thrown_copper_javelin")).sized(CoreCraftEntityProfiles.width("thrown_copper_javelin"), CoreCraftEntityProfiles.height("thrown_copper_javelin")).clientTrackingRange(10).build("thrown_copper_javelin")));
-        out.add(ENTITIES.register("thrown_diamond_javelin", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("thrown_diamond_javelin")).sized(CoreCraftEntityProfiles.width("thrown_diamond_javelin"), CoreCraftEntityProfiles.height("thrown_diamond_javelin")).clientTrackingRange(10).build("thrown_diamond_javelin")));
-        out.add(ENTITIES.register("thrown_gold_javelin", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("thrown_gold_javelin")).sized(CoreCraftEntityProfiles.width("thrown_gold_javelin"), CoreCraftEntityProfiles.height("thrown_gold_javelin")).clientTrackingRange(10).build("thrown_gold_javelin")));
-        out.add(ENTITIES.register("thrown_iron_javelin", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("thrown_iron_javelin")).sized(CoreCraftEntityProfiles.width("thrown_iron_javelin"), CoreCraftEntityProfiles.height("thrown_iron_javelin")).clientTrackingRange(10).build("thrown_iron_javelin")));
-        out.add(ENTITIES.register("thrown_netherite_javelin", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("thrown_netherite_javelin")).sized(CoreCraftEntityProfiles.width("thrown_netherite_javelin"), CoreCraftEntityProfiles.height("thrown_netherite_javelin")).clientTrackingRange(10).build("thrown_netherite_javelin")));
-        out.add(ENTITIES.register("thrown_poison_javelin", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("thrown_poison_javelin")).sized(CoreCraftEntityProfiles.width("thrown_poison_javelin"), CoreCraftEntityProfiles.height("thrown_poison_javelin")).clientTrackingRange(10).build("thrown_poison_javelin")));
-        out.add(ENTITIES.register("thrown_stone_javelin", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("thrown_stone_javelin")).sized(CoreCraftEntityProfiles.width("thrown_stone_javelin"), CoreCraftEntityProfiles.height("thrown_stone_javelin")).clientTrackingRange(10).build("thrown_stone_javelin")));
-        out.add(ENTITIES.register("thrown_wooden_javelin", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("thrown_wooden_javelin")).sized(CoreCraftEntityProfiles.width("thrown_wooden_javelin"), CoreCraftEntityProfiles.height("thrown_wooden_javelin")).clientTrackingRange(10).build("thrown_wooden_javelin")));
         out.add(ENTITIES.register("tumbleweed", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("tumbleweed")).sized(CoreCraftEntityProfiles.width("tumbleweed"), CoreCraftEntityProfiles.height("tumbleweed")).clientTrackingRange(10).build("tumbleweed")));
         out.add(ENTITIES.register("umbral_end_spire_boat", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("umbral_end_spire_boat")).sized(CoreCraftEntityProfiles.width("umbral_end_spire_boat"), CoreCraftEntityProfiles.height("umbral_end_spire_boat")).clientTrackingRange(10).build("umbral_end_spire_boat")));
         out.add(ENTITIES.register("umbral_end_spire_chest_boat", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("umbral_end_spire_chest_boat")).sized(CoreCraftEntityProfiles.width("umbral_end_spire_chest_boat"), CoreCraftEntityProfiles.height("umbral_end_spire_chest_boat")).clientTrackingRange(10).build("umbral_end_spire_chest_boat")));
@@ -352,6 +360,20 @@ public final class EntityRegistry {
         out.add(ENTITIES.register("yeti", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("yeti")).sized(CoreCraftEntityProfiles.width("yeti"), CoreCraftEntityProfiles.height("yeti")).clientTrackingRange(10).build("yeti")));
         out.add(ENTITIES.register("yeti_quest_npc", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("yeti_quest_npc")).sized(CoreCraftEntityProfiles.width("yeti_quest_npc"), CoreCraftEntityProfiles.height("yeti_quest_npc")).clientTrackingRange(10).build("yeti_quest_npc")));
         return out;
+    }
+
+    public static EntityType<? extends JavelinProjectile> javelinType(String itemId) {
+        return switch (itemId) {
+            case "copper_javelin" -> THROWN_COPPER_JAVELIN.get();
+            case "diamond_javelin" -> THROWN_DIAMOND_JAVELIN.get();
+            case "golden_javelin" -> THROWN_GOLD_JAVELIN.get();
+            case "iron_javelin" -> THROWN_IRON_JAVELIN.get();
+            case "netherite_javelin" -> THROWN_NETHERITE_JAVELIN.get();
+            case "poison_javelin" -> THROWN_POISON_JAVELIN.get();
+            case "stone_javelin" -> THROWN_STONE_JAVELIN.get();
+            case "wooden_javelin" -> THROWN_WOODEN_JAVELIN.get();
+            default -> throw new IllegalArgumentException("Unknown Core Craft javelin item: " + itemId);
+        };
     }
 
     private EntityRegistry() {}

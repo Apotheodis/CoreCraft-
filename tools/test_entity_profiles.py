@@ -64,7 +64,7 @@ class EntityProfileTest(unittest.TestCase):
     def test_every_generic_registration_has_a_source_profile(self):
         profiles = {**self.profile_data[0]["profiles"], **self.profile_data[0]["legacy_fallbacks"]}
         pattern = re.compile(r'CoreCraftEntity::new, CoreCraftEntityProfiles\.mobCategory\("([a-z0-9_]+)"\)')
-        expected_count = 254
+        expected_count = 246
         for loader in LOADERS:
             path = ROOT / loader / ENTITY_REGISTRY_PATH
             source = path.read_text(encoding="utf-8")
@@ -82,6 +82,18 @@ class EntityProfileTest(unittest.TestCase):
                 source,
                 f"{loader}: dedicated slingshot projectile registration is missing",
             )
+            for javelin_id in ("thrown_copper_javelin", "thrown_diamond_javelin", "thrown_gold_javelin", "thrown_iron_javelin", "thrown_netherite_javelin", "thrown_poison_javelin", "thrown_stone_javelin", "thrown_wooden_javelin"):
+                self.assertNotIn(
+                    f'CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("{javelin_id}")',
+                    source,
+                    f"{loader}: {javelin_id} must not use the generic entity fallback",
+                )
+                field_name = "THROWN_" + javelin_id.removeprefix("thrown_").upper()
+                self.assertIn(
+                    f'{field_name} = registerJavelin("{javelin_id}")',
+                    source,
+                    f"{loader}: {javelin_id} needs a dedicated projectile entity",
+                )
             for spirit_id in ("end_spirit", "fire_spirit", "ice_spirit", "lightning_spirit", "poison_spirit", "soul_spirit"):
                 self.assertNotIn(
                     f'CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("{spirit_id}")',
@@ -113,6 +125,19 @@ class EntityProfileTest(unittest.TestCase):
                 source,
                 f"{loader}: stale uniform entity dimensions/category remain",
             )
+
+    def test_javelin_items_use_throwable_projectile_adapter(self):
+        for loader in LOADERS:
+            root = ROOT / loader
+            block_registry = (root / "src/main/java/dev/theosis/corecraft/registry/BlockRegistry.java").read_text(encoding="utf-8")
+            item_class = (root / "src/main/java/dev/theosis/corecraft/item/JavelinWeaponItem.java").read_text(encoding="utf-8")
+            entity_registry = (root / ENTITY_REGISTRY_PATH).read_text(encoding="utf-8")
+            self.assertIn("new JavelinWeaponItem(itemProperties(entry), archetype, entry.attackDamage(), entry.id())", block_registry)
+            self.assertIn("projectile.launchFrom(player)", item_class)
+            self.assertIn("player.isShiftKeyDown()", item_class)
+            self.assertIn("CoreCraftEntityProfiles.width", entity_registry)
+            for item_id in ("copper_javelin", "diamond_javelin", "golden_javelin", "iron_javelin", "netherite_javelin", "poison_javelin", "stone_javelin", "wooden_javelin"):
+                self.assertIn(f'case "{item_id}"', entity_registry)
 
     def test_both_loaders_use_profile_attributes_and_ship_loader(self):
         for loader in LOADERS:

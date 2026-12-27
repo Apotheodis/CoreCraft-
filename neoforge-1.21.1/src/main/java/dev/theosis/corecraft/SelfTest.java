@@ -5,6 +5,7 @@ import com.google.gson.JsonParser;
 import dev.theosis.corecraft.config.CoreCraftConfig;
 import dev.theosis.corecraft.entity.CoreCraftEntityProfiles;
 import dev.theosis.corecraft.entity.SpiritMob;
+import dev.theosis.corecraft.systems.JavelinRules;
 import dev.theosis.corecraft.data.ContentCatalog;
 import dev.theosis.corecraft.data.IdentifiersSchema;
 import dev.theosis.corecraft.registry.EntityRegistrationIds;
@@ -632,13 +633,47 @@ public final class SelfTest {
         java.util.Set<String> fields = new java.util.HashSet<>(java.util.Arrays.asList(EntityRegistrationIds.FIELDS));
         java.util.Set<String> gen = new java.util.HashSet<>(java.util.Arrays.asList(EntityRegistrationIds.GENERATED));
         check(catalog.size() == 281, "entity catalog has 281 unique ids (got " + catalog.size() + ")");
-        check(gen.size() == 271, "generated entity registrations = 271 (got " + gen.size() + ")");
+        check(gen.size() == 263, "generated entity registrations = 263 (got " + gen.size() + ")");
         check(Collections.disjoint(gen, fields), "generated ids do not overlap dedicated fields");
         boolean dedicatedSpirits = true;
         for (String spiritId : new String[] {"end_spirit", "fire_spirit", "ice_spirit", "lightning_spirit", "poison_spirit", "soul_spirit"}) {
             dedicatedSpirits &= fields.contains(spiritId) && !gen.contains(spiritId);
         }
         check(dedicatedSpirits, "all six source spirits use dedicated registrations rather than generic fallbacks");
+        boolean dedicatedJavelins = true;
+        for (String projectileId : new String[] {"thrown_copper_javelin", "thrown_diamond_javelin", "thrown_gold_javelin", "thrown_iron_javelin", "thrown_netherite_javelin", "thrown_poison_javelin", "thrown_stone_javelin", "thrown_wooden_javelin"}) {
+            dedicatedJavelins &= fields.contains(projectileId) && !gen.contains(projectileId);
+        }
+        check(dedicatedJavelins, "all eight thrown javelin variants use dedicated projectile registrations");
+        check(JavelinRules.SOURCE_GRAVITY == 0.1F
+            && JavelinRules.SOURCE_LAUNCH_POWER == 4.0F
+            && JavelinRules.SOURCE_UNCERTAINTY == 1.0F
+            && JavelinRules.SOURCE_LIQUID_INERTIA == 1.0D
+            && JavelinRules.SOURCE_BOUNCE_IF_INVULNERABLE
+            && JavelinRules.SOURCE_STOP_ON_HURT
+            && !JavelinRules.SOURCE_MULTIPLE_TARGETS
+            && JavelinRules.SOURCE_STICK_IN_GROUND,
+            "javelin projectile preserves source gravity, launch power, uncertainty, liquid inertia, bounce, stop-on-hurt, single-target and stick-in-ground flags");
+        check(JavelinRules.shouldBounce(true) && !JavelinRules.shouldBounce(false),
+            "javelin projectile bounces only from invulnerable or shield-blocking targets");
+        boolean javelinProfilesValid = true;
+        String[] javelinIds = new String[] {"thrown_copper_javelin", "thrown_diamond_javelin", "thrown_gold_javelin", "thrown_iron_javelin", "thrown_netherite_javelin", "thrown_poison_javelin", "thrown_stone_javelin", "thrown_wooden_javelin"};
+        String[] javelinItems = new String[] {"copper_javelin", "diamond_javelin", "golden_javelin", "iron_javelin", "netherite_javelin", "poison_javelin", "stone_javelin", "wooden_javelin"};
+        float[] javelinDamage = new float[] {8.0F, 10.0F, 7.0F, 9.0F, 11.0F, 12.0F, 8.0F, 7.0F};
+        for (int i = 0; i < javelinIds.length; i++) {
+            JavelinRules.Profile profile = JavelinRules.profileFor(javelinIds[i]);
+            javelinProfilesValid &= profile.itemId().equals(javelinItems[i])
+                && profile.impactDamage() == javelinDamage[i];
+        }
+        check(javelinProfilesValid, "javelin entity variants render matching material items and source impact damage");
+        boolean javelinEntityProfilesValid = true;
+        for (String projectileId : new String[] {"thrown_copper_javelin", "thrown_diamond_javelin", "thrown_gold_javelin", "thrown_iron_javelin", "thrown_netherite_javelin", "thrown_poison_javelin", "thrown_stone_javelin", "thrown_wooden_javelin"}) {
+            CoreCraftEntityProfiles.Profile entityProfile = CoreCraftEntityProfiles.get(projectileId);
+            javelinEntityProfilesValid &= entityProfile.category().name().equals("MISC")
+                && Math.abs(entityProfile.width() - 0.25F) < 0.001F
+                && Math.abs(entityProfile.height() - 0.35F) < 0.001F;
+        }
+        check(javelinEntityProfilesValid, "all javelin entity profiles preserve source collision category and dimensions");
         check(SpiritMob.BASE_HEALTH == 15.0D
             && SpiritMob.BASE_MOVEMENT_SPEED == 0.1D
             && SpiritMob.BASE_FLYING_SPEED == 0.1D
