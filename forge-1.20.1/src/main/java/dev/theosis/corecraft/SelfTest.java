@@ -177,6 +177,18 @@ public final class SelfTest {
         check(SoldierRules.shouldUseMelee(true, 63.99D), "soldier: ranged weapon falls back to melee inside 8 blocks");
         check(!SoldierRules.shouldUseMelee(true, 64.0D), "soldier: ranged weapon keeps firing at the 8-block boundary");
         check(SoldierRules.shouldUseMelee(false, 900.0D), "soldier: melee weapon keeps melee behavior at range");
+        check(SoldierRules.shouldShieldBlock(true, false, true), "soldier: swordsman with offhand shield and target may block");
+        check(!SoldierRules.shouldShieldBlock(false, false, true), "soldier: no shield disables blocking");
+        check(!SoldierRules.shouldShieldBlock(true, true, true), "soldier: archer does not enter swordsman shield cycle");
+        check(!SoldierRules.shouldShieldBlock(true, false, false), "soldier: shield cycle waits for a target");
+        check(SoldierRules.isShieldBreakingWeaponId("minecraft:diamond_axe"), "soldier: vanilla axe breaks shield block");
+        check(SoldierRules.isShieldBreakingWeaponId("cc:netherite_battle_axe"), "soldier: Core Craft battle axe breaks shield block");
+        check(!SoldierRules.isShieldBreakingWeaponId("minecraft:iron_pickaxe"), "soldier: pickaxe does not break shield block");
+        check(!SoldierRules.isShieldBreakingWeaponId("minecraft:iron_sword"), "soldier: sword does not break shield block");
+        check(SoldierRules.isReflectableProjectileId("minecraft:arrow"), "soldier: shield reflects source-listed arrows");
+        check(SoldierRules.isReflectableProjectileId("minecraft:trident"), "soldier: shield reflects tridents");
+        check(SoldierRules.isReflectableProjectileId("minecraft:experience_bottle"), "soldier: shield reflects experience bottles");
+        check(!SoldierRules.isReflectableProjectileId("minecraft:wind_charge"), "soldier: shield does not reflect projectiles outside the source allowlist");
         check(SoldierRules.isEligibleWeapon("minecraft:bow", false, false, false, none, none), "recruit: bow eligible");
         check(SoldierRules.isEligibleWeapon("minecraft:iron_sword", false, false, false, none, none), "recruit: sword eligible");
         check(SoldierRules.isEligibleWeapon("minecraft:diamond_axe", false, false, false, none, none), "recruit: axe eligible");
