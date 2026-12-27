@@ -83,11 +83,16 @@ class BedrockEntityAssetExportTests(unittest.TestCase):
                 "animation.cc.guard_walk",
             })
 
-            aliases, files, missing, states = exporter.resolve_animation_references({
+            references = {
                 "idle": "animation.cc.guard_idle",
                 "walk": "animation.cc.guard_walk",
                 "attack": "controller.animation.guard.attack",
-            }, index)
+            }
+            aliases, files, missing, states = exporter.resolve_animation_references(
+                references,
+                index,
+                ["idle", {"walk": "query.modified_move_speed > 0.0"}],
+            )
 
             self.assertEqual(aliases, {
                 "idle": "animation.cc.guard_idle",
@@ -100,6 +105,8 @@ class BedrockEntityAssetExportTests(unittest.TestCase):
                 "idle": "animation.cc.guard_idle",
                 "walk": "animation.cc.guard_walk",
             })
+            _, _, _, no_script_states = exporter.resolve_animation_references(references, index, [])
+            self.assertEqual(no_script_states, {})
 
     def test_animation_reference_reader_does_not_execute_molang(self):
         self.assertEqual(
