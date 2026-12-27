@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 import dev.theosis.corecraft.config.CoreCraftConfig;
 import dev.theosis.corecraft.entity.CoreCraftEntityProfiles;
+import dev.theosis.corecraft.entity.SoulSpirit;
 import dev.theosis.corecraft.data.ContentCatalog;
 import dev.theosis.corecraft.data.IdentifiersSchema;
 import dev.theosis.corecraft.registry.EntityRegistrationIds;
@@ -540,6 +541,13 @@ public final class SelfTest {
             && golem.maxHealth() == 100.0D
             && golem.attackDamage() == 14.0D, "iron golem profile preserves source dimensions and combat stats");
 
+        CoreCraftEntityProfiles.Profile spirit = CoreCraftEntityProfiles.get("soul_spirit");
+        check(spirit.category().name().equals("CREATURE")
+            && Math.abs(spirit.width() - 0.35F) < 0.001F
+            && Math.abs(spirit.height() - 0.6F) < 0.001F
+            && spirit.maxHealth() == 15.0D,
+            "soul spirit profile preserves source dimensions, creature category, and health");
+
         CoreCraftEntityProfiles.Profile boat = CoreCraftEntityProfiles.get("cactus_boat");
         check(boat.category().name().equals("MISC")
             && Math.abs(boat.width() - 1.4F) < 0.001F
@@ -615,8 +623,22 @@ public final class SelfTest {
         java.util.Set<String> fields = new java.util.HashSet<>(java.util.Arrays.asList(EntityRegistrationIds.FIELDS));
         java.util.Set<String> gen = new java.util.HashSet<>(java.util.Arrays.asList(EntityRegistrationIds.GENERATED));
         check(catalog.size() == 281, "entity catalog has 281 unique ids (got " + catalog.size() + ")");
-        check(gen.size() == 277, "generated entity registrations = 277 (got " + gen.size() + ")");
+        check(gen.size() == 276, "generated entity registrations = 276 (got " + gen.size() + ")");
         check(Collections.disjoint(gen, fields), "generated ids do not overlap dedicated fields");
+        check(fields.contains("soul_spirit"), "soul spirit has a dedicated entity registration");
+        check(!gen.contains("soul_spirit"), "soul spirit is not registered as a generic fallback");
+        check(SoulSpirit.BASE_HEALTH == 15.0D
+            && SoulSpirit.BASE_MOVEMENT_SPEED == 0.1D
+            && SoulSpirit.BASE_FLYING_SPEED == 0.1D
+            && SoulSpirit.BASE_FOLLOW_RANGE == 1024.0D,
+            "soul spirit preserves source health, movement, flying speed, and follow range");
+        check(SoulSpirit.HOVER_INTERVAL_TICKS == 1
+            && SoulSpirit.HOVER_XZ_DISTANCE == 8
+            && SoulSpirit.HOVER_Y_DISTANCE == 8
+            && SoulSpirit.MIN_HOVER_HEIGHT == 1
+            && SoulSpirit.MAX_HOVER_HEIGHT == 4
+            && SoulSpirit.HOVER_Y_OFFSET == -1,
+            "soul spirit hover goal preserves source interval, search bounds, and vertical bias");
         java.util.Set<String> registered = new java.util.HashSet<>(gen); registered.addAll(fields);
         check(catalog.stream().allMatch(registered::contains), "every catalog entity is registered (fields + generated)");
         check(registered.size() == gen.size() + fields.size(), "no duplicate registrations");
