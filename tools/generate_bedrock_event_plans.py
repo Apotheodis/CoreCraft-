@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-STRUCTURAL_OPERATIONS = {"add", "remove", "set_property", "trigger", "sequence", "randomize"}
+RUNTIME_CANDIDATE_OPERATIONS = {"add", "remove", "set_property"}
 
 
 def compile_action(value: Any, path: str = "$") -> dict[str, Any]:
@@ -27,8 +27,7 @@ def compile_action(value: Any, path: str = "$") -> dict[str, Any]:
         return {"kind": "literal", "source_path": path, "value": value}
 
     nodes: list[dict[str, Any]] = []
-    for operation in sorted(value):
-        payload = value[operation]
+    for operation, payload in value.items():
         node_path = f"{path}.{operation}"
         if operation == "sequence":
             children = payload if isinstance(payload, list) else [payload]
@@ -60,7 +59,7 @@ def compile_action(value: Any, path: str = "$") -> dict[str, Any]:
             nodes.append({
                 "kind": "operation",
                 "operation": operation,
-                "support": "runtime_candidate" if operation in STRUCTURAL_OPERATIONS else "adapter_required",
+                "support": "runtime_candidate" if operation in RUNTIME_CANDIDATE_OPERATIONS else "adapter_required",
                 "source_path": node_path,
                 "payload": payload,
             })
