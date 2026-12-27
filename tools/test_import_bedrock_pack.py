@@ -58,7 +58,14 @@ def make_bp(root: Path) -> Path:
     })
     write(bp / "entities" / "soldier.json", {
         "format_version": "1.16.0",
-        "minecraft:entity": {"description": {"identifier": "cc:advanced_arctic_soldier"}},
+        "minecraft:entity": {
+            "description": {"identifier": "cc:advanced_arctic_soldier"},
+            "components": {"minecraft:health": {"value": 40, "max": 40}},
+            "component_groups": {"corecraft:guard": {"minecraft:behavior.look_at_player": {"priority": 1}}},
+        },
+    })
+    write(bp / "spawn_rules" / "soldier.json", {
+        "minecraft:spawn_rules": {"description": {"identifier": "cc:advanced_arctic_soldier", "population_control": "monster"}},
     })
     write(bp / "recipes" / "ruby_block.json", {
         "format_version": "1.20.10",
@@ -114,6 +121,29 @@ def make_rp(root: Path) -> Path:
     write(rp / "textures" / "blocks" / "ruby_block.png", PNG)
     write(rp / "textures" / "items" / "ruby.png", PNG)
     write(rp / "textures" / "items" / "quest_book.png", PNG)
+    write(rp / "entity" / "soldier.entity.json", {
+        "minecraft:client_entity": {
+            "description": {
+                "identifier": "cc:advanced_arctic_soldier",
+                "materials": {"default": "entity_alphatest"},
+                "textures": {"default": "textures/entity/soldier"},
+                "geometry": {"default": "geometry.corecraft.soldier"},
+                "animations": {"walk": "animation.corecraft.soldier.walk"},
+            },
+        },
+    })
+    write(rp / "models" / "entity" / "soldier.geo.json", {
+        "format_version": "1.12.0",
+        "minecraft:geometry": [{"description": {"identifier": "geometry.corecraft.soldier", "texture_width": 64, "texture_height": 64}}],
+    })
+    write(rp / "animations" / "soldier.animation.json", {
+        "format_version": "1.8.0",
+        "animations": {"animation.corecraft.soldier.walk": {"loop": True}},
+    })
+    write(rp / "render_controllers" / "soldier.render_controllers.json", {
+        "render_controllers": ["controller.render.corecraft.soldier"],
+    })
+    write(rp / "textures" / "entity" / "soldier.png", PNG)
     write(rp / "texts" / "en_US.lang", "tile.cc:acacia_chair.name=Acacia Chair\nitem.cc:quest_book.name=Quest Book\n")
     return rp
 
@@ -158,6 +188,33 @@ class ImporterTest(unittest.TestCase):
         self.assertEqual(cov["skipped_vanilla_overrides"]["blocks"], 1)
         self.assertEqual(cov["blocks"]["with_texture"], 2)
         self.assertEqual(cov["items"]["with_texture"], 2)
+
+    def test_entity_source_assets_are_preserved_for_conversion(self):
+        cov = imp.run_import(self.bp, self.rp, self.out)
+        entity = self.identifiers()["entities"][0]
+        self.assertEqual(entity["behavior_file"], "bedrock/behavior_packs/0/entities/soldier.json")
+        self.assertEqual(entity["client_entity_file"], "bedrock/resource_packs/0/entity/soldier.entity.json")
+
+        gen = self.out / "generated" / "bedrock-import" / "bedrock"
+        self.assertEqual((gen / entity["behavior_file"].removeprefix("bedrock/")).read_bytes(),
+                         (self.bp / "entities" / "soldier.json").read_bytes())
+        self.assertEqual((gen / entity["client_entity_file"].removeprefix("bedrock/")).read_bytes(),
+                         (self.rp / "entity" / "soldier.entity.json").read_bytes())
+        self.assertEqual((gen / "behavior_packs" / "0" / "spawn_rules" / "soldier.json").read_bytes(),
+                         (self.bp / "spawn_rules" / "soldier.json").read_bytes())
+        self.assertEqual((gen / "resource_packs" / "0" / "models" / "entity" / "soldier.geo.json").read_bytes(),
+                         (self.rp / "models" / "entity" / "soldier.geo.json").read_bytes())
+        self.assertEqual((gen / "resource_packs" / "0" / "animations" / "soldier.animation.json").read_bytes(),
+                         (self.rp / "animations" / "soldier.animation.json").read_bytes())
+        self.assertEqual((gen / "resource_packs" / "0" / "render_controllers" / "soldier.render_controllers.json").read_bytes(),
+                         (self.rp / "render_controllers" / "soldier.render_controllers.json").read_bytes())
+        self.assertEqual((gen / "resource_packs" / "0" / "textures" / "entity" / "soldier.png").read_bytes(), PNG)
+        self.assertEqual(cov["entities"]["behavior_definitions"], 1)
+        self.assertEqual(cov["entities"]["client_definitions"], 1)
+        self.assertEqual(cov["entities"]["missing_client_definitions"], 0)
+        self.assertEqual(cov["entities"]["spawn_rules"], 1)
+        self.assertEqual(cov["entities"]["geometry_files"], 1)
+        self.assertEqual(cov["entities"]["animation_files"], 1)
 
     def test_generated_assets(self):
         imp.run_import(self.bp, self.rp, self.out)

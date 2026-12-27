@@ -812,12 +812,15 @@ def _import(bps: list[Path], rps: list[Path], out: Path, install: bool = False) 
     blocks: dict[str, dict] = {}
     items: dict[str, dict] = {}
     entities: dict[str, dict] = {}
+    client_entities: dict[str, dict] = {}
+    resource_entity_assets: list[tuple[int, str, Path]] = []
+    spawn_rule_files: list[tuple[int, str, Path]] = []
     recipes: dict[str, dict] = {}
     loot: dict[str, dict] = {}
     skipped_vanilla = {"blocks": 0, "items": 0, "entities": 0}
     duplicates = {"blocks": 0, "items": 0, "entities": 0, "recipes": 0}
 
-    for bp in bps:
+    for bp_index, bp in enumerate(bps):
         for f in iter_json_files(bp, "blocks"):
             try:
                 data = read_json(f)
@@ -865,7 +868,7 @@ def _import(bps: list[Path], rps: list[Path], out: Path, install: bool = False) 
             if ident in entities:
                 duplicates["entities"] += 1
                 continue
-            entities[ident] = {"source": f.relative_to(bp).as_posix()}
+            entities[ident] = {"source": f.relative_to(bp).as_posix(), "pack_index": bp_index, "path": f}
         for f in iter_json_files(bp, "recipes"):
             try:
                 data = read_json(f)
@@ -883,6 +886,8 @@ def _import(bps: list[Path], rps: list[Path], out: Path, install: bool = False) 
                         recipes[ident] = {"kind": kind, "body": data[key], "raw": data,
                                           "rel": f.relative_to(bp / "recipes").as_posix()}
                     break
+        for f in iter_json_files(bp, "spawn_rules"):
+            spawn_rule_files.append((bp_index, f.relative_to(bp).as_posix(), f))
         base = bp / "loot_tables"
         if base.is_dir():
             for f in sorted(base.rglob("*.json")):
@@ -892,7 +897,7 @@ def _import(bps: list[Path], rps: list[Path], out: Path, install: bool = False) 
     terrain: dict[str, str] = {}
     item_atlas: dict[str, str] = {}
     blocks_json: dict[str, dict] = {}
-    for rp in rps:
+    for rp_index, rp in enumerate(rps):
         for k, v in load_texture_atlas(rp, "terrain_texture.json").items():
             terrain.setdefault(k, v)
         for k, v in load_texture_atlas(rp, "item_texture.json").items():
@@ -905,6 +910,27 @@ def _import(bps: list[Path], rps: list[Path], out: Path, install: bool = False) 
                         blocks_json.setdefault(k, v)
             except Exception as e:
                 warnings.append(f"unreadable blocks.json in {rp.name}: {e}")
+        for f in iter_json_files(rp, "entity"):
+            try:
+                data = read_json(f)
+            except Exception as e:
+                warnings.append(f"unreadable client entity file {f.relative_to(rp)}: {e}")
+                continue
+            ident = identifier_of(data, "minecraft:client_entity")
+            if not ident or not is_custom(ident):
+                continue
+            if ident in client_entities:
+                warnings.append(f"duplicate client entity definition {ident}; later resource pack overrides")
+            client_entities[ident] = {
+                "source": f.relative_to(rp).as_posix(),
+                "pack_index": rp_index,
+            }
+        for folder in ("entity", "models", "animations", "render_controllers", "attachables", "textures/entity"):
+            base = rp / folder
+            if base.is_dir():
+                for f in sorted(base.rglob("*")):
+                    if f.is_file():
+                        resource_entity_assets.append((rp_index, f.relative_to(rp).as_posix(), f))
 
     def find_texture(rel: str | None) -> Path | None:
         if not rel:
@@ -1070,8 +1096,30 @@ def _import(bps: list[Path], rps: list[Path], out: Path, install: bool = False) 
 
     block_entries.sort(key=lambda e: e["id"])
     item_entries.sort(key=lambda e: e["id"])
-    entity_entries = sorted(({"id": split_identifier(java_id(i))[1], "bedrock_identifier": i, "java_id": java_id(i)}
-                             for i in entities), key=lambda e: e["id"])
+    # Preserve source entity definitions and client assets verbatim. These are the
+    # authoritative inputs for later behavior/model conversion; registration IDs
+    # alone are not enough to reproduce Bedrock entity behavior.
+    for ident, info in entities.items():
+        emit(gen / "bedrock" / "behavior_packs" / str(info["pack_index"]) / info["source"], info["path"].read_bytes())
+    for bp_index, rel, path in spawn_rule_files:
+        emit(gen / "bedrock" / "behavior_packs" / str(bp_index) / rel, path.read_bytes())
+    for rp_index, rel, path in resource_entity_assets:
+        emit(gen / "bedrock" / "resource_packs" / str(rp_index) / rel, path.read_bytes())
+
+    entity_entries = []
+    for ident in sorted(entities):
+        info = entities[ident]
+        entry = {
+            "id": split_identifier(java_id(ident))[1],
+            "bedrock_identifier": ident,
+            "java_id": java_id(ident),
+            "behavior_file": f"bedrock/behavior_packs/{info['pack_index']}/{info['source']}",
+        }
+        client = client_entities.get(ident)
+        if client:
+            entry["client_entity_file"] = f"bedrock/resource_packs/{client['pack_index']}/{client['source']}"
+        entity_entries.append(entry)
+    entity_entries.sort(key=lambda e: e["id"])
 
     merged_lang: dict[str, str] = {}
     lang_sources = 0
@@ -1155,7 +1203,16 @@ def _import(bps: list[Path], rps: list[Path], out: Path, install: bool = False) 
         "items": {"found": len(item_entries), "with_texture": items_with_texture,
                   "vanilla_texture": items_vanilla_texture, "weapons": weapons,
                   "block_items": sum(1 for e in item_entries if e["block_item"])},
-        "entities": {"found": len(entity_entries)},
+        "entities": {
+            "found": len(entity_entries),
+            "behavior_definitions": len(entities),
+            "client_definitions": len(client_entities),
+            "missing_client_definitions": sum(1 for ident in entities if ident not in client_entities),
+            "spawn_rules": len(spawn_rule_files),
+            "geometry_files": sum(1 for _, rel, _ in resource_entity_assets if rel.startswith("models/") and rel.endswith(".geo.json")),
+            "animation_files": sum(1 for _, rel, _ in resource_entity_assets if rel.startswith("animations/")),
+            "resource_files_preserved": len(resource_entity_assets),
+        },
         "recipes": {"found": len(recipe_entries), "converted": converted, "unconverted": unconverted},
         "skipped_recipes": skipped_recipes,
         "loot_tables": {"found": len(loot_entries), "installed": 0},

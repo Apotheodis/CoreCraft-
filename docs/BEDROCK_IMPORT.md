@@ -16,7 +16,7 @@ python3 -m unittest discover -s tools -p 'test_*.py'                          # 
 
 | Path | Content |
 | --- | --- |
-| `data/identifiers.json` | Schema version 1, sorted entries: `blocks`, `items`, `entities` (each `{id, bedrock_identifier, java_id, texture?}`), `recipes`, `loot_tables`. |
+| `data/identifiers.json` | Schema version 1, sorted entries: `blocks`, `items`, `entities`, `recipes`, `loot_tables`. Entity entries include `behavior_file` and, when present, `client_entity_file` paths into the preserved source tree. |
 | `generated/bedrock-import/assets/corecraft/blockstates/` | Blockstate JSON per block. |
 | `generated/bedrock-import/assets/corecraft/models/block/` | `cube_all` block models (custom Bedrock geometry needs manual Blockbench conversion). |
 | `generated/bedrock-import/assets/corecraft/models/item/` | Block-item models and `item/generated` models. |
@@ -24,7 +24,9 @@ python3 -m unittest discover -s tools -p 'test_*.py'                          # 
 | `generated/bedrock-import/assets/corecraft/lang/en_us.json` | `tile.`/`item.`/`entity.` lang keys converted to Java keys; RP overrides BP. |
 | `generated/bedrock-import/forge-1.20.1/data/corecraft/{recipes,loot_tables}/` | Converted shaped/shapeless/furnace recipes and copied loot tables. |
 | `generated/bedrock-import/neoforge-1.21.1/data/corecraft/{recipe,loot_table}/` | Same for 1.21 (singular folders, `id` result format). |
-| `generated/bedrock-import/bedrock/` | Verbatim Bedrock recipes, loot tables, and RP textures for manual conversion. |
+| `generated/bedrock-import/bedrock/behavior_packs/{n}/` | Verbatim behavior-pack entity definitions and spawn rules, grouped by source pack. |
+| `generated/bedrock-import/bedrock/resource_packs/{n}/` | Verbatim resource-pack client entity definitions, geometry, animations, render controllers, attachables and entity textures. |
+| `generated/bedrock-import/bedrock/` | Verbatim Bedrock recipes and loot tables for manual conversion. |
 | `generated/bedrock-import/coverage.json` | Parity/coverage report, also printed to stdout. |
 
 ## Rules
@@ -36,4 +38,4 @@ python3 -m unittest discover -s tools -p 'test_*.py'                          # 
 
 ## Current status
 
-The original Bedrock BP/RP is not in this repository, so the checked-in `data/identifiers.json` is an empty schema-version 1 document. Once the packs are provided, run the command above and review `generated/bedrock-import/coverage.json`.
+The original Bedrock BP/RP is not in this repository. The checked-in `data/identifiers.json` contains previously imported identifiers, but it does not contain the original entity behavior, client definitions, geometry or animations. Supply the original packs to preserve those source files with the importer, then review the entity coverage counts and `generated/bedrock-import/coverage.json` before implementing Java entity behavior and renderers.
