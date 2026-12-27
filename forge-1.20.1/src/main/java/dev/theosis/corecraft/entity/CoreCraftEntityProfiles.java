@@ -25,7 +25,7 @@ import net.minecraft.world.entity.MobCategory;
 public final class CoreCraftEntityProfiles {
     private static final String RESOURCE = "/data/corecraft/entity_profiles.json";
     private static final String[] ROLES = {
-        "NPC", "CREATURE", "HOSTILE", "PROJECTILE", "VILLAGER", "ANIMAL", "UTILITY", "VEHICLE"
+        "NPC", "CREATURE", "HOSTILE", "PROJECTILE", "VILLAGER", "ANIMAL", "UTILITY", "VEHICLE", "UNRESOLVED"
     };
     private static final MobCategory[] CATEGORIES = {
         MobCategory.CREATURE, MobCategory.MONSTER, MobCategory.MISC
@@ -67,6 +67,11 @@ public final class CoreCraftEntityProfiles {
         return PROFILES.size();
     }
 
+    /** Number of profiles backed by an entity definition in the uploaded BP. */
+    public static int sourceSize() {
+        return (int) PROFILES.values().stream().filter(profile -> !profile.role().equals("UNRESOLVED")).count();
+    }
+
     public static Map<String, Profile> all() {
         return Collections.unmodifiableMap(PROFILES);
     }
@@ -87,30 +92,12 @@ public final class CoreCraftEntityProfiles {
             }
 
             JsonObject entries = root.getAsJsonObject("profiles");
-            if (entries == null) {
-                throw new IllegalStateException("Entity profile resource has no profiles object");
+            JsonObject legacyFallbacks = root.getAsJsonObject("legacy_fallbacks");
+            if (entries == null || legacyFallbacks == null) {
+                throw new IllegalStateException("Entity profile resource must contain source profiles and legacy fallbacks");
             }
-
-            for (Map.Entry<String, JsonElement> entry : entries.entrySet()) {
-                JsonArray values = entry.getValue().getAsJsonArray();
-                if (values.size() != 6) {
-                    throw new IllegalStateException("Invalid profile tuple for " + entry.getKey());
-                }
-                int roleIndex = values.get(0).getAsInt();
-                int categoryIndex = values.get(1).getAsInt();
-                if (roleIndex < 0 || roleIndex >= ROLES.length
-                    || categoryIndex < 0 || categoryIndex >= CATEGORIES.length) {
-                    throw new IllegalStateException("Invalid role/category index for " + entry.getKey());
-                }
-
-                float width = bounded(values.get(2).getAsFloat(), 0.05F, 16.0F);
-                float height = bounded(values.get(3).getAsFloat(), 0.05F, 32.0F);
-                double health = bounded(values.get(4).getAsDouble(), 1.0D, 1024.0D);
-                double damage = bounded(values.get(5).getAsDouble(), 0.0D, 2048.0D);
-                profiles.put(entry.getKey(), new Profile(
-                    ROLES[roleIndex], CATEGORIES[categoryIndex], width, height, health, damage
-                ));
-            }
+            readEntries(entries, profiles);
+            readEntries(legacyFallbacks, profiles);
         } catch (IOException | RuntimeException exception) {
             throw new ExceptionInInitializerError(exception);
         }
@@ -119,6 +106,31 @@ public final class CoreCraftEntityProfiles {
             throw new ExceptionInInitializerError("Core Craft entity profile resource is empty");
         }
         return Collections.unmodifiableMap(profiles);
+    }
+
+    private static void readEntries(JsonObject entries, Map<String, Profile> profiles) {
+        for (Map.Entry<String, JsonElement> entry : entries.entrySet()) {
+            JsonArray values = entry.getValue().getAsJsonArray();
+            if (values.size() != 6) {
+                throw new IllegalStateException("Invalid profile tuple for " + entry.getKey());
+            }
+            int roleIndex = values.get(0).getAsInt();
+            int categoryIndex = values.get(1).getAsInt();
+            if (roleIndex < 0 || roleIndex >= ROLES.length
+                || categoryIndex < 0 || categoryIndex >= CATEGORIES.length) {
+                throw new IllegalStateException("Invalid role/category index for " + entry.getKey());
+            }
+
+            float width = bounded(values.get(2).getAsFloat(), 0.05F, 16.0F);
+            float height = bounded(values.get(3).getAsFloat(), 0.05F, 32.0F);
+            double health = bounded(values.get(4).getAsDouble(), 1.0D, 1024.0D);
+            double damage = bounded(values.get(5).getAsDouble(), 0.0D, 2048.0D);
+            Profile profile = new Profile(ROLES[roleIndex], CATEGORIES[categoryIndex],
+                width, height, health, damage);
+            if (profiles.putIfAbsent(entry.getKey(), profile) != null) {
+                throw new IllegalStateException("Duplicate Core Craft entity profile: " + entry.getKey());
+            }
+        }
     }
 
     private static float bounded(float value, float min, float max) {
