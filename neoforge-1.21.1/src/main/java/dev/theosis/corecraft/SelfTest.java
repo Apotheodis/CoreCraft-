@@ -8,6 +8,7 @@ import dev.theosis.corecraft.entity.SpiritMob;
 import dev.theosis.corecraft.systems.JavelinRules;
 import dev.theosis.corecraft.systems.BananaProjectileRules;
 import dev.theosis.corecraft.systems.CoreCraftSnowballRules;
+import dev.theosis.corecraft.systems.RockProjectileRules;
 import dev.theosis.corecraft.data.ContentCatalog;
 import dev.theosis.corecraft.data.IdentifiersSchema;
 import dev.theosis.corecraft.registry.EntityRegistrationIds;
@@ -635,7 +636,7 @@ public final class SelfTest {
         java.util.Set<String> fields = new java.util.HashSet<>(java.util.Arrays.asList(EntityRegistrationIds.FIELDS));
         java.util.Set<String> gen = new java.util.HashSet<>(java.util.Arrays.asList(EntityRegistrationIds.GENERATED));
         check(catalog.size() == 281, "entity catalog has 281 unique ids (got " + catalog.size() + ")");
-        check(gen.size() == 261, "generated entity registrations = 261 (got " + gen.size() + ")");
+        check(gen.size() == 258, "generated entity registrations = 258 (got " + gen.size() + ")");
         check(Collections.disjoint(gen, fields), "generated ids do not overlap dedicated fields");
         boolean dedicatedSpirits = true;
         for (String spiritId : new String[] {"end_spirit", "fire_spirit", "ice_spirit", "lightning_spirit", "poison_spirit", "soul_spirit"}) {
@@ -647,6 +648,31 @@ public final class SelfTest {
             dedicatedJavelins &= fields.contains(projectileId) && !gen.contains(projectileId);
         }
         check(dedicatedJavelins, "all eight thrown javelin variants use dedicated projectile registrations");
+        boolean dedicatedRocks = true;
+        for (String rockId : new String[] {"rock_projectile", "ice_rock_projectile", "mesa_rock_projectile"}) {
+            dedicatedRocks &= fields.contains(rockId) && !gen.contains(rockId);
+        }
+        check(dedicatedRocks, "normal, Ice and Mesa rock projectiles use dedicated runtime registrations");
+        check(RockProjectileRules.GRAVITY == 0.03F
+            && RockProjectileRules.LAUNCH_POWER == 1.5F
+            && RockProjectileRules.ANGLE_OFFSET == 0.0F
+            && RockProjectileRules.UNCERTAINTY == 0.0F
+            && RockProjectileRules.OFFSET_Y == -0.1D
+            && RockProjectileRules.KNOCKBACK
+            && RockProjectileRules.REMOVE_ON_HIT,
+            "rock projectiles preserve source gravity, launch power, offset, knockback and remove-on-hit values");
+        check(RockProjectileRules.profileFor("rock_projectile").impactDamage() == 7.0F
+            && RockProjectileRules.profileFor("ice_rock_projectile").impactDamage() == 12.0F
+            && RockProjectileRules.profileFor("mesa_rock_projectile").impactDamage() == 7.0F,
+            "normal, Ice and Mesa rock variants preserve their distinct source impact damage");
+        boolean rockProfilesValid = true;
+        for (String rockId : new String[] {"rock_projectile", "ice_rock_projectile", "mesa_rock_projectile"}) {
+            CoreCraftEntityProfiles.Profile rockProfile = CoreCraftEntityProfiles.get(rockId);
+            rockProfilesValid &= rockProfile.category().name().equals("MISC")
+                && Math.abs(rockProfile.width() - 0.25F) < 0.001F
+                && Math.abs(rockProfile.height() - 0.25F) < 0.001F;
+        }
+        check(rockProfilesValid, "all rock projectiles preserve the source MISC category and collision dimensions");
         check(fields.contains(CoreCraftSnowballRules.ENTITY_ID) && !gen.contains(CoreCraftSnowballRules.ENTITY_ID),
             "custom snowball uses a dedicated projectile registration");
         check(CoreCraftSnowballRules.IMPACT_DAMAGE == 7.0F

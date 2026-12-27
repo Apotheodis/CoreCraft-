@@ -28,7 +28,10 @@ public final class EntityRegistrationIds {
         "thrown_netherite_javelin",
         "thrown_poison_javelin",
         "thrown_stone_javelin",
-        "thrown_wooden_javelin"
+        "thrown_wooden_javelin",
+        "rock_projectile",
+        "ice_rock_projectile",
+        "mesa_rock_projectile"
     };
 
     public static final String[] GENERATED = {
@@ -194,7 +197,6 @@ public final class EntityRegistrationIds {
         "hint",
         "ice_astral",
         "ice_bow_projectile",
-        "ice_rock_projectile",
         "ice_skeleton",
         "ice_spider",
         "ice_web_projectile",
@@ -211,7 +213,6 @@ public final class EntityRegistrationIds {
         "meerkat",
         "mermaid",
         "mesa_iron_golem",
-        "mesa_rock_projectile",
         "mining_1_1_quest_npc",
         "mining_1_2_quest_npc",
         "mining_1_3_quest_npc",
@@ -264,7 +265,6 @@ public final class EntityRegistrationIds {
         "reaver",
         "rift_runner",
         "rift_slime",
-        "rock_projectile",
         "savanna_iron_golem",
         "scorpion",
         "seagull",

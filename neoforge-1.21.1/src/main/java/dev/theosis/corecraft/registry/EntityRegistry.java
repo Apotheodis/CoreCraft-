@@ -10,8 +10,10 @@ import dev.theosis.corecraft.entity.SlingshotProjectile;
 import dev.theosis.corecraft.entity.JavelinProjectile;
 import dev.theosis.corecraft.entity.BananaProjectile;
 import dev.theosis.corecraft.entity.CoreCraftSnowballProjectile;
+import dev.theosis.corecraft.entity.RockProjectile;
 import dev.theosis.corecraft.systems.BananaProjectileRules;
 import dev.theosis.corecraft.systems.CoreCraftSnowballRules;
+import dev.theosis.corecraft.systems.RockProjectileRules;
 import dev.theosis.corecraft.entity.SpiritMob;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -95,6 +97,17 @@ public final class EntityRegistry {
         () -> EntityType.Builder.<CoreCraftSnowballProjectile>of(CoreCraftSnowballProjectile::new, MobCategory.MISC)
             .sized(CoreCraftSnowballRules.COLLISION_WIDTH, CoreCraftSnowballRules.COLLISION_HEIGHT)
             .clientTrackingRange(4).updateInterval(10).build("snowball"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<RockProjectile>> ROCK_PROJECTILE = registerRock("rock_projectile");
+    public static final DeferredHolder<EntityType<?>, EntityType<RockProjectile>> ICE_ROCK_PROJECTILE = registerRock("ice_rock_projectile");
+    public static final DeferredHolder<EntityType<?>, EntityType<RockProjectile>> MESA_ROCK_PROJECTILE = registerRock("mesa_rock_projectile");
+
+    private static DeferredHolder<EntityType<?>, EntityType<RockProjectile>> registerRock(String entityId) {
+        return ENTITIES.register(entityId, () -> EntityType.Builder.<RockProjectile>of(
+            (type, level) -> new RockProjectile(type, level, entityId), MobCategory.MISC)
+            .sized(RockProjectileRules.COLLISION_WIDTH, RockProjectileRules.COLLISION_HEIGHT)
+            .clientTrackingRange(4).updateInterval(10).build(entityId));
+    }
 
     // Generated entity registrations for the cataloged Bedrock entities (Wave 6).
     public static final List<DeferredHolder<EntityType<?>, EntityType<AdvancedSoldier>>> GENERATED_SOLDIERS = registerGeneratedSoldiers();
@@ -272,7 +285,6 @@ public final class EntityRegistry {
         out.add(ENTITIES.register("hint", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("hint")).sized(CoreCraftEntityProfiles.width("hint"), CoreCraftEntityProfiles.height("hint")).clientTrackingRange(10).build("hint")));
         out.add(ENTITIES.register("ice_astral", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("ice_astral")).sized(CoreCraftEntityProfiles.width("ice_astral"), CoreCraftEntityProfiles.height("ice_astral")).clientTrackingRange(10).build("ice_astral")));
         out.add(ENTITIES.register("ice_bow_projectile", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("ice_bow_projectile")).sized(CoreCraftEntityProfiles.width("ice_bow_projectile"), CoreCraftEntityProfiles.height("ice_bow_projectile")).clientTrackingRange(10).build("ice_bow_projectile")));
-        out.add(ENTITIES.register("ice_rock_projectile", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("ice_rock_projectile")).sized(CoreCraftEntityProfiles.width("ice_rock_projectile"), CoreCraftEntityProfiles.height("ice_rock_projectile")).clientTrackingRange(10).build("ice_rock_projectile")));
         out.add(ENTITIES.register("ice_skeleton", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("ice_skeleton")).sized(CoreCraftEntityProfiles.width("ice_skeleton"), CoreCraftEntityProfiles.height("ice_skeleton")).clientTrackingRange(10).build("ice_skeleton")));
         out.add(ENTITIES.register("ice_spider", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("ice_spider")).sized(CoreCraftEntityProfiles.width("ice_spider"), CoreCraftEntityProfiles.height("ice_spider")).clientTrackingRange(10).build("ice_spider")));
         out.add(ENTITIES.register("ice_web_projectile", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("ice_web_projectile")).sized(CoreCraftEntityProfiles.width("ice_web_projectile"), CoreCraftEntityProfiles.height("ice_web_projectile")).clientTrackingRange(10).build("ice_web_projectile")));
@@ -289,7 +301,6 @@ public final class EntityRegistry {
         out.add(ENTITIES.register("meerkat", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("meerkat")).sized(CoreCraftEntityProfiles.width("meerkat"), CoreCraftEntityProfiles.height("meerkat")).clientTrackingRange(10).build("meerkat")));
         out.add(ENTITIES.register("mermaid", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("mermaid")).sized(CoreCraftEntityProfiles.width("mermaid"), CoreCraftEntityProfiles.height("mermaid")).clientTrackingRange(10).build("mermaid")));
         out.add(ENTITIES.register("mesa_iron_golem", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("mesa_iron_golem")).sized(CoreCraftEntityProfiles.width("mesa_iron_golem"), CoreCraftEntityProfiles.height("mesa_iron_golem")).clientTrackingRange(10).build("mesa_iron_golem")));
-        out.add(ENTITIES.register("mesa_rock_projectile", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("mesa_rock_projectile")).sized(CoreCraftEntityProfiles.width("mesa_rock_projectile"), CoreCraftEntityProfiles.height("mesa_rock_projectile")).clientTrackingRange(10).build("mesa_rock_projectile")));
         out.add(ENTITIES.register("mining_1_1_quest_npc", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("mining_1_1_quest_npc")).sized(CoreCraftEntityProfiles.width("mining_1_1_quest_npc"), CoreCraftEntityProfiles.height("mining_1_1_quest_npc")).clientTrackingRange(10).build("mining_1_1_quest_npc")));
         out.add(ENTITIES.register("mining_1_2_quest_npc", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("mining_1_2_quest_npc")).sized(CoreCraftEntityProfiles.width("mining_1_2_quest_npc"), CoreCraftEntityProfiles.height("mining_1_2_quest_npc")).clientTrackingRange(10).build("mining_1_2_quest_npc")));
         out.add(ENTITIES.register("mining_1_3_quest_npc", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("mining_1_3_quest_npc")).sized(CoreCraftEntityProfiles.width("mining_1_3_quest_npc"), CoreCraftEntityProfiles.height("mining_1_3_quest_npc")).clientTrackingRange(10).build("mining_1_3_quest_npc")));
@@ -342,7 +353,6 @@ public final class EntityRegistry {
         out.add(ENTITIES.register("reaver", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("reaver")).sized(CoreCraftEntityProfiles.width("reaver"), CoreCraftEntityProfiles.height("reaver")).clientTrackingRange(10).build("reaver")));
         out.add(ENTITIES.register("rift_runner", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("rift_runner")).sized(CoreCraftEntityProfiles.width("rift_runner"), CoreCraftEntityProfiles.height("rift_runner")).clientTrackingRange(10).build("rift_runner")));
         out.add(ENTITIES.register("rift_slime", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("rift_slime")).sized(CoreCraftEntityProfiles.width("rift_slime"), CoreCraftEntityProfiles.height("rift_slime")).clientTrackingRange(10).build("rift_slime")));
-        out.add(ENTITIES.register("rock_projectile", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("rock_projectile")).sized(CoreCraftEntityProfiles.width("rock_projectile"), CoreCraftEntityProfiles.height("rock_projectile")).clientTrackingRange(10).build("rock_projectile")));
         out.add(ENTITIES.register("savanna_iron_golem", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("savanna_iron_golem")).sized(CoreCraftEntityProfiles.width("savanna_iron_golem"), CoreCraftEntityProfiles.height("savanna_iron_golem")).clientTrackingRange(10).build("savanna_iron_golem")));
         out.add(ENTITIES.register("scorpion", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("scorpion")).sized(CoreCraftEntityProfiles.width("scorpion"), CoreCraftEntityProfiles.height("scorpion")).clientTrackingRange(10).build("scorpion")));
         out.add(ENTITIES.register("seagull", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("seagull")).sized(CoreCraftEntityProfiles.width("seagull"), CoreCraftEntityProfiles.height("seagull")).clientTrackingRange(10).build("seagull")));

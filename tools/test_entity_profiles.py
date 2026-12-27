@@ -65,7 +65,7 @@ class EntityProfileTest(unittest.TestCase):
     def test_every_generic_registration_has_a_source_profile(self):
         profiles = {**self.profile_data[0]["profiles"], **self.profile_data[0]["legacy_fallbacks"]}
         pattern = re.compile(r'CoreCraftEntity::new, CoreCraftEntityProfiles\.mobCategory\("([a-z0-9_]+)"\)')
-        expected_count = 244
+        expected_count = 241
         for loader in LOADERS:
             path = ROOT / loader / ENTITY_REGISTRY_PATH
             source = path.read_text(encoding="utf-8")
@@ -94,6 +94,17 @@ class EntityProfileTest(unittest.TestCase):
                     f'{field_name} = registerJavelin("{javelin_id}")',
                     source,
                     f"{loader}: {javelin_id} needs a dedicated projectile entity",
+                )
+            for rock_id in ("rock_projectile", "ice_rock_projectile", "mesa_rock_projectile"):
+                self.assertNotIn(
+                    f'CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("{rock_id}")',
+                    source,
+                    f"{loader}: {rock_id} must not use the generic entity fallback",
+                )
+                self.assertIn(
+                    f'{rock_id.upper()} = registerRock("{rock_id}")',
+                    source,
+                    f"{loader}: {rock_id} must use the dedicated rock projectile runtime",
                 )
             self.assertNotIn(
                 'CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("snowball")',
@@ -184,6 +195,23 @@ class EntityProfileTest(unittest.TestCase):
             self.assertIn('THROWN_BANANA = ENTITIES.register("thrown_banana"', entity_registry)
             self.assertIn('EntityRegistry.THROWN_BANANA.get()', item_class)
             self.assertIn('EntityRegistry.THROWN_BANANA.get(), ThrownItemRenderer::new', renderers)
+
+    def test_rock_projectile_profiles_and_bedrock_renderers(self):
+        for loader in LOADERS:
+            root = ROOT / loader
+            rules = (root / "src/main/java/dev/theosis/corecraft/systems/RockProjectileRules.java").read_text(encoding="utf-8")
+            entity_class = (root / "src/main/java/dev/theosis/corecraft/entity/RockProjectile.java").read_text(encoding="utf-8")
+            registry = (root / ENTITY_REGISTRY_PATH).read_text(encoding="utf-8")
+            renderers = (root / "src/main/java/dev/theosis/corecraft/client/ClientEvents.java").read_text(encoding="utf-8")
+            for value in ("GRAVITY = 0.03F", "LAUNCH_POWER = 1.5F", "OFFSET_Y = -0.1D", "COLLISION_WIDTH = 0.25F", "COLLISION_HEIGHT = 0.25F"):
+                self.assertIn(value, rules)
+            self.assertIn("living.hurt(source, this.profile.impactDamage())", entity_class)
+            for rock_id in ("rock_projectile", "ice_rock_projectile", "mesa_rock_projectile"):
+                self.assertIn(f'{rock_id.upper()} = registerRock("{rock_id}")', registry)
+                self.assertIn('ENTITIES.register(entityId, () -> EntityType.Builder.<RockProjectile>of(', registry)
+                self.assertIn(f'BedrockEntityAssets.contains("{rock_id}")', renderers)
+                self.assertIn(f'new BedrockEntityRenderer<>(ctx, "{rock_id}")', renderers)
+        self.assertIn('case "ice_rock_projectile" -> new Profile(12.0F', rules)
 
     def test_custom_snowball_source_projectile_and_renderer(self):
         for loader in LOADERS:
