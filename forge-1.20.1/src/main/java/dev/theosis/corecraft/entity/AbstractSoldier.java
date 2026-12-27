@@ -232,24 +232,31 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
      */
     private void tickShieldBehavior() {
         boolean shieldEquipped = this.getOffhandItem().getItem() instanceof ShieldItem;
-        boolean shouldBlock = SoldierRules.shouldShieldBlock(shieldEquipped, isRangedWeaponEquipped(), this.getTarget() != null);
-        if (!shouldBlock) {
+        if (!shieldEquipped || isRangedWeaponEquipped()) {
             setShieldBlocking(false);
             shieldTimerTicks = 0;
             shieldNextBlockTicks = -1;
             shieldBlockTicks = 0;
             return;
         }
-        if (shieldNextBlockTicks < 0) {
-            shieldNextBlockTicks = 20 + this.getRandom().nextInt(21);
-        }
+        // The Bedrock blocking group's own timer runs to completion even if the target is lost.
         if (shieldBlocking) {
             if (++shieldBlockTicks >= shieldBlockDurationTicks) {
                 setShieldBlocking(false);
                 shieldTimerTicks = 0;
                 shieldNextBlockTicks = 20 + this.getRandom().nextInt(21);
             }
-        } else if (++shieldTimerTicks >= shieldNextBlockTicks) {
+            return;
+        }
+        if (!SoldierRules.shouldShieldBlock(shieldEquipped, false, this.getTarget() != null)) {
+            shieldTimerTicks = 0;
+            shieldNextBlockTicks = -1;
+            return;
+        }
+        if (shieldNextBlockTicks < 0) {
+            shieldNextBlockTicks = 20 + this.getRandom().nextInt(21);
+        }
+        if (++shieldTimerTicks >= shieldNextBlockTicks) {
             setShieldBlocking(true);
             shieldBlockTicks = 0;
             shieldBlockDurationTicks = 20 + this.getRandom().nextInt(41);
