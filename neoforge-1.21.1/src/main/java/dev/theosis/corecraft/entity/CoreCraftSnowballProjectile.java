@@ -32,7 +32,7 @@ public final class CoreCraftSnowballProjectile extends ThrowableItemProjectile {
     }
 
     @Override
-    protected float getGravity() {
+    protected double getDefaultGravity() {
         return CoreCraftSnowballRules.GRAVITY;
     }
 
