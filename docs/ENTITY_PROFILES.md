@@ -7,14 +7,20 @@ to generate the runtime profile manifest shipped by both loaders:
 - Forge: `forge-1.20.1/src/main/resources/data/corecraft/entity_profiles.json`
 - NeoForge: `neoforge-1.21.1/src/main/resources/data/corecraft/entity_profiles.json`
 
-The manifest contains 279 source entity profiles. Each compact profile tuple is:
+The manifest contains 279 source entity profiles plus two explicit legacy fallbacks
+(`tumbleweed` and `place_particles`) whose behavior definitions are absent from the
+uploaded 1.2.10 pack but whose IDs remain in the pre-existing Java registration list.
+The legacy fallbacks use the former generic dimensions/attributes and `MobCategory.MISC`
+so they do not spawn naturally; their role is `UNRESOLVED`, not an inferred source class.
+A missing source entity profile discovered during import is kept distinct from these
+fallbacks. Each compact profile tuple is:
 
 ```text
 [role_index, mob_category_index, width, height, max_health, attack_damage]
 ```
 
-The role index maps through `role_names` and the category index maps through
-`category_names`. Width and height come from the Bedrock collision-box component;
+The role index maps through `role_names` (including the reserved `UNRESOLVED` role for
+legacy fallbacks) and the category index maps through `category_names`. Width and height come from the Bedrock collision-box component;
 health comes from the Bedrock health component; attack damage comes from the
 Bedrock attack component. When an attack component provides a numeric range, the
 current import profile uses its midpoint as the Java base attack attribute.
@@ -52,7 +58,8 @@ values of 9999 become a safe Java attribute value of 1024).
 ## Validation
 
 The Python CI test suite verifies that both loader manifests are byte-identical,
-that every generic registration has a profile, that the source tuple schema is
-valid, and that no generic entry still uses the old uniform dimensions/category.
+that every generic registration has either a source profile or an explicitly
+unresolved legacy fallback, that the source tuple schema is valid, and that no
+generic entry still uses the old uniform dimensions/category.
 Both loader self-tests load the packaged resource through the runtime classloader
 and check representative hostile, vehicle, and high-health marker profiles.
