@@ -69,7 +69,7 @@ public class BlockRegistry {
     static BlockBehaviour.Properties blockProperties(ContentCatalog.Entry entry) {
         BlockBehaviour.Properties props = BlockBehaviour.Properties.of();
         double hardness = entry.destroyTime() < 0 ? -1.0D : entry.destroyTime();
-        props = props.strength((float) hardness, (float) Math.max(hardness, 0.0D) * 1.0F + 1.0F);
+        props = props.strength((float) hardness, (float) entry.explosionResistance());
         if (entry.lightEmission() > 0) {
             int light = entry.lightEmission();
             props = props.lightLevel(state -> light);
