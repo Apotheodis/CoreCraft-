@@ -649,8 +649,9 @@ public final class SelfTest {
             && SpiritMob.HOVER_Y_DISTANCE == 8
             && SpiritMob.MIN_HOVER_HEIGHT == 1
             && SpiritMob.MAX_HOVER_HEIGHT == 4
-            && SpiritMob.HOVER_Y_OFFSET == -1,
-            "shared spirit hover goal preserves source interval, search bounds, and vertical bias");
+            && SpiritMob.HOVER_Y_OFFSET == -1
+            && SpiritMob.AVOID_WATER,
+            "shared spirit hover goal preserves source interval, search bounds, vertical bias, and water avoidance");
         java.util.Set<String> registered = new java.util.HashSet<>(gen); registered.addAll(fields);
         check(catalog.stream().allMatch(registered::contains), "every catalog entity is registered (fields + generated)");
         check(registered.size() == gen.size() + fields.size(), "no duplicate registrations");
