@@ -115,14 +115,13 @@ public final class SoldierRules {
     /** Source cc:hit_shield filters vanilla axes and Core Craft battle axes, but not pickaxes. */
     public static boolean isShieldBreakingWeaponId(String itemId) {
         if (itemId == null || itemId.isEmpty()) return false;
-        String path = itemId.toLowerCase(Locale.ROOT);
-        int colon = path.indexOf(':');
-        if (colon >= 0) path = path.substring(colon + 1);
-        return switch (path) {
-            case "wooden_axe", "golden_axe", "stone_axe", "copper_axe", "iron_axe",
-                "diamond_axe", "netherite_axe", "wooden_battle_axe", "golden_battle_axe",
-                "stone_battle_axe", "copper_battle_axe", "iron_battle_axe",
-                "diamond_battle_axe", "netherite_battle_axe" -> true;
+        String id = itemId.toLowerCase(Locale.ROOT);
+        return switch (id) {
+            case "minecraft:wooden_axe", "minecraft:golden_axe", "minecraft:stone_axe",
+                "minecraft:copper_axe", "minecraft:iron_axe", "minecraft:diamond_axe",
+                "minecraft:netherite_axe", "cc:wooden_battle_axe", "cc:golden_battle_axe",
+                "cc:stone_battle_axe", "cc:copper_battle_axe", "cc:iron_battle_axe",
+                "cc:diamond_battle_axe", "cc:netherite_battle_axe" -> true;
             default -> false;
         };
     }
