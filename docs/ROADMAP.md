@@ -1,47 +1,62 @@
 # Core Craft Java Port — Roadmap
 
-The earlier stage notes marked phases 1-50 complete. That status was not accurate: the repository was a skeleton, Forge could not build, and NeoForge did not register content.
+## Current baseline
 
-## Done in the buildable vertical slice
-- Forge 1.20.1 and NeoForge 1.21.1 produce loadable jars.
-- Sample blocks, creative tab, portal particles, soldiers, and custom villagers register and load.
-- AzureLib 3.2 renderer path is wired for animated_soldier.
-- Fancy Tab Sections is optional and isolated.
-- FTB Quests is optional because no quest API is called yet.
+- Forge 1.20.1 (Java 17) and NeoForge 1.21.1 (Java 21) both build.
+- CI runs importer tests, loader self-tests, packaged-resource checks, and headless client launches that load a single-player world.
+- The original Core Craft 1.2.10 BP/RP archive parts and Ambience 1.0.2 add-on are present in the repository and are reconstructed/validated in CI.
+- The port has imported 672 blocks, 664 items, 281 cataloged entities, and the source recipe/texture data.
 
-## Still missing
-- Original Bedrock BP/RP and main.js are not in the repository, so the full 657 / 654 / 267 content set cannot be generated from source.
-- Converted Bedrock models, textures, sounds, structures, and trade tables.
-- FTB Quests chapter content.
-- Gameplay parity for scripted survival systems.
+## Completed implementation waves
 
-## Wave 2 (systems, importer, tests)
-- Bedrock BP/RP ingestion and generator pipeline: `tools/import_bedrock_pack.py` with unittest suite.
-- Persistent dimension-scoped portals (SavedData), per-entity cooldowns, safe destination checks.
-- `CoreCraftConfig` JSON config with clamping.
-- Soldier guard/patrol/retaliation AI with configurable combat stats.
-- Data-driven villager trades with fallback defaults.
-- Vanilla advancements on both loaders and reflection-safe optional FTB Quests bridge.
-- Deterministic `selfTest` Gradle task on both loaders.
-- Repository docs: architecture, Bedrock import, contributing, security, editorconfig, MR template.
+### Content and gameplay foundation
+- Deterministic Bedrock BP/RP importer with archive validation and regression tests.
+- Persistent dimension-scoped portals, cooldowns and safe destination checks.
+- Clamped JSON configuration.
+- Soldier recruitment, guard/patrol/retaliation, armor pickup and goat-horn rally.
+- Data-driven villager trades, quests, Ruby currency, Quest Master, Ruby Market and `/corecraft` commands.
+- Secondary attacks for imported melee weapons.
+- Bulk block/item registration and converted recipes on both loaders.
 
-## Wave 5 (Bedrock content ingestion, bulk registration, controls)
-- Imported v1.2.10 + v1.0.2 addon: 672 blocks, 664 items, 281 entities cataloged, 1,110 textures, 734/763 recipes.
-- Bulk block/item registration from bundled `data/corecraft/identifiers.json` on both loaders.
-- Recruitment changed to Sneak + Attack (left-click); right-click stays for trading.
-- Hold Right-Click secondary attacks for 29 imported weapons.
+### Entity registration and source profiles
+- All 281 catalog entity IDs are registered.
+- Source-derived dimensions, categories, health and attack attributes are used for transitional generic entities.
+- Nine soldier variants and the advanced villager variants use dedicated Java classes; unresolved or unsupported entities retain explicit safe fallbacks.
+- One source-defined slingshot projectile is now being promoted from the generic fallback to a dedicated projectile implementation.
 
-## Next
-- Entity registration and AzureLib models for the 281 cataloged Bedrock entities.
-- Bedrock geometry to Java block models for custom-geometry furniture (currently rendered as cubes, crosses for plants).
-- Loot table conversion (Bedrock loot tables are kept verbatim only), structures/worldgen, and script-driven block interactions.
+### Source-derived entity assets
+- 68 AzureLib geometry resources and 116 default entity PNG textures are exported from the original resource pack.
+- 252 entities have default model/texture mappings.
+- 71 Bedrock animation files are preserved and indexed; direct aliases and source-gated automatic states are connected to AzureLib.
+- Unresolved model, texture and client-definition references remain explicit rather than being replaced with guessed assets.
 
-## Wave 3 (soldier recruitment, armor pickup, goat horn rally)
-- Sneak + eligible non-legendary weapon converts an Advanced Villager into an Advanced Soldier.
-- Soldiers equip better dropped armor and drop the replaced piece.
-- Goat horn rallies nearby soldiers within `goatHornRallyRadius`.
+### Bedrock behavior audit
+- The schema-v2 entity index preserves root component values, native component-group payloads, event definitions, spawn rules and client references.
+- The verified main-pack audit contains 279 behavior definitions; 237 entities have component groups and 245 have events.
+- Event action-node counts and separate root/group component frequencies are generated for source-driven conversion.
 
-## Wave 4 (quests, Quest Master, Rubies, Ruby Market, /corecraft)
-- 4x5 data-driven quests with world-saved per-player progress.
-- Ruby currency, Quest Master turn-in and Ruby Market.
-- /corecraft status, quests, portals, reload commands.
+## In progress
+
+- Source-mapped soldier combat: ranged attack selection for vanilla bows and the Core Craft slingshot variants, plus a dedicated bouncing slingshot projectile.
+- Further conversion of Bedrock component groups/events into runtime entity state transitions.
+
+## Remaining work
+
+1. **Entity AI and state transitions**
+   - Convert event actions such as add/remove component groups, triggers, sequences, randomization and properties.
+   - Implement filter semantics only where the Java runtime adapter supports the source tests; preserve diagnostics for unsupported filters/actions.
+   - Add dedicated AI for the remaining hostile, passive, utility and boss entities instead of relying on generic `PathfinderMob` fallback classes.
+2. **Projectile and vehicle parity**
+   - Replace generic registrations for the remaining projectile, boat, seat, marker and utility entities with correct Java entity/vehicle types.
+   - Map source damage, gravity, bounce, collision, knockback and owner behavior.
+3. **Rendering parity**
+   - Execute render-controller conditions, Molang expressions, geometry/texture variants and animation-controller transitions.
+   - Inspect representative entity models and animations in a real Minecraft client; headless boot tests do not prove visual correctness.
+4. **World and block parity**
+   - Convert custom Bedrock block geometry, block interactions, loot tables (510 source tables are preserved), structures and world generation.
+5. **Gameplay systems**
+   - Finish source-backed villager trade tables, scripted survival systems, sound/particle timelines and optional FTB Quests chapter content.
+
+## Validation policy
+
+A feature is considered ready to merge only after both loader builds and self-tests pass. Client boot/world-load checks are required for changes that affect registration, rendering or runtime startup. These checks are not substitutes for in-game visual and gameplay inspection.
