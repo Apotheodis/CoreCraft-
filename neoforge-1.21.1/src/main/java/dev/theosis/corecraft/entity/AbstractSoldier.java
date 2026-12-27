@@ -451,6 +451,8 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
         this.shieldBlockDurationTicks = Math.max(0, tag.getInt("CoreCraftShieldBlockDurationTicks"));
         this.shieldOriginalMovementSpeed = tag.contains("CoreCraftShieldOriginalMovementSpeed")
             ? tag.getDouble("CoreCraftShieldOriginalMovementSpeed") : Double.NaN;
+        // Re-apply configured baseline attributes before restoring the saved shield slowdown.
+        applyConfiguredStats();
         if (this.shieldBlocking) {
             AttributeInstance movement = this.getAttribute(Attributes.MOVEMENT_SPEED);
             if (Double.isFinite(this.shieldOriginalMovementSpeed) && movement != null) {
@@ -460,6 +462,5 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
                 this.shieldOriginalMovementSpeed = Double.NaN;
             }
         }
-        applyConfiguredStats();
     }
 }
