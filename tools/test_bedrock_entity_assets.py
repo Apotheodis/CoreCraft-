@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import struct
 import sys
 import tempfile
 import unittest
@@ -54,6 +55,17 @@ class BedrockEntityAssetExportTests(unittest.TestCase):
             second, version = index["geometry.cc.second"]
             self.assertEqual(version, "1.12.0")
             self.assertEqual(second["bones"][0]["cubes"][0]["size"], [8, 12, 4])
+
+    def test_png_signature_and_ihdr_dimensions_are_validated(self):
+        with tempfile.TemporaryDirectory() as temp:
+            valid = Path(temp) / "valid.png"
+            valid.write_bytes(
+                b"\\x89PNG\\r\\n\\x1a\\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", 64, 32)
+            )
+            invalid = Path(temp) / "invalid.png"
+            invalid.write_bytes(b"not a png file at all")
+            self.assertEqual(exporter.png_dimensions(valid), (64, 32))
+            self.assertIsNone(exporter.png_dimensions(invalid))
 
     def test_texture_resolution_rejects_parent_traversal(self):
         with tempfile.TemporaryDirectory() as temp:
