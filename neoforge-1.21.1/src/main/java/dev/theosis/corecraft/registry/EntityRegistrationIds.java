@@ -12,7 +12,13 @@ public final class EntityRegistrationIds {
         "advanced_mesa_villager",
         "animated_soldier",
         "quest_master",
-        "slingshot_projectile"
+        "slingshot_projectile",
+        "end_spirit",
+        "fire_spirit",
+        "ice_spirit",
+        "lightning_spirit",
+        "poison_spirit",
+        "soul_spirit"
     };
 
     public static final String[] GENERATED = {
@@ -96,7 +102,6 @@ public final class EntityRegistrationIds {
         "end_spider",
         "end_spire_boat",
         "end_spire_chest_boat",
-        "end_spirit",
         "end_stone_slingshot_projectile",
         "end_vault",
         "end_zombie",
@@ -141,7 +146,6 @@ public final class EntityRegistrationIds {
         "fire_bolt",
         "fire_skeleton",
         "fire_spider",
-        "fire_spirit",
         "fire_web_projectile",
         "fire_zombie",
         "fishing_1_1_quest_npc",
@@ -183,7 +187,6 @@ public final class EntityRegistrationIds {
         "ice_rock_projectile",
         "ice_skeleton",
         "ice_spider",
-        "ice_spirit",
         "ice_web_projectile",
         "ice_zombie",
         "infected_rift_runner",
@@ -193,7 +196,6 @@ public final class EntityRegistrationIds {
         "lightning_astral",
         "lightning_skeleton",
         "lightning_spider",
-        "lightning_spirit",
         "lightning_zombie",
         "market_stand_marker",
         "meerkat",
@@ -242,7 +244,6 @@ public final class EntityRegistrationIds {
         "poison_astral",
         "poison_skeleton",
         "poison_spider",
-        "poison_spirit",
         "poison_zombie",
         "quest_master_adventure",
         "quest_master_farming",
@@ -268,7 +269,6 @@ public final class EntityRegistrationIds {
         "soul_astral",
         "soul_skeleton",
         "soul_spider",
-        "soul_spirit",
         "soul_zombie",
         "spear_illager",
         "summon",

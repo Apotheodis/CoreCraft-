@@ -7,6 +7,7 @@ import dev.theosis.corecraft.entity.CoreCraftEntity;
 import dev.theosis.corecraft.entity.CoreCraftEntityProfiles;
 import dev.theosis.corecraft.entity.QuestMasterEntity;
 import dev.theosis.corecraft.entity.SlingshotProjectile;
+import dev.theosis.corecraft.entity.SpiritMob;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraftforge.registries.DeferredRegister;
@@ -34,6 +35,36 @@ public final class EntityRegistry {
 
     public static final RegistryObject<EntityType<SlingshotProjectile>> SLINGSHOT_PROJECTILE = ENTITIES.register("slingshot_projectile",
         () -> EntityType.Builder.<SlingshotProjectile>of(SlingshotProjectile::new, MobCategory.MISC).sized(0.25F, 0.25F).clientTrackingRange(4).updateInterval(10).build("slingshot_projectile"));
+
+    public static final RegistryObject<EntityType<SpiritMob>> END_SPIRIT = ENTITIES.register("end_spirit",
+        () -> EntityType.Builder.<SpiritMob>of(SpiritMob::new, CoreCraftEntityProfiles.mobCategory("end_spirit"))
+            .sized(CoreCraftEntityProfiles.width("end_spirit"), CoreCraftEntityProfiles.height("end_spirit"))
+            .clientTrackingRange(10).build("end_spirit"));
+
+    public static final RegistryObject<EntityType<SpiritMob>> FIRE_SPIRIT = ENTITIES.register("fire_spirit",
+        () -> EntityType.Builder.<SpiritMob>of(SpiritMob::new, CoreCraftEntityProfiles.mobCategory("fire_spirit")).fireImmune()
+            .sized(CoreCraftEntityProfiles.width("fire_spirit"), CoreCraftEntityProfiles.height("fire_spirit"))
+            .clientTrackingRange(10).build("fire_spirit"));
+
+    public static final RegistryObject<EntityType<SpiritMob>> ICE_SPIRIT = ENTITIES.register("ice_spirit",
+        () -> EntityType.Builder.<SpiritMob>of(SpiritMob::new, CoreCraftEntityProfiles.mobCategory("ice_spirit"))
+            .sized(CoreCraftEntityProfiles.width("ice_spirit"), CoreCraftEntityProfiles.height("ice_spirit"))
+            .clientTrackingRange(10).build("ice_spirit"));
+
+    public static final RegistryObject<EntityType<SpiritMob>> LIGHTNING_SPIRIT = ENTITIES.register("lightning_spirit",
+        () -> EntityType.Builder.<SpiritMob>of(SpiritMob::new, CoreCraftEntityProfiles.mobCategory("lightning_spirit")).fireImmune()
+            .sized(CoreCraftEntityProfiles.width("lightning_spirit"), CoreCraftEntityProfiles.height("lightning_spirit"))
+            .clientTrackingRange(10).build("lightning_spirit"));
+
+    public static final RegistryObject<EntityType<SpiritMob>> POISON_SPIRIT = ENTITIES.register("poison_spirit",
+        () -> EntityType.Builder.<SpiritMob>of(SpiritMob::new, CoreCraftEntityProfiles.mobCategory("poison_spirit"))
+            .sized(CoreCraftEntityProfiles.width("poison_spirit"), CoreCraftEntityProfiles.height("poison_spirit"))
+            .clientTrackingRange(10).build("poison_spirit"));
+
+    public static final RegistryObject<EntityType<SpiritMob>> SOUL_SPIRIT = ENTITIES.register("soul_spirit",
+        () -> EntityType.Builder.<SpiritMob>of(SpiritMob::new, CoreCraftEntityProfiles.mobCategory("soul_spirit"))
+            .sized(CoreCraftEntityProfiles.width("soul_spirit"), CoreCraftEntityProfiles.height("soul_spirit"))
+            .clientTrackingRange(10).build("soul_spirit"));
 
     // Generated entity registrations for the cataloged Bedrock entities (Wave 6).
     // Specials keep their dedicated classes; advanced soldiers/villagers map to theirs;
@@ -131,7 +162,6 @@ public final class EntityRegistry {
         out.add(ENTITIES.register("end_spider", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("end_spider")).sized(CoreCraftEntityProfiles.width("end_spider"), CoreCraftEntityProfiles.height("end_spider")).clientTrackingRange(10).build("end_spider")));
         out.add(ENTITIES.register("end_spire_boat", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("end_spire_boat")).sized(CoreCraftEntityProfiles.width("end_spire_boat"), CoreCraftEntityProfiles.height("end_spire_boat")).clientTrackingRange(10).build("end_spire_boat")));
         out.add(ENTITIES.register("end_spire_chest_boat", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("end_spire_chest_boat")).sized(CoreCraftEntityProfiles.width("end_spire_chest_boat"), CoreCraftEntityProfiles.height("end_spire_chest_boat")).clientTrackingRange(10).build("end_spire_chest_boat")));
-        out.add(ENTITIES.register("end_spirit", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("end_spirit")).sized(CoreCraftEntityProfiles.width("end_spirit"), CoreCraftEntityProfiles.height("end_spirit")).clientTrackingRange(10).build("end_spirit")));
         out.add(ENTITIES.register("end_stone_slingshot_projectile", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("end_stone_slingshot_projectile")).sized(CoreCraftEntityProfiles.width("end_stone_slingshot_projectile"), CoreCraftEntityProfiles.height("end_stone_slingshot_projectile")).clientTrackingRange(10).build("end_stone_slingshot_projectile")));
         out.add(ENTITIES.register("end_vault", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("end_vault")).sized(CoreCraftEntityProfiles.width("end_vault"), CoreCraftEntityProfiles.height("end_vault")).clientTrackingRange(10).build("end_vault")));
         out.add(ENTITIES.register("end_zombie", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("end_zombie")).sized(CoreCraftEntityProfiles.width("end_zombie"), CoreCraftEntityProfiles.height("end_zombie")).clientTrackingRange(10).build("end_zombie")));
@@ -176,7 +206,6 @@ public final class EntityRegistry {
         out.add(ENTITIES.register("fire_bolt", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("fire_bolt")).sized(CoreCraftEntityProfiles.width("fire_bolt"), CoreCraftEntityProfiles.height("fire_bolt")).clientTrackingRange(10).build("fire_bolt")));
         out.add(ENTITIES.register("fire_skeleton", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("fire_skeleton")).sized(CoreCraftEntityProfiles.width("fire_skeleton"), CoreCraftEntityProfiles.height("fire_skeleton")).clientTrackingRange(10).build("fire_skeleton")));
         out.add(ENTITIES.register("fire_spider", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("fire_spider")).sized(CoreCraftEntityProfiles.width("fire_spider"), CoreCraftEntityProfiles.height("fire_spider")).clientTrackingRange(10).build("fire_spider")));
-        out.add(ENTITIES.register("fire_spirit", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("fire_spirit")).sized(CoreCraftEntityProfiles.width("fire_spirit"), CoreCraftEntityProfiles.height("fire_spirit")).clientTrackingRange(10).build("fire_spirit")));
         out.add(ENTITIES.register("fire_web_projectile", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("fire_web_projectile")).sized(CoreCraftEntityProfiles.width("fire_web_projectile"), CoreCraftEntityProfiles.height("fire_web_projectile")).clientTrackingRange(10).build("fire_web_projectile")));
         out.add(ENTITIES.register("fire_zombie", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("fire_zombie")).sized(CoreCraftEntityProfiles.width("fire_zombie"), CoreCraftEntityProfiles.height("fire_zombie")).clientTrackingRange(10).build("fire_zombie")));
         out.add(ENTITIES.register("fishing_1_1_quest_npc", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("fishing_1_1_quest_npc")).sized(CoreCraftEntityProfiles.width("fishing_1_1_quest_npc"), CoreCraftEntityProfiles.height("fishing_1_1_quest_npc")).clientTrackingRange(10).build("fishing_1_1_quest_npc")));
@@ -218,7 +247,6 @@ public final class EntityRegistry {
         out.add(ENTITIES.register("ice_rock_projectile", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("ice_rock_projectile")).sized(CoreCraftEntityProfiles.width("ice_rock_projectile"), CoreCraftEntityProfiles.height("ice_rock_projectile")).clientTrackingRange(10).build("ice_rock_projectile")));
         out.add(ENTITIES.register("ice_skeleton", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("ice_skeleton")).sized(CoreCraftEntityProfiles.width("ice_skeleton"), CoreCraftEntityProfiles.height("ice_skeleton")).clientTrackingRange(10).build("ice_skeleton")));
         out.add(ENTITIES.register("ice_spider", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("ice_spider")).sized(CoreCraftEntityProfiles.width("ice_spider"), CoreCraftEntityProfiles.height("ice_spider")).clientTrackingRange(10).build("ice_spider")));
-        out.add(ENTITIES.register("ice_spirit", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("ice_spirit")).sized(CoreCraftEntityProfiles.width("ice_spirit"), CoreCraftEntityProfiles.height("ice_spirit")).clientTrackingRange(10).build("ice_spirit")));
         out.add(ENTITIES.register("ice_web_projectile", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("ice_web_projectile")).sized(CoreCraftEntityProfiles.width("ice_web_projectile"), CoreCraftEntityProfiles.height("ice_web_projectile")).clientTrackingRange(10).build("ice_web_projectile")));
         out.add(ENTITIES.register("ice_zombie", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("ice_zombie")).sized(CoreCraftEntityProfiles.width("ice_zombie"), CoreCraftEntityProfiles.height("ice_zombie")).clientTrackingRange(10).build("ice_zombie")));
         out.add(ENTITIES.register("infected_rift_runner", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("infected_rift_runner")).sized(CoreCraftEntityProfiles.width("infected_rift_runner"), CoreCraftEntityProfiles.height("infected_rift_runner")).clientTrackingRange(10).build("infected_rift_runner")));
@@ -228,7 +256,6 @@ public final class EntityRegistry {
         out.add(ENTITIES.register("lightning_astral", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("lightning_astral")).sized(CoreCraftEntityProfiles.width("lightning_astral"), CoreCraftEntityProfiles.height("lightning_astral")).clientTrackingRange(10).build("lightning_astral")));
         out.add(ENTITIES.register("lightning_skeleton", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("lightning_skeleton")).sized(CoreCraftEntityProfiles.width("lightning_skeleton"), CoreCraftEntityProfiles.height("lightning_skeleton")).clientTrackingRange(10).build("lightning_skeleton")));
         out.add(ENTITIES.register("lightning_spider", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("lightning_spider")).sized(CoreCraftEntityProfiles.width("lightning_spider"), CoreCraftEntityProfiles.height("lightning_spider")).clientTrackingRange(10).build("lightning_spider")));
-        out.add(ENTITIES.register("lightning_spirit", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("lightning_spirit")).sized(CoreCraftEntityProfiles.width("lightning_spirit"), CoreCraftEntityProfiles.height("lightning_spirit")).clientTrackingRange(10).build("lightning_spirit")));
         out.add(ENTITIES.register("lightning_zombie", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("lightning_zombie")).sized(CoreCraftEntityProfiles.width("lightning_zombie"), CoreCraftEntityProfiles.height("lightning_zombie")).clientTrackingRange(10).build("lightning_zombie")));
         out.add(ENTITIES.register("market_stand_marker", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("market_stand_marker")).sized(CoreCraftEntityProfiles.width("market_stand_marker"), CoreCraftEntityProfiles.height("market_stand_marker")).clientTrackingRange(10).build("market_stand_marker")));
         out.add(ENTITIES.register("meerkat", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("meerkat")).sized(CoreCraftEntityProfiles.width("meerkat"), CoreCraftEntityProfiles.height("meerkat")).clientTrackingRange(10).build("meerkat")));
@@ -277,7 +304,6 @@ public final class EntityRegistry {
         out.add(ENTITIES.register("poison_astral", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("poison_astral")).sized(CoreCraftEntityProfiles.width("poison_astral"), CoreCraftEntityProfiles.height("poison_astral")).clientTrackingRange(10).build("poison_astral")));
         out.add(ENTITIES.register("poison_skeleton", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("poison_skeleton")).sized(CoreCraftEntityProfiles.width("poison_skeleton"), CoreCraftEntityProfiles.height("poison_skeleton")).clientTrackingRange(10).build("poison_skeleton")));
         out.add(ENTITIES.register("poison_spider", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("poison_spider")).sized(CoreCraftEntityProfiles.width("poison_spider"), CoreCraftEntityProfiles.height("poison_spider")).clientTrackingRange(10).build("poison_spider")));
-        out.add(ENTITIES.register("poison_spirit", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("poison_spirit")).sized(CoreCraftEntityProfiles.width("poison_spirit"), CoreCraftEntityProfiles.height("poison_spirit")).clientTrackingRange(10).build("poison_spirit")));
         out.add(ENTITIES.register("poison_zombie", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("poison_zombie")).sized(CoreCraftEntityProfiles.width("poison_zombie"), CoreCraftEntityProfiles.height("poison_zombie")).clientTrackingRange(10).build("poison_zombie")));
         out.add(ENTITIES.register("quest_master_adventure", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("quest_master_adventure")).sized(CoreCraftEntityProfiles.width("quest_master_adventure"), CoreCraftEntityProfiles.height("quest_master_adventure")).clientTrackingRange(10).build("quest_master_adventure")));
         out.add(ENTITIES.register("quest_master_farming", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("quest_master_farming")).sized(CoreCraftEntityProfiles.width("quest_master_farming"), CoreCraftEntityProfiles.height("quest_master_farming")).clientTrackingRange(10).build("quest_master_farming")));
@@ -303,7 +329,6 @@ public final class EntityRegistry {
         out.add(ENTITIES.register("soul_astral", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("soul_astral")).sized(CoreCraftEntityProfiles.width("soul_astral"), CoreCraftEntityProfiles.height("soul_astral")).clientTrackingRange(10).build("soul_astral")));
         out.add(ENTITIES.register("soul_skeleton", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("soul_skeleton")).sized(CoreCraftEntityProfiles.width("soul_skeleton"), CoreCraftEntityProfiles.height("soul_skeleton")).clientTrackingRange(10).build("soul_skeleton")));
         out.add(ENTITIES.register("soul_spider", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("soul_spider")).sized(CoreCraftEntityProfiles.width("soul_spider"), CoreCraftEntityProfiles.height("soul_spider")).clientTrackingRange(10).build("soul_spider")));
-        out.add(ENTITIES.register("soul_spirit", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("soul_spirit")).sized(CoreCraftEntityProfiles.width("soul_spirit"), CoreCraftEntityProfiles.height("soul_spirit")).clientTrackingRange(10).build("soul_spirit")));
         out.add(ENTITIES.register("soul_zombie", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("soul_zombie")).sized(CoreCraftEntityProfiles.width("soul_zombie"), CoreCraftEntityProfiles.height("soul_zombie")).clientTrackingRange(10).build("soul_zombie")));
         out.add(ENTITIES.register("spear_illager", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("spear_illager")).sized(CoreCraftEntityProfiles.width("spear_illager"), CoreCraftEntityProfiles.height("spear_illager")).clientTrackingRange(10).build("spear_illager")));
         out.add(ENTITIES.register("summon", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("summon")).sized(CoreCraftEntityProfiles.width("summon"), CoreCraftEntityProfiles.height("summon")).clientTrackingRange(10).build("summon")));

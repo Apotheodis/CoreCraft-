@@ -5,6 +5,7 @@ import com.google.gson.JsonParser;
 import java.util.Collections;
 import dev.theosis.corecraft.config.CoreCraftConfig;
 import dev.theosis.corecraft.entity.CoreCraftEntityProfiles;
+import dev.theosis.corecraft.entity.SpiritMob;
 import dev.theosis.corecraft.data.ContentCatalog;
 import dev.theosis.corecraft.data.IdentifiersSchema;
 import dev.theosis.corecraft.registry.EntityRegistrationIds;
@@ -540,6 +541,17 @@ public final class SelfTest {
             && golem.maxHealth() == 100.0D
             && golem.attackDamage() == 14.0D, "iron golem profile preserves source dimensions and combat stats");
 
+        boolean spiritProfilesValid = true;
+        for (String spiritId : new String[] {"end_spirit", "fire_spirit", "ice_spirit", "lightning_spirit", "poison_spirit", "soul_spirit"}) {
+            CoreCraftEntityProfiles.Profile spirit = CoreCraftEntityProfiles.get(spiritId);
+            spiritProfilesValid &= spirit.category().name().equals("CREATURE")
+                && Math.abs(spirit.width() - 0.35F) < 0.001F
+                && Math.abs(spirit.height() - 0.6F) < 0.001F
+                && spirit.maxHealth() == 15.0D
+                && spirit.attackDamage() == 0.0D;
+        }
+        check(spiritProfilesValid, "all six spirit profiles preserve source dimensions, creature category, health, and zero attack damage");
+
         CoreCraftEntityProfiles.Profile boat = CoreCraftEntityProfiles.get("cactus_boat");
         check(boat.category().name().equals("MISC")
             && Math.abs(boat.width() - 1.4F) < 0.001F
@@ -567,6 +579,11 @@ public final class SelfTest {
             check(entities != null && entities.size() >= 100,
                 "at least 100 Bedrock entity renderer mappings exported");
             if (entities == null) return;
+            boolean spiritMappingsPresent = true;
+            for (String spiritId : new String[] {"end_spirit", "fire_spirit", "ice_spirit", "lightning_spirit", "poison_spirit", "soul_spirit"}) {
+                spiritMappingsPresent &= entities.has(spiritId);
+            }
+            check(spiritMappingsPresent, "all six source spirit geometry and texture mappings are exported");
 
             boolean resourcesPresent = true;
             int modelAndTextureResources = 0;
@@ -615,8 +632,26 @@ public final class SelfTest {
         java.util.Set<String> fields = new java.util.HashSet<>(java.util.Arrays.asList(EntityRegistrationIds.FIELDS));
         java.util.Set<String> gen = new java.util.HashSet<>(java.util.Arrays.asList(EntityRegistrationIds.GENERATED));
         check(catalog.size() == 281, "entity catalog has 281 unique ids (got " + catalog.size() + ")");
-        check(gen.size() == 277, "generated entity registrations = 277 (got " + gen.size() + ")");
+        check(gen.size() == 271, "generated entity registrations = 271 (got " + gen.size() + ")");
         check(Collections.disjoint(gen, fields), "generated ids do not overlap dedicated fields");
+        boolean dedicatedSpirits = true;
+        for (String spiritId : new String[] {"end_spirit", "fire_spirit", "ice_spirit", "lightning_spirit", "poison_spirit", "soul_spirit"}) {
+            dedicatedSpirits &= fields.contains(spiritId) && !gen.contains(spiritId);
+        }
+        check(dedicatedSpirits, "all six source spirits use dedicated registrations rather than generic fallbacks");
+        check(SpiritMob.BASE_HEALTH == 15.0D
+            && SpiritMob.BASE_MOVEMENT_SPEED == 0.1D
+            && SpiritMob.BASE_FLYING_SPEED == 0.1D
+            && SpiritMob.BASE_FOLLOW_RANGE == 1024.0D,
+            "shared spirit class preserves source health, movement, flying speed, and follow range");
+        check(SpiritMob.HOVER_INTERVAL_TICKS == 1
+            && SpiritMob.HOVER_XZ_DISTANCE == 8
+            && SpiritMob.HOVER_Y_DISTANCE == 8
+            && SpiritMob.MIN_HOVER_HEIGHT == 1
+            && SpiritMob.MAX_HOVER_HEIGHT == 4
+            && SpiritMob.HOVER_Y_OFFSET == -1
+            && SpiritMob.AVOID_WATER,
+            "shared spirit hover goal preserves source interval, search bounds, vertical bias, and water avoidance");
         java.util.Set<String> registered = new java.util.HashSet<>(gen); registered.addAll(fields);
         check(catalog.stream().allMatch(registered::contains), "every catalog entity is registered (fields + generated)");
         check(registered.size() == gen.size() + fields.size(), "no duplicate registrations");

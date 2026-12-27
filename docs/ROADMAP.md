@@ -23,6 +23,7 @@
 - Source-derived dimensions, categories, health and attack attributes are used for transitional generic entities.
 - Nine soldier variants and the advanced villager variants use dedicated Java classes; unresolved or unsupported entities retain explicit safe fallbacks.
 - Dedicated slingshot projectile registration, renderer, source-mapped launch behavior, impact damage, and bounded block bounce are implemented on both loaders.
+- Six source-defined spirit variants share a dedicated hover-AI class, with source-profiled attributes, no-gravity flight navigation, panic/look goals, bounded random hovering, per-entity render mappings, and Fire/Lightning immunity preserved on both loaders.
 
 ### Source-derived entity assets
 - 68 AzureLib geometry resources and 116 default entity PNG textures are exported from the original resource pack.
@@ -38,7 +39,7 @@
 ## In progress
 
 - In-game parity validation of soldier ranged combat, projectile bounce/collision, and behavior across both loaders.
-- Further conversion of Bedrock component groups/events into runtime entity state transitions.
+- Further conversion of Bedrock component groups/events into runtime entity state transitions; `soul_spirit` is the first dedicated hover-AI slice.
 
 ## Remaining work
 
