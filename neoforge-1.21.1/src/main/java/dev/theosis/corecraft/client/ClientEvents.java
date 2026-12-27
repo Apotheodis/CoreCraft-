@@ -44,6 +44,7 @@ public final class ClientEvents {
         }
         event.registerEntityRenderer(EntityRegistry.QUEST_MASTER.get(), QuestMasterRenderer::new);
         event.registerEntityRenderer(EntityRegistry.SLINGSHOT_PROJECTILE.get(), ThrownItemRenderer::new);
+        event.registerEntityRenderer(EntityRegistry.SOUL_SPIRIT.get(), ctx -> new BedrockEntityRenderer<>(ctx, "soul_spirit"));
 
         for (var e : EntityRegistry.GENERATED_SOLDIERS) {
             if (BedrockEntityAssets.contains(e.getId().getPath())) {
