@@ -102,7 +102,12 @@ def build_geometry_index(resource_root: Path) -> dict[str, tuple[dict[str, Any],
 def animation_reference(value: Any) -> str | None:
     """Read a direct Bedrock animation identifier without evaluating Molang/controller references."""
     if isinstance(value, str):
-        return value
+        reference = value.strip()
+        if reference.lstrip("!").startswith(("query.", "variable.", "math.", "temp.", "context.")):
+            return None
+        if any(operator in reference for operator in (" ", ">", "<", "==", "!=", "&&", "||")):
+            return None
+        return reference
     if isinstance(value, dict):
         for key in ("default", "animation", "value"):
             if isinstance(value.get(key), str):
