@@ -38,6 +38,7 @@
 ## In progress
 
 - In-game parity validation of soldier ranged combat, projectile bounce/collision, and behavior across both loaders.
+- Source-mapped swordsman shield cycle: 1–2 second trigger delay, 1–3 second block duration, reduced movement speed, source-listed projectile reflection, and axe-triggered unblock.
 - Further conversion of Bedrock component groups/events into runtime entity state transitions.
 
 ## Remaining work
