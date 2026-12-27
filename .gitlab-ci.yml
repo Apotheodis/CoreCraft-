@@ -34,7 +34,13 @@ build-neoforge:
   script:
     - cd neoforge-1.21.1
     - ./gradlew clean build --no-daemon --stacktrace
+    - mkdir -p run
+    - echo "eula=true" > run/eula.txt
+    - timeout 580 ./gradlew runServer --no-daemon > smoke.log 2>&1
+    - grep -E "Done \\([0-9]+\\.[0-9]+s\\)|Started .* on" smoke.log
+    - "! grep -E 'ERROR|Exception in' smoke.log"
   artifacts:
     paths:
       - neoforge-1.21.1/build/libs/*.jar
     expire_in: 1 week
+
