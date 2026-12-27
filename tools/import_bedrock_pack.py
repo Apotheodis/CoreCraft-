@@ -936,7 +936,11 @@ def _import(bps: list[Path], rps: list[Path], out: Path, install: bool = False) 
                 "source": f.relative_to(rp).as_posix(),
                 "pack_index": rp_index,
             }
-        for folder in ("entity", "models", "animations", "render_controllers", "attachables", "textures/entity"):
+        # Preserve the entire RP texture tree: client entity definitions may
+        # reference textures under textures/cc, textures/entity, textures/items,
+        # or other pack-specific folders. Limiting this to textures/entity drops
+        # most Core Craft custom mob skins.
+        for folder in ("entity", "models", "animations", "render_controllers", "attachables", "textures"):
             base = rp / folder
             if base.is_dir():
                 for f in sorted(base.rglob("*")):
