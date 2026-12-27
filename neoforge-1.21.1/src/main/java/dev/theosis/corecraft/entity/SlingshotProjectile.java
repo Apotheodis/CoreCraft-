@@ -43,7 +43,7 @@ public final class SlingshotProjectile extends Snowball {
         DamageSource source = this.level().damageSources().thrown(this, this.getOwner());
         if (target instanceof LivingEntity living && living.hurt(source, IMPACT_DAMAGE)) {
             Vec3 motion = this.getDeltaMovement();
-            living.knockback(0.25D, motion.x, motion.z);
+            living.knockback(0.25D, -motion.x, -motion.z);
         }
         this.discard();
     }
