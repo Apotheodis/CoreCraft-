@@ -118,7 +118,13 @@ public final class SoldierRules {
         String path = itemId.toLowerCase(Locale.ROOT);
         int colon = path.indexOf(':');
         if (colon >= 0) path = path.substring(colon + 1);
-        return path.endsWith("_axe");
+        return switch (path) {
+            case "wooden_axe", "golden_axe", "stone_axe", "copper_axe", "iron_axe",
+                "diamond_axe", "netherite_axe", "wooden_battle_axe", "golden_battle_axe",
+                "stone_battle_axe", "copper_battle_axe", "iron_battle_axe",
+                "diamond_battle_axe", "netherite_battle_axe" -> true;
+            default -> false;
+        };
     }
 
     /** Source minecraft:reflect_projectiles allowlist (plus Java registry aliases for equivalent entities). */
