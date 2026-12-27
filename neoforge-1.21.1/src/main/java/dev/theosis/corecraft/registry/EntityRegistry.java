@@ -7,6 +7,7 @@ import dev.theosis.corecraft.entity.CoreCraftEntity;
 import dev.theosis.corecraft.entity.CoreCraftEntityProfiles;
 import dev.theosis.corecraft.entity.QuestMasterEntity;
 import dev.theosis.corecraft.entity.SlingshotProjectile;
+import dev.theosis.corecraft.entity.SoulSpirit;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -34,6 +35,11 @@ public final class EntityRegistry {
 
     public static final DeferredHolder<EntityType<?>, EntityType<SlingshotProjectile>> SLINGSHOT_PROJECTILE = ENTITIES.register("slingshot_projectile",
         () -> EntityType.Builder.<SlingshotProjectile>of(SlingshotProjectile::new, MobCategory.MISC).sized(0.25F, 0.25F).clientTrackingRange(4).updateInterval(10).build("slingshot_projectile"));
+
+    public static final DeferredHolder<EntityType<?>, EntityType<SoulSpirit>> SOUL_SPIRIT = ENTITIES.register("soul_spirit",
+        () -> EntityType.Builder.<SoulSpirit>of(SoulSpirit::new, CoreCraftEntityProfiles.mobCategory("soul_spirit"))
+            .sized(CoreCraftEntityProfiles.width("soul_spirit"), CoreCraftEntityProfiles.height("soul_spirit"))
+            .clientTrackingRange(10).build("soul_spirit"));
 
     // Generated entity registrations for the cataloged Bedrock entities (Wave 6).
     public static final List<DeferredHolder<EntityType<?>, EntityType<AdvancedSoldier>>> GENERATED_SOLDIERS = registerGeneratedSoldiers();
@@ -301,7 +307,6 @@ public final class EntityRegistry {
         out.add(ENTITIES.register("soul_astral", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("soul_astral")).sized(CoreCraftEntityProfiles.width("soul_astral"), CoreCraftEntityProfiles.height("soul_astral")).clientTrackingRange(10).build("soul_astral")));
         out.add(ENTITIES.register("soul_skeleton", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("soul_skeleton")).sized(CoreCraftEntityProfiles.width("soul_skeleton"), CoreCraftEntityProfiles.height("soul_skeleton")).clientTrackingRange(10).build("soul_skeleton")));
         out.add(ENTITIES.register("soul_spider", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("soul_spider")).sized(CoreCraftEntityProfiles.width("soul_spider"), CoreCraftEntityProfiles.height("soul_spider")).clientTrackingRange(10).build("soul_spider")));
-        out.add(ENTITIES.register("soul_spirit", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("soul_spirit")).sized(CoreCraftEntityProfiles.width("soul_spirit"), CoreCraftEntityProfiles.height("soul_spirit")).clientTrackingRange(10).build("soul_spirit")));
         out.add(ENTITIES.register("soul_zombie", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("soul_zombie")).sized(CoreCraftEntityProfiles.width("soul_zombie"), CoreCraftEntityProfiles.height("soul_zombie")).clientTrackingRange(10).build("soul_zombie")));
         out.add(ENTITIES.register("spear_illager", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("spear_illager")).sized(CoreCraftEntityProfiles.width("spear_illager"), CoreCraftEntityProfiles.height("spear_illager")).clientTrackingRange(10).build("spear_illager")));
         out.add(ENTITIES.register("summon", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("summon")).sized(CoreCraftEntityProfiles.width("summon"), CoreCraftEntityProfiles.height("summon")).clientTrackingRange(10).build("summon")));
