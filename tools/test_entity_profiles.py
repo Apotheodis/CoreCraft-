@@ -165,7 +165,8 @@ class EntityProfileTest(unittest.TestCase):
             self.assertIn('if (!player.isShiftKeyDown())', item_class)
             self.assertIn('return super.use(level, player, hand);', item_class)
             self.assertIn('projectile.launchFrom(player)', item_class)
-            self.assertIn('EntityRegistry.THROWN_BANANA', entity_registry)
+            self.assertIn('THROWN_BANANA = ENTITIES.register("thrown_banana"', entity_registry)
+            self.assertIn('EntityRegistry.THROWN_BANANA.get()', item_class)
             self.assertIn('EntityRegistry.THROWN_BANANA.get(), ThrownItemRenderer::new', renderers)
 
     def test_both_loaders_use_profile_attributes_and_ship_loader(self):
