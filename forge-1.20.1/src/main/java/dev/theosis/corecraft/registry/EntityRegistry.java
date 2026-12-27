@@ -364,5 +364,19 @@ public final class EntityRegistry {
         return out;
     }
 
+    public static EntityType<? extends JavelinProjectile> javelinType(String itemId) {
+        return switch (itemId) {
+            case "copper_javelin" -> THROWN_COPPER_JAVELIN.get();
+            case "diamond_javelin" -> THROWN_DIAMOND_JAVELIN.get();
+            case "golden_javelin" -> THROWN_GOLD_JAVELIN.get();
+            case "iron_javelin" -> THROWN_IRON_JAVELIN.get();
+            case "netherite_javelin" -> THROWN_NETHERITE_JAVELIN.get();
+            case "poison_javelin" -> THROWN_POISON_JAVELIN.get();
+            case "stone_javelin" -> THROWN_STONE_JAVELIN.get();
+            case "wooden_javelin" -> THROWN_WOODEN_JAVELIN.get();
+            default -> throw new IllegalArgumentException("Unknown Core Craft javelin item: " + itemId);
+        };
+    }
+
     private EntityRegistry() {}
 }
