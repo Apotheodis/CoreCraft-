@@ -232,6 +232,9 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
 
             model_slug = resource_slug(geometry_id)
             texture_slug = resource_slug(texture_ref or texture_file.stem)
+            animation_aliases, animation_source_files, missing_animation_references, automatic_states = (
+                resolve_animation_references(description.get("animations", {}), animation_index)
+            )
             candidates.append({
                 "id": entity_id,
                 "geometry_id": geometry_id,
@@ -244,10 +247,10 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
                 "geometry_variants": description.get("geometry", {}),
                 "texture_variants": description.get("textures", {}),
                 "animation_references": description.get("animations", {}),
-                "animation_aliases": resolve_animation_references(description.get("animations", {}), animation_index)[0],
-                "animation_source_files": resolve_animation_references(description.get("animations", {}), animation_index)[1],
-                "missing_animation_references": resolve_animation_references(description.get("animations", {}), animation_index)[2],
-                "automatic_states": resolve_animation_references(description.get("animations", {}), animation_index)[3],
+                "animation_aliases": animation_aliases,
+                "animation_source_files": animation_source_files,
+                "missing_animation_references": missing_animation_references,
+                "automatic_states": automatic_states,
                 "script_animate": description.get("scripts", {}).get("animate", []) if isinstance(description.get("scripts", {}), dict) else [],
                 "render_controllers": description.get("render_controllers", []),
                 "texture_source": texture_file,
