@@ -500,6 +500,12 @@ public final class SelfTest {
         check(!WeaponRules.shouldRecruitOnAttack(false, true, true), "recruit: attack without sneak does not recruit");
         check(!WeaponRules.shouldRecruitOnAttack(true, true, false), "recruit: sneak attack without eligible weapon does not recruit");
         check(!WeaponRules.shouldRecruitOnAttack(true, false, true), "recruit: sneak attack on non-villager does not recruit");
+        check(SoldierRules.targetAcquisitionRange(24.0D, false) == 24.0D,
+            "soldier: melee target acquisition retains the configured 24-block follow range");
+        check(SoldierRules.targetAcquisitionRange(24.0D, true) == 30.0D,
+            "soldier: ranged target acquisition reaches the 30-block archer attack radius");
+        check(SoldierRules.targetAcquisitionRange(40.0D, true) == 40.0D,
+            "soldier: ranged target acquisition preserves higher modded follow-range values");
     }
 
 
