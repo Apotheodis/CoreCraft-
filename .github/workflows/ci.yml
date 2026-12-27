@@ -41,8 +41,14 @@ jobs:
           tools/import_bedrock_pack.py
           tools/import_repository_sources.py
           tools/generate_bedrock_entity_assets.py
+          tools/generate_entity_event_coverage.py
       - name: Reconstruct source archive parts and run importer
         run: python tools/import_repository_sources.py --out artifacts/corecraft-source-analysis
+      - name: Generate per-entity Bedrock event action coverage
+        run: >-
+          python tools/generate_entity_event_coverage.py
+          --index artifacts/corecraft-source-analysis/entity-source-index.json
+          --out artifacts/corecraft-source-analysis/entity-event-action-coverage.json
       - name: Export AzureLib entity geometry and textures
         run: >-
           python tools/generate_bedrock_entity_assets.py
@@ -100,10 +106,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "21"
           cache: gradle
           cache-dependency-path: neoforge-1.21.1/*.gradle*
       - name: Download compile dependencies
