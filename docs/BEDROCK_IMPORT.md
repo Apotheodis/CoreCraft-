@@ -49,7 +49,9 @@ Run the repository-source audit with:
 python3 tools/import_repository_sources.py --out artifacts/corecraft-source-analysis
 ```
 
-The audit imports both source archives into temporary directories, leaving tracked loader resources untouched. It writes `source-import-report.json`, per-pack coverage reports, and `entity-source-index.json`. GitHub Actions publishes these as the `corecraft-source-import-audit` workflow artifact. The entity index captures source behavior component keys, component groups, events, spawn rules, client render references, geometry bones/cubes, animation definitions, and render-controller file references.
+The audit imports both source archives into temporary directories, leaving tracked loader resources untouched. It writes `source-import-report.json`, per-pack coverage reports, and `entity-source-index.json`. GitHub Actions publishes these as the `corecraft-source-import-audit` workflow artifact. The version-2 entity index preserves exact root component values, component-group component payloads, event definitions, and per-entity event action counts alongside the source behavior component keys, spawn rules, client render references, geometry bones/cubes, animation definitions, and render-controller file references.
+
+The index exposes separate root-component and component-group component frequencies (entity counts) plus event action frequencies (action-node counts). This is important for behavior conversion: component groups often represent stateful roles or equipment variants, and events add/remove groups or trigger other transitions. Implementations should consume the group/event payloads, not infer these transitions from entity names or from component presence alone.
 
 ### Main-pack import baseline
 
