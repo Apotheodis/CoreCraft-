@@ -78,7 +78,14 @@ def inspect_zip(path: Path) -> dict[str, Any]:
                 raise ImportError_(f"{path.name}: CRC failure in {corrupt}")
             manifests = []
             nested_archives = []
+            extensions = Counter()
+            top_level_entries = set()
             for info in infos:
+                entry_name = info.filename.replace("\\", "/")
+                if entry_name:
+                    top_level_entries.add(entry_name.split("/", 1)[0])
+                suffix = Path(entry_name).suffix.lower() or "<none>"
+                extensions[suffix] += 1
                 entry = info.filename.replace("\\", "/")
                 if Path(entry).name.lower() == "manifest.json":
                     try:
@@ -100,6 +107,12 @@ def inspect_zip(path: Path) -> dict[str, Any]:
                 "zip_valid": True,
                 "entry_count": len(infos),
                 "uncompressed_size_bytes": uncompressed,
+                "top_level_entries": sorted(top_level_entries)[:500],
+                "entry_extensions": dict(extensions.most_common()),
+                "sample_entries": [
+                    {"name": info.filename, "size_bytes": info.file_size}
+                    for info in infos[:500]
+                ],
                 "manifest_count": len(manifests),
                 "manifests": manifests,
                 "nested_archives": nested_archives[:500],
@@ -316,6 +329,12 @@ def build_entity_index(import_root: Path, coverage: dict[str, Any]) -> dict[str,
 
 def run_one(name: str, source: Path, output_dir: Path) -> dict[str, Any]:
     archive = inspect_zip(source)
+    # Persist archive structure before importing, so a failed source detection
+    # still leaves actionable diagnostics in the CI artifact.
+    (output_dir / f"archive-{name}-inventory.json").write_text(
+        json.dumps(archive, indent=2, sort_keys=True, ensure_ascii=False) + "\\n",
+        encoding="utf-8",
+    )
     with tempfile.TemporaryDirectory(prefix=f"corecraft-{name}-import-") as temp:
         import_root = Path(temp) / "out"
         coverage = run_import([source], [], import_root, install=False)
