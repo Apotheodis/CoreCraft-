@@ -100,13 +100,12 @@ public final class JavelinProjectile extends ThrowableItemProjectile {
     @Override
     public void tick() {
         if (this.lodged) {
-            super.tick();
             return;
         }
 
         super.tick();
         // ThrowableProjectile applies 0.8 liquid drag; the source projectile specifies 1.0.
-        if (!this.level().isClientSide && this.isInWater() && !this.isNoPhysics()) {
+        if (!this.level().isClientSide && this.isInWater()) {
             this.setDeltaMovement(this.getDeltaMovement().scale(SOURCE_LIQUID_INERTIA / DEFAULT_THROWN_INERTIA));
         }
     }
@@ -189,7 +188,6 @@ public final class JavelinProjectile extends ThrowableItemProjectile {
         this.setPos(position);
         this.setDeltaMovement(Vec3.ZERO);
         this.setNoGravity(true);
-        this.setNoPhysics(true);
     }
 
     @Override
@@ -208,7 +206,6 @@ public final class JavelinProjectile extends ThrowableItemProjectile {
         if (this.lodged) {
             this.setDeltaMovement(Vec3.ZERO);
             this.setNoGravity(true);
-            this.setNoPhysics(true);
         }
     }
 }
