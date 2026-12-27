@@ -21,7 +21,7 @@ Port of the Core Craft (CCR) Bedrock add-on to Forge 1.20.1 and NeoForge 1.21.1.
 
 The entity rendering pipeline uses source-derived geometry and texture assets through AzureLib. Direct animation aliases and source-gated idle/walk/death states are wired; the full Bedrock Molang and render-controller condition systems are not yet implemented.
 
-Villager Soldier recruitment is **Sneak + Attack (left-click)** on an Advanced Villager while holding an eligible non-legendary weapon. Recruited soldiers with vanilla bows or Core Craft slingshots use ranged combat; other supported weapons use melee combat. Crossbows remain eligible for recruitment but are not yet mapped to the Bedrock archer groups. Core Craft melee weapons with secondary attacks fire them by **holding Right-Click** and releasing after 10 ticks.
+Villager Soldier recruitment is **Sneak + Attack (left-click)** on an Advanced Villager while holding an eligible non-legendary weapon. Recruited soldiers with vanilla bows or Core Craft slingshots use ranged combat; other supported weapons use melee combat. Crossbows remain eligible for recruitment but are not yet mapped to the Bedrock archer groups. Swordsmen with an offhand shield also use the source-based timed block cycle, including projectile reflection and axe countering. Core Craft melee weapons with secondary attacks fire them by **holding Right-Click** and releasing after 10 ticks.
 
 ## Build
 
