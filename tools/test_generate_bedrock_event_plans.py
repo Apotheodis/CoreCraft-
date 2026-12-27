@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Regression tests for the Bedrock entity event execution-plan compiler."""
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import generate_bedrock_event_plans as plans  # noqa: E402
+
+
+class BedrockEventPlanTests(unittest.TestCase):
+    def test_compiles_groups_events_and_nested_actions_losslessly(self):
+        source = {
+            "schema_version": 2,
+            "entities": [{
+                "bedrock_identifier": "cc:guard",
+                "java_id": "guard",
+                "behavior_file": "entities/guard.json",
+                "component_group_data": {"cc:angry": {"minecraft:damage": {"value": 4}}},
+                "event_data": {
+                    "on_angry": {
+                        "sequence": [
+                            {"remove": {"component_groups": ["cc:calm"]}},
+                            {"add": {"component_groups": ["cc:angry"]}},
+                            {"set_property": {"cc:anger": "1"}},
+                            {"play_sound": {"sound": "cc:roar"}},
+                        ]
+                    }
+                },
+            }],
+        }
+        plan = plans.build_plan(source)
+        self.assertEqual(plan["event_count"], 1)
+        self.assertEqual(plan["entities_with_events"], 1)
+        entity = plan["entities"][0]
+        self.assertEqual(entity["component_groups"][0]["name"], "cc:angry")
+        event = entity["events"][0]
+        self.assertEqual(event["name"], "on_angry")
+        children = event["action"]["children"]
+        self.assertEqual([node["operation"] for node in children], [
+            "remove", "add", "set_property", "play_sound"
+        ])
+        self.assertEqual(children[0]["support"], "runtime_candidate")
+        self.assertEqual(children[3]["support"], "adapter_required")
+        self.assertEqual(event["source"], source["entities"][0]["event_data"]["on_angry"])
+
+    def test_preserves_sequence_order_and_randomize_weights(self):
+        action = plans.compile_action({
+            "randomize": [
+                {"weight": 2, "sequence": [{"add": {"component_groups": ["a"]}}]},
+                {"weight": 5, "trigger": "cc:other"},
+            ]
+        })
+        branches = action["branches"]
+        self.assertEqual([branch["weight"] for branch in branches], [2, 5])
+        self.assertEqual(branches[0]["source"]["weight"], 2)
+        self.assertEqual(branches[1]["action"]["operation"], "trigger")
+
+    def test_sorts_entity_and_event_names_deterministically(self):
+        plan = plans.build_plan({"schema_version": 2, "entities": [
+            {"bedrock_identifier": "cc:z", "event_data": {"z": {}, "a": {}}},
+            {"bedrock_identifier": "cc:a", "event_data": {}},
+        ]})
+        self.assertEqual([item["bedrock_identifier"] for item in plan["entities"]], ["cc:a", "cc:z"])
+        self.assertEqual([item["name"] for item in plan["entities"][1]["events"]], ["a", "z"])
+
+    def test_rejects_wrong_index_schema_and_shape(self):
+        with self.assertRaises(ValueError):
+            plans.build_plan({"schema_version": 1, "entities": []})
+        with self.assertRaises(ValueError):
+            plans.build_plan({"schema_version": 2, "entities": {}})
+
+
+if __name__ == "__main__":
+    unittest.main()
