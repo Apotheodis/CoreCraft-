@@ -36,6 +36,49 @@ python3 -m unittest discover -s tools -p 'test_*.py'                          # 
 - Output is deterministic (sorted keys, stable ordering) and idempotent: unchanged files are not rewritten.
 - Generated assets are staged under `generated/` for review before being copied into loader resources.
 
-## Current status
+## Uploaded source packs and audit
 
-The original Bedrock BP/RP is not in this repository. The checked-in `data/identifiers.json` contains previously imported identifiers, but it does not contain the original entity behavior, client definitions, geometry or animations. Supply the original packs to preserve those source files with the importer, then review the entity coverage counts and `generated/bedrock-import/coverage.json` before implementing Java entity behavior and renderers.
+The repository now contains the original source archives:
+
+- `core-craft_v1.2.10.zip 2.001`, `2.002`, and `2.003`: split archive parts for the main Core Craft add-on. `tools/import_repository_sources.py` concatenates them in numeric order and validates the ZIP CRCs before invoking the importer.
+- `core-craft-ambience_v1.0.2.mcaddon`: the Ambience add-on. It is imported separately so its content is not silently merged into the main pack.
+
+Run the repository-source audit with:
+
+```bash
+python3 tools/import_repository_sources.py --out artifacts/corecraft-source-analysis
+```
+
+The audit imports both source archives into temporary directories, leaving tracked loader resources untouched. It writes `source-import-report.json`, per-pack coverage reports, and `entity-source-index.json`. GitHub Actions publishes these as the `corecraft-source-import-audit` workflow artifact. The entity index captures source behavior component keys, component groups, events, spawn rules, client render references, geometry bones/cubes, animation definitions, and render-controller file references.
+
+### Main-pack import baseline
+
+The 1.2.10 main pack currently imports as one behavior pack and one resource pack:
+
+| Content | Imported / preserved |
+| --- | ---: |
+| Blocks | 657 |
+| Items | 654 |
+| Entity behavior definitions | 279 |
+| Resource-pack client entity definitions | 271 |
+| Spawn-rule files | 38 |
+| Geometry-bearing model JSON files | 262 |
+| Geometry identifiers | 282 |
+| Animation JSON files | 71 |
+| Render-controller JSON files | 54 |
+| Recipes found / converted | 762 / 733 |
+| Loot tables preserved verbatim | 510 |
+| English localization entries | 4,089 |
+| Referenced PNG textures copied | 1,086 |
+
+Of the 279 behavior entities, 266 have a matching client-entity definition and 255 resolve to at least one preserved geometry identifier. Thirteen behavior entities have no matching client definition; eleven geometry references remain unresolved. Five client definitions are not linked to a behavior entity identifier. These gaps are retained in the audit instead of being filled with guessed assets.
+
+Twenty-nine recipes are retained in the Bedrock source but are not converted because their referenced item identifiers are not present in the target vanilla reference list. The 510 Bedrock loot tables are also preserved verbatim for manual schema conversion; they are not valid Java loot tables merely because they are JSON files.
+
+### Ambience add-on baseline
+
+The Ambience 1.0.2 archive imports independently as one behavior pack and one resource pack: 15 blocks, 10 items, 2 entity definitions, 2 animation files, 3 geometry-bearing model files, and 1 converted recipe. Its assets remain a separate source set pending an explicit integration design.
+
+### Conversion status
+
+Importing and preserving source files is not the same as implementing Java parity. Bedrock AI components, component-group/event transitions, Molang scripts, render controllers, geometry and animations still need explicit Java-side conversion and runtime validation. Use the audit index as the source of truth when selecting the next entity implementation slice; do not replace missing source data with name-based assumptions.
