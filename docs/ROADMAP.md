@@ -23,7 +23,7 @@
 - Source-derived dimensions, categories, health and attack attributes are used for transitional generic entities.
 - Nine soldier variants and the advanced villager variants use dedicated Java classes; unresolved or unsupported entities retain explicit safe fallbacks.
 - Dedicated slingshot projectile registration, renderer, source-mapped launch behavior, impact damage, and bounded block bounce are implemented on both loaders.
-- Eight material javelin projectile registrations use a shared source-profiled runtime, matching material-item renderers, impact damage, 0.1 gravity, source launch power, and stick-in-ground collision handling on both loaders. Material javelin items now launch the corresponding projectile, while sneaking retains the existing charged lunge secondary action.
+- Eight material javelin projectile registrations use a shared source-profiled throwable runtime, matching material-item renderers, source impact damage, 0.1 gravity, launch power, liquid inertia, one-target stopping, bounce from invulnerable/shield-blocking targets, and block-only stick-in-ground behavior on both loaders. Material javelin items now launch the corresponding projectile, while sneaking retains the existing charged lunge secondary action.
 - Six source-defined spirit variants share a dedicated hover-AI class, with source-profiled attributes, no-gravity flight navigation, panic/look goals, bounded random hovering, per-entity render mappings, and Fire/Lightning immunity preserved on both loaders.
 
 ### Source-derived entity assets
