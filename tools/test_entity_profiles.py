@@ -61,8 +61,8 @@ class EntityProfileTest(unittest.TestCase):
 
     def test_every_generic_registration_has_a_source_profile(self):
         profiles = {**self.profile_data[0]["profiles"], **self.profile_data[0]["legacy_fallbacks"]}
-        pattern = re.compile(r'CoreCraftEntityProfiles\.mobCategory\("([a-z0-9_]+)"\)')
-        expected_count = 260
+        pattern = re.compile(r'CoreCraftEntity::new, CoreCraftEntityProfiles\.mobCategory\("([a-z0-9_]+)"\)')
+        expected_count = 259
         for loader in LOADERS:
             path = ROOT / loader / ENTITY_REGISTRY_PATH
             source = path.read_text(encoding="utf-8")
@@ -79,6 +79,21 @@ class EntityProfileTest(unittest.TestCase):
                 'register("slingshot_projectile"',
                 source,
                 f"{loader}: dedicated slingshot projectile registration is missing",
+            )
+            self.assertNotIn(
+                'CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("soul_spirit")',
+                source,
+                f"{loader}: soul spirit must not use the generic mob fallback",
+            )
+            self.assertIn(
+                'SoulSpirit::new, CoreCraftEntityProfiles.mobCategory("soul_spirit")',
+                source,
+                f"{loader}: soul spirit must use a dedicated source-profiled entity",
+            )
+            self.assertIn(
+                'SOUL_SPIRIT = ENTITIES.register("soul_spirit"',
+                source,
+                f"{loader}: dedicated soul spirit registration is missing",
             )
 
             self.assertNotIn(
