@@ -12,7 +12,8 @@ public final class EntityRegistrationIds {
         "advanced_mesa_villager",
         "animated_soldier",
         "quest_master",
-        "slingshot_projectile"
+        "slingshot_projectile",
+        "soul_spirit"
     };
 
     public static final String[] GENERATED = {
@@ -268,7 +269,6 @@ public final class EntityRegistrationIds {
         "soul_astral",
         "soul_skeleton",
         "soul_spider",
-        "soul_spirit",
         "soul_zombie",
         "spear_illager",
         "summon",
