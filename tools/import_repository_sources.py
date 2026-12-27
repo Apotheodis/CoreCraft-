@@ -1,0 +1,392 @@
+#!/usr/bin/env python3
+"""Reconstruct uploaded source-pack parts and run the real Bedrock importer.
+
+This is a CI audit harness. It does not modify tracked mod resources: importer output is
+created in a temporary directory, while compact source-derived reports are written to
+the requested artifact directory.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+import tempfile
+import zipfile
+from collections import Counter, defaultdict
+from pathlib import Path
+from typing import Any
+
+from import_bedrock_pack import ImportError_, read_json, run_import
+
+ROOT = Path(__file__).resolve().parents[1]
+PART_GLOB = "core-craft_v1.2.10.zip 2.*"
+AMBIENCE_NAME = "core-craft-ambience_v1.0.2.mcaddon"
+MAX_ARCHIVE_BYTES = 2 * 1024 * 1024 * 1024
+
+
+def source_parts() -> list[Path]:
+    parts = list(ROOT.glob(PART_GLOB))
+    def number(path: Path) -> int:
+        match = re.search(r"\.(\d+)$", path.name)
+        if not match:
+            raise ImportError_(f"unrecognized source part name: {path.name}")
+        return int(match.group(1))
+    parts.sort(key=number)
+    numbers = [number(p) for p in parts]
+    if not parts:
+        raise ImportError_(f"no source pack parts found (expected {PART_GLOB!r})")
+    if numbers != list(range(1, len(numbers) + 1)):
+        raise ImportError_(f"source pack parts are incomplete or duplicated: {numbers}")
+    return parts
+
+
+def join_parts(parts: list[Path], destination: Path) -> dict[str, Any]:
+    digest = hashlib.sha256()
+    total_bytes = 0
+    with destination.open("wb") as output:
+        for part in parts:
+            part_hash = hashlib.sha256()
+            size = 0
+            with part.open("rb") as source:
+                while chunk := source.read(1024 * 1024):
+                    output.write(chunk)
+                    digest.update(chunk)
+                    part_hash.update(chunk)
+                    size += len(chunk)
+            total_bytes += size
+            print(f"source part: {part.name} ({size:,} bytes, sha256 {part_hash.hexdigest()})")
+    return {
+        "parts": [{"name": p.name, "size_bytes": p.stat().st_size} for p in parts],
+        "combined_size_bytes": total_bytes,
+        "combined_sha256": digest.hexdigest(),
+    }
+
+
+def inspect_zip(path: Path) -> dict[str, Any]:
+    try:
+        with zipfile.ZipFile(path) as archive:
+            infos = archive.infolist()
+            uncompressed = sum(info.file_size for info in infos)
+            if len(infos) > 200_000:
+                raise ImportError_(f"{path.name}: too many ZIP entries ({len(infos)})")
+            if uncompressed > MAX_ARCHIVE_BYTES:
+                raise ImportError_(f"{path.name}: uncompressed size exceeds {MAX_ARCHIVE_BYTES:,} bytes")
+            corrupt = archive.testzip()
+            if corrupt:
+                raise ImportError_(f"{path.name}: CRC failure in {corrupt}")
+            manifests = []
+            nested_archives = []
+            for info in infos:
+                entry = info.filename.replace("\\", "/")
+                if Path(entry).name.lower() == "manifest.json":
+                    try:
+                        manifest = json.loads(archive.read(info).decode("utf-8-sig"))
+                        modules = manifest.get("modules", []) if isinstance(manifest, dict) else []
+                        kinds = sorted({m.get("type") for m in modules if isinstance(m, dict) and m.get("type")})
+                        manifests.append({
+                            "path": entry,
+                            "name": manifest.get("header", {}).get("name"),
+                            "uuid": manifest.get("header", {}).get("uuid"),
+                            "module_types": kinds,
+                        })
+                    except Exception as exc:
+                        manifests.append({"path": entry, "error": str(exc)})
+                if Path(entry).suffix.lower() in {".mcpack", ".mcaddon", ".zip"}:
+                    nested_archives.append(entry)
+            return {
+                "file": path.name,
+                "zip_valid": True,
+                "entry_count": len(infos),
+                "uncompressed_size_bytes": uncompressed,
+                "manifest_count": len(manifests),
+                "manifests": manifests,
+                "nested_archives": nested_archives[:500],
+            }
+    except zipfile.BadZipFile as exc:
+        with path.open("rb") as f:
+            signature = f.read(24).hex(" ")
+        raise ImportError_(f"{path.name}: joined parts are not a readable ZIP ({exc}); first bytes: {signature}") from exc
+
+
+def compact(value: Any, limit: int = 600) -> Any:
+    try:
+        encoded = json.dumps(value, ensure_ascii=False, sort_keys=True)
+    except TypeError:
+        return str(value)[:limit]
+    if len(encoded) <= limit:
+        return value
+    return {"truncated": True, "preview": encoded[:limit]}
+
+
+def geometry_catalog(source_root: Path) -> dict[str, Any]:
+    catalog: dict[str, Any] = {}
+    resource_root = source_root / "bedrock" / "resource_packs"
+    if not resource_root.is_dir():
+        return catalog
+    for path in sorted(resource_root.rglob("*.geo.json")):
+        try:
+            data = read_json(path)
+        except Exception:
+            continue
+        geometries = data.get("minecraft:geometry", [])
+        if isinstance(geometries, dict):
+            geometries = [geometries]
+        if not isinstance(geometries, list):
+            continue
+        for geometry in geometries:
+            if not isinstance(geometry, dict):
+                continue
+            description = geometry.get("description", {}) or {}
+            identifier = description.get("identifier")
+            if not isinstance(identifier, str):
+                continue
+            bones = []
+            for bone in geometry.get("bones", []) or []:
+                if not isinstance(bone, dict):
+                    continue
+                cubes = []
+                for cube in bone.get("cubes", []) or []:
+                    if not isinstance(cube, dict):
+                        continue
+                    cubes.append({
+                        key: cube[key] for key in ("origin", "size", "pivot", "rotation", "uv", "inflate", "mirror") if key in cube
+                    })
+                bones.append({
+                    "name": bone.get("name"),
+                    "parent": bone.get("parent"),
+                    "pivot": bone.get("pivot"),
+                    "rotation": bone.get("rotation"),
+                    "bind_pose_rotation": bone.get("bind_pose_rotation"),
+                    "cube_count": len(cubes),
+                    "cubes": cubes,
+                })
+            catalog[identifier] = {
+                "file": path.relative_to(source_root).as_posix(),
+                "texture_width": description.get("texture_width"),
+                "texture_height": description.get("texture_height"),
+                "visible_bounds_width": description.get("visible_bounds_width"),
+                "visible_bounds_height": description.get("visible_bounds_height"),
+                "visible_bounds_offset": description.get("visible_bounds_offset"),
+                "bones": bones,
+            }
+    return catalog
+
+
+def json_asset_index(source_root: Path, folder_name: str) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    root = source_root / "bedrock" / "resource_packs"
+    if not root.is_dir():
+        return result
+    for path in sorted(root.rglob("*.json")):
+        if folder_name not in path.parts:
+            continue
+        try:
+            data = read_json(path)
+        except Exception:
+            continue
+        if folder_name == "animations":
+            entries = data.get("animations", {})
+        elif folder_name == "render_controllers":
+            entries = data.get("render_controllers", {})
+        else:
+            entries = {}
+        names = sorted(entries) if isinstance(entries, dict) else []
+        result[path.relative_to(source_root).as_posix()] = names
+    return result
+
+
+def spawn_rule_index(source_root: Path) -> dict[str, list[str]]:
+    result: dict[str, list[str]] = defaultdict(list)
+    root = source_root / "bedrock" / "behavior_packs"
+    if not root.is_dir():
+        return result
+    for path in sorted(root.rglob("spawn_rules/**/*.json")) + sorted(root.glob("spawn_rules/*.json")):
+        try:
+            data = read_json(path)
+            desc = data.get("minecraft:spawn_rules", {}).get("description", {})
+            identifier = desc.get("identifier")
+            if isinstance(identifier, str):
+                result[identifier].append(path.relative_to(source_root).as_posix())
+        except Exception:
+            continue
+    return dict(result)
+
+
+def build_entity_index(import_root: Path, coverage: dict[str, Any]) -> dict[str, Any]:
+    generated = import_root / "generated" / "bedrock-import"
+    catalog_file = import_root / "data" / "identifiers.json"
+    catalog = json.loads(catalog_file.read_text(encoding="utf-8"))
+    geometry = geometry_catalog(generated)
+    animation_files = json_asset_index(generated, "animations")
+    render_controller_files = json_asset_index(generated, "render_controllers")
+    spawn_rules = spawn_rule_index(generated)
+    component_frequency: Counter[str] = Counter()
+    entities = []
+    for entry in catalog.get("entities", []):
+        behavior_rel = entry.get("behavior_file")
+        behavior_path = generated / behavior_rel if behavior_rel else None
+        behavior = {}
+        if behavior_path and behavior_path.is_file():
+            try:
+                behavior = read_json(behavior_path)
+            except Exception:
+                behavior = {}
+        body = behavior.get("minecraft:entity", {}) if isinstance(behavior, dict) else {}
+        description = body.get("description", {}) if isinstance(body, dict) else {}
+        components = body.get("components", {}) if isinstance(body, dict) else {}
+        groups = body.get("component_groups", {}) if isinstance(body, dict) else {}
+        events = body.get("events", {}) if isinstance(body, dict) else {}
+        components = components if isinstance(components, dict) else {}
+        groups = groups if isinstance(groups, dict) else {}
+        events = events if isinstance(events, dict) else {}
+        all_component_keys = set(components)
+        group_components = {}
+        for group_name, group in groups.items():
+            group_map = group.get("components", {}) if isinstance(group, dict) else {}
+            if isinstance(group_map, dict):
+                all_component_keys.update(group_map)
+                group_components[group_name] = sorted(group_map)
+        component_frequency.update(all_component_keys)
+        important = {}
+        prefixes = (
+            "minecraft:behavior.", "minecraft:navigation.", "minecraft:movement",
+            "minecraft:health", "minecraft:attack", "minecraft:rideable",
+            "minecraft:shooter", "minecraft:projectile", "minecraft:collision_box",
+            "minecraft:physics", "minecraft:variant", "minecraft:type_family",
+            "minecraft:equipment", "minecraft:interact", "minecraft:trade_table",
+            "minecraft:inventory", "minecraft:scale", "minecraft:loot",
+        )
+        for key, value in components.items():
+            if key.startswith(prefixes):
+                important[key] = compact(value)
+        client_rel = entry.get("client_entity_file")
+        client_path = generated / client_rel if client_rel else None
+        client = {}
+        if client_path and client_path.is_file():
+            try:
+                client = read_json(client_path)
+            except Exception:
+                client = {}
+        client_description = client.get("minecraft:client_entity", {}).get("description", {}) if isinstance(client, dict) else {}
+        client_description = client_description if isinstance(client_description, dict) else {}
+        geometry_refs = client_description.get("geometry", {})
+        geometry_ids = sorted(set(geometry_refs.values())) if isinstance(geometry_refs, dict) else []
+        matched_geometry = {gid: geometry[gid] for gid in geometry_ids if isinstance(gid, str) and gid in geometry}
+        client_summary = {
+            key: client_description[key]
+            for key in ("materials", "textures", "geometry", "animations", "render_controllers", "scripts", "particle_effects", "spawn_egg")
+            if key in client_description
+        }
+        entities.append({
+            "bedrock_identifier": entry.get("bedrock_identifier"),
+            "java_id": entry.get("java_id"),
+            "behavior_file": behavior_rel,
+            "is_spawnable": description.get("is_spawnable"),
+            "is_summonable": description.get("is_summonable"),
+            "is_experimental": description.get("is_experimental"),
+            "type_family": components.get("minecraft:type_family"),
+            "root_component_keys": sorted(components),
+            "ai_and_physics_components": important,
+            "component_groups": group_components,
+            "event_names": sorted(events),
+            "spawn_rule_files": spawn_rules.get(entry.get("bedrock_identifier"), []),
+            "client_entity_file": client_rel,
+            "client_description": compact(client_summary, 4000),
+            "geometry": matched_geometry,
+            "unresolved_geometry_ids": [gid for gid in geometry_ids if isinstance(gid, str) and gid not in geometry],
+        })
+    return {
+        "source_entity_count": len(entities),
+        "entities_with_behavior": sum(bool(e["behavior_file"]) for e in entities),
+        "entities_with_client_definition": sum(bool(e["client_entity_file"]) for e in entities),
+        "entities_with_geometry": sum(bool(e["geometry"]) for e in entities),
+        "entities_with_spawn_rules": sum(bool(e["spawn_rule_files"]) for e in entities),
+        "geometry_file_count": len(geometry),
+        "animation_file_count": len(animation_files),
+        "render_controller_file_count": len(render_controller_files),
+        "component_frequency": dict(component_frequency.most_common()),
+        "animation_files": animation_files,
+        "render_controller_files": render_controller_files,
+        "entities": entities,
+        "import_coverage": coverage,
+    }
+
+
+def run_one(name: str, source: Path, output_dir: Path) -> dict[str, Any]:
+    archive = inspect_zip(source)
+    with tempfile.TemporaryDirectory(prefix=f"corecraft-{name}-import-") as temp:
+        import_root = Path(temp) / "out"
+        coverage = run_import([source], [], import_root, install=False)
+        if name == "main":
+            entity_index = build_entity_index(import_root, coverage)
+            (output_dir / "entity-source-index.json").write_text(
+                json.dumps(entity_index, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+        result = {"archive": archive, "coverage": coverage}
+        (output_dir / f"coverage-{name}.json").write_text(
+            json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        return result
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=ROOT / "artifacts" / "corecraft-source-analysis")
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    parts = source_parts()
+    with tempfile.TemporaryDirectory(prefix="corecraft-source-join-") as temp:
+        combined = Path(temp) / "core-craft_v1.2.10.zip"
+        part_report = join_parts(parts, combined)
+        try:
+            main_result = run_one("main", combined, args.out)
+        except (ImportError_, zipfile.BadZipFile, OSError, ValueError, KeyError) as exc:
+            raise ImportError_(f"main Core Craft source import failed: {exc}") from exc
+        ambience_path = ROOT / AMBIENCE_NAME
+        ambience_result = None
+        if ambience_path.is_file():
+            ambience_result = run_one("ambience", ambience_path, args.out)
+    report = {
+        "main_source": {**part_report, **main_result},
+        "ambience_source": ambience_result,
+        "entity_index": "entity-source-index.json",
+    }
+    (args.out / "source-import-report.json").write_text(
+        json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    summary = {
+        "main_zip_valid": main_result["archive"]["zip_valid"],
+        "main_archive_entries": main_result["archive"]["entry_count"],
+        "main_manifests": main_result["archive"]["manifest_count"],
+        "main_coverage": main_result["coverage"],
+    }
+    if ambience_result:
+        summary["ambience_zip_valid"] = ambience_result["archive"]["zip_valid"]
+        summary["ambience_manifests"] = ambience_result["archive"]["manifest_count"]
+        summary["ambience_coverage"] = ambience_result["coverage"]
+    index_path = args.out / "entity-source-index.json"
+    if index_path.exists():
+        index = json.loads(index_path.read_text(encoding="utf-8"))
+        summary["entity_source_summary"] = {
+            key: index[key] for key in (
+                "source_entity_count", "entities_with_behavior", "entities_with_client_definition",
+                "entities_with_geometry", "entities_with_spawn_rules", "geometry_file_count",
+                "animation_file_count", "render_controller_file_count",
+            )
+        }
+        summary["most_common_components"] = list(index["component_frequency"].items())[:25]
+    print(json.dumps(summary, indent=2, sort_keys=True, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except ImportError_ as exc:
+        print(f"source import error: {exc}", file=sys.stderr)
+        sys.exit(2)
