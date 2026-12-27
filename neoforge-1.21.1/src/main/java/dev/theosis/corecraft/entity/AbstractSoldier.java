@@ -295,8 +295,9 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
                     reflectProjectile(projectile);
                     return false;
                 }
-                // The source reflection component is an allowlist: unrelated projectiles still hit.
-                return super.hurt(source, amount);
+                // Bedrock's blocking damage sensor suppresses every projectile cause;
+                // only the reflect_projectiles allowlist is redirected back at its source.
+                return false;
             }
             if (source.getEntity() instanceof LivingEntity attacker) {
                 String weaponId = BuiltInRegistries.ITEM.getKey(attacker.getMainHandItem().getItem()).toString();
