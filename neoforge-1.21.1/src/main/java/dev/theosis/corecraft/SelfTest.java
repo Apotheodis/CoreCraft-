@@ -661,6 +661,14 @@ public final class SelfTest {
                 && profile.impactDamage() == javelinDamage[i];
         }
         check(javelinProfilesValid, "javelin entity variants render matching material items and source impact damage");
+        boolean javelinEntityProfilesValid = true;
+        for (String projectileId : new String[] {"thrown_copper_javelin", "thrown_diamond_javelin", "thrown_gold_javelin", "thrown_iron_javelin", "thrown_netherite_javelin", "thrown_poison_javelin", "thrown_stone_javelin", "thrown_wooden_javelin"}) {
+            CoreCraftEntityProfiles.Profile entityProfile = CoreCraftEntityProfiles.get(projectileId);
+            javelinEntityProfilesValid &= entityProfile.category().name().equals("MISC")
+                && Math.abs(entityProfile.width() - 0.25F) < 0.001F
+                && Math.abs(entityProfile.height() - 0.35F) < 0.001F;
+        }
+        check(javelinEntityProfilesValid, "all javelin entity profiles preserve source collision category and dimensions");
         check(SpiritMob.BASE_HEALTH == 15.0D
             && SpiritMob.BASE_MOVEMENT_SPEED == 0.1D
             && SpiritMob.BASE_FLYING_SPEED == 0.1D
