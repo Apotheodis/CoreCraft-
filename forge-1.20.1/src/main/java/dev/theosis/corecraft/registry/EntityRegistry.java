@@ -9,6 +9,7 @@ import dev.theosis.corecraft.entity.QuestMasterEntity;
 import dev.theosis.corecraft.entity.SlingshotProjectile;
 import dev.theosis.corecraft.entity.JavelinProjectile;
 import dev.theosis.corecraft.entity.BananaProjectile;
+import dev.theosis.corecraft.systems.BananaProjectileRules;
 import dev.theosis.corecraft.entity.SpiritMob;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
