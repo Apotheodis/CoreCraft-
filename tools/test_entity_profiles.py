@@ -34,7 +34,7 @@ class EntityProfileTest(unittest.TestCase):
         self.assertEqual(data["source"], "Core Craft v1.2.10 Behavior Pack / Resource Pack")
         self.assertEqual(len(data["profiles"]), 279)
         self.assertEqual(data["role_names"], [
-            "NPC", "CREATURE", "HOSTILE", "PROJECTILE", "VILLAGER", "ANIMAL", "UTILITY", "VEHICLE"
+            "NPC", "CREATURE", "HOSTILE", "PROJECTILE", "VILLAGER", "ANIMAL", "UTILITY", "VEHICLE", "UNRESOLVED"
         ])
         self.assertEqual(data["category_names"], ["CREATURE", "MONSTER", "MISC"])
 
@@ -54,9 +54,13 @@ class EntityProfileTest(unittest.TestCase):
         self.assertEqual(data["profiles"]["arctic_iron_golem"], [1, 0, 1.4, 2.9, 100.0, 14.0])
         self.assertEqual(data["profiles"]["cactus_boat"], [7, 2, 1.4, 0.455, 1.0, 0.0])
         self.assertEqual(data["profiles"]["target_marker"][4], 9999.0)
+        self.assertIn("fishing_1_5_quest_npc", data["profiles"])
+        self.assertEqual(set(data["legacy_fallbacks"]), {"place_particles", "tumbleweed"})
+        for fallback in data["legacy_fallbacks"].values():
+            self.assertEqual(fallback, [8, 2, 0.6, 1.95, 20.0, 1.0])
 
     def test_every_generic_registration_has_a_source_profile(self):
-        profiles = self.profile_data[0]["profiles"]
+        profiles = {**self.profile_data[0]["profiles"], **self.profile_data[0]["legacy_fallbacks"]}
         pattern = re.compile(r'CoreCraftEntityProfiles\.mobCategory\("([a-z0-9_]+)"\)')
         expected_count = 261
         for loader in LOADERS:
@@ -81,6 +85,8 @@ class EntityProfileTest(unittest.TestCase):
             self.assertIn("CoreCraftEntity.createAttributes(e.getId().getPath())", attributes)
             self.assertIn('getResourceAsStream(RESOURCE)', profile_class)
             self.assertIn("1024.0D", profile_class)
+            self.assertIn('"UNRESOLVED"', profile_class)
+            self.assertIn("readEntries(legacyFallbacks, profiles)", profile_class)
             self.assertIn("CoreCraftEntityProfiles.mobCategory", (root / ENTITY_REGISTRY_PATH).read_text(encoding="utf-8"))
 
 
