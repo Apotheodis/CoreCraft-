@@ -4,6 +4,8 @@ import dev.theosis.corecraft.entity.JavelinProjectile;
 import dev.theosis.corecraft.registry.EntityRegistry;
 import dev.theosis.corecraft.systems.WeaponRules;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -37,7 +39,7 @@ public final class JavelinWeaponItem extends CoreCraftWeaponItem {
             return;
         }
 
-        int heldTicks = WeaponRules.heldTicks(this.getUseDuration(stack), timeLeft);
+        int heldTicks = WeaponRules.heldTicks(this.getUseDuration(stack, entity), timeLeft);
         if (!WeaponRules.charged(heldTicks) || player.getCooldowns().isOnCooldown(this)
             || !(level instanceof ServerLevel server)) {
             return;
@@ -54,7 +56,9 @@ public final class JavelinWeaponItem extends CoreCraftWeaponItem {
 
         player.getCooldowns().addCooldown(this, WeaponRules.COOLDOWN_TICKS);
         if (!player.getAbilities().instabuild) {
-            stack.hurtAndBreak(1, player, p -> p.broadcastBreakEvent(player.getUsedItemHand()));
+            EquipmentSlot usedSlot = player.getUsedItemHand() == InteractionHand.MAIN_HAND
+                ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND;
+            stack.hurtAndBreak(1, player, usedSlot);
         }
     }
 }
