@@ -58,7 +58,7 @@ class BedrockEntityAssetExportTests(unittest.TestCase):
 
     def test_fancy_tab_sections_defer_registry_holder_resolution(self):
         for loader in ("forge-1.20.1", "neoforge-1.21.1"):
-            path = ROOT / loader / "src/main/java/dev/theosis/corecraft/tabs/CoreCraftSection.java"
+            path = Path(__file__).resolve().parents[1] / loader / "src/main/java/dev/theosis/corecraft/tabs/CoreCraftSection.java"
             source = path.read_text(encoding="utf-8")
             self.assertIn(
                 "items.add(() -> item.get().getDefaultInstance())",
