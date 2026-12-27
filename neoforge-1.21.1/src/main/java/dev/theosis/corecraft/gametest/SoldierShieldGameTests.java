@@ -6,6 +6,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
@@ -35,6 +36,17 @@ public final class SoldierShieldGameTests {
             double blockingSpeed = soldier.getAttributeValue(Attributes.MOVEMENT_SPEED);
             helper.assertTrue(Math.abs(blockingSpeed - 0.115D) < 0.002D,
                 "shield block must apply the source movement-speed reduction");
+
+            Arrow arrow = new Arrow(soldier.level(), attacker);
+            arrow.setPos(soldier.getX() + 1.0D, soldier.getEyeY(), soldier.getZ());
+            arrow.setDeltaMovement(-1.0D, 0.0D, 0.0D);
+            float healthBeforeArrow = soldier.getHealth();
+            boolean arrowAccepted = soldier.hurt(soldier.level().damageSources().arrow(arrow, attacker), 4.0F);
+            helper.assertTrue(!arrowAccepted, "source-listed arrows must be reflected instead of damaging the soldier");
+            helper.assertTrue(Math.abs(soldier.getHealth() - healthBeforeArrow) < 0.001F,
+                "reflected arrows must not reduce soldier health");
+            helper.assertTrue(arrow.getOwner() == soldier && arrow.getDeltaMovement().x > 0.0D,
+                "reflected arrow must be reassigned to the soldier and reverse direction");
 
             attacker.setItemSlot(EquipmentSlot.MAINHAND, Items.DIAMOND_AXE.getDefaultInstance());
             boolean accepted = soldier.hurt(soldier.level().damageSources().mobAttack(attacker), 4.0F);
