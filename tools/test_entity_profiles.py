@@ -207,7 +207,8 @@ class EntityProfileTest(unittest.TestCase):
                 self.assertIn(value, rules)
             self.assertIn("living.hurt(source, this.profile.impactDamage())", entity_class)
             for rock_id in ("rock_projectile", "ice_rock_projectile", "mesa_rock_projectile"):
-                self.assertIn(f'ENTITIES.register("{rock_id}"', registry)
+                self.assertIn(f'{rock_id.upper()} = registerRock("{rock_id}")', registry)
+                self.assertIn('ENTITIES.register(entityId, () -> EntityType.Builder.<RockProjectile>of(', registry)
                 self.assertIn(f'BedrockEntityAssets.contains("{rock_id}")', renderers)
                 self.assertIn(f'new BedrockEntityRenderer<>(ctx, "{rock_id}")', renderers)
         self.assertIn('case "ice_rock_projectile" -> new Profile(12.0F', rules)
