@@ -310,7 +310,9 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
                 relative = source_file.relative_to(animation_root)
                 destination = output / "assets" / "corecraft" / "animations" / "bedrock" / relative
                 destination.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(source_file, destination)
+                # Normalize comments/trailing commas accepted by the Bedrock importer into strict JSON
+                # that the Minecraft/AzureLib resource loader can parse reliably.
+                write_json(destination, import_bedrock_pack.read_json(source_file))
                 exported_animation_resources[source_file] = (
                     "corecraft:animations/bedrock/" + relative.as_posix()
                 )
