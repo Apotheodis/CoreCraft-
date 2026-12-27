@@ -32,7 +32,8 @@ public final class EntityRegistrationIds {
 
         "rock_projectile",
         "ice_rock_projectile",
-        "mesa_rock_projectile"    };
+        "mesa_rock_projectile"
+    };
 
     public static final String[] GENERATED = {
         "advanced_birch_soldier",
