@@ -102,6 +102,11 @@ public final class SoldierRules {
         return !rangedWeaponEquipped || (Double.isFinite(distanceSq) && distanceSq < 64.0D);
     }
 
+    /** Preserve the configured follow range, but allow archers to acquire targets at their 30-block firing range. */
+    public static double targetAcquisitionRange(double baseFollowRange, boolean rangedWeaponEquipped) {
+        return rangedWeaponEquipped ? Math.max(baseFollowRange, 30.0D) : baseFollowRange;
+    }
+
     /** Armor quality score: defense plus toughness. Empty slots score 0. */
     public static double armorScore(double defense, double toughness) {
         if (defense < 0.0D) {
