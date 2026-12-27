@@ -106,6 +106,7 @@ jobs:
             --jvm "-Djava.awt.headless=true
             -Dforge.enableGameTest=true
             -Dforge.enabledGameTestNamespaces=corecraft
+            -DMcRuntimeGameTest=true
             -DMcRuntimeGameTestMinExpectedGameTests=1"
 
   neoforge-build:
@@ -153,4 +154,5 @@ jobs:
             --jvm "-Djava.awt.headless=true
             -Dneoforge.enableGameTest=true
             -Dneoforge.enabledGameTestNamespaces=corecraft
+            -DMcRuntimeGameTest=true
             -DMcRuntimeGameTestMinExpectedGameTests=1"
