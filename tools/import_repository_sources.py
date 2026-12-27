@@ -317,7 +317,7 @@ def build_entity_index(import_root: Path, coverage: dict[str, Any]) -> dict[str,
         for group_keys in group_components.values():
             all_component_keys.update(group_keys)
         component_frequency.update(all_component_keys)
-        root_component_frequency.update(components)
+        root_component_frequency.update(components.keys())
         for group_keys in group_components.values():
             group_component_frequency.update(group_keys)
         event_action_frequency.update(payloads["event_action_counts"])
