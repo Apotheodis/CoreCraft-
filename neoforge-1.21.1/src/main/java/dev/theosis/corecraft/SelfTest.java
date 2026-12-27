@@ -185,6 +185,7 @@ public final class SelfTest {
         check(SoldierRules.isShieldBreakingWeaponId("cc:netherite_battle_axe"), "soldier: Core Craft battle axe breaks shield block");
         check(!SoldierRules.isShieldBreakingWeaponId("minecraft:iron_pickaxe"), "soldier: pickaxe does not break shield block");
         check(!SoldierRules.isShieldBreakingWeaponId("minecraft:iron_sword"), "soldier: sword does not break shield block");
+        check(!SoldierRules.isShieldBreakingWeaponId("othermod:obsidian_axe"), "soldier: only source-listed axes counter shield blocks");
         check(SoldierRules.isReflectableProjectileId("minecraft:arrow"), "soldier: shield reflects source-listed arrows");
         check(SoldierRules.isReflectableProjectileId("minecraft:trident"), "soldier: shield reflects tridents");
         check(SoldierRules.isReflectableProjectileId("minecraft:experience_bottle"), "soldier: shield reflects experience bottles");
