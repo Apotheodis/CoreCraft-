@@ -5,7 +5,7 @@ import com.google.gson.JsonParser;
 import dev.theosis.corecraft.config.CoreCraftConfig;
 import dev.theosis.corecraft.entity.CoreCraftEntityProfiles;
 import dev.theosis.corecraft.entity.SpiritMob;
-import dev.theosis.corecraft.entity.JavelinProjectile;
+import dev.theosis.corecraft.systems.JavelinRules;
 import dev.theosis.corecraft.data.ContentCatalog;
 import dev.theosis.corecraft.data.IdentifiersSchema;
 import dev.theosis.corecraft.registry.EntityRegistrationIds;
@@ -645,23 +645,23 @@ public final class SelfTest {
             dedicatedJavelins &= fields.contains(projectileId) && !gen.contains(projectileId);
         }
         check(dedicatedJavelins, "all eight thrown javelin variants use dedicated projectile registrations");
-        check(JavelinProjectile.SOURCE_GRAVITY == 0.1F
-            && JavelinProjectile.SOURCE_LAUNCH_POWER == 4.0F
-            && JavelinProjectile.SOURCE_UNCERTAINTY == 1.0F
-            && JavelinProjectile.SOURCE_LIQUID_INERTIA == 1.0D
-            && JavelinProjectile.SOURCE_BOUNCE_IF_INVULNERABLE
-            && JavelinProjectile.SOURCE_STOP_ON_HURT
-            && !JavelinProjectile.SOURCE_MULTIPLE_TARGETS
-            && JavelinProjectile.SOURCE_STICK_IN_GROUND,
+        check(JavelinRules.SOURCE_GRAVITY == 0.1F
+            && JavelinRules.SOURCE_LAUNCH_POWER == 4.0F
+            && JavelinRules.SOURCE_UNCERTAINTY == 1.0F
+            && JavelinRules.SOURCE_LIQUID_INERTIA == 1.0D
+            && JavelinRules.SOURCE_BOUNCE_IF_INVULNERABLE
+            && JavelinRules.SOURCE_STOP_ON_HURT
+            && !JavelinRules.SOURCE_MULTIPLE_TARGETS
+            && JavelinRules.SOURCE_STICK_IN_GROUND,
             "javelin projectile preserves source gravity, launch power, uncertainty, liquid inertia, bounce, stop-on-hurt, single-target and stick-in-ground flags");
-        check(JavelinProjectile.shouldBounce(true) && !JavelinProjectile.shouldBounce(false),
+        check(JavelinRules.shouldBounce(true) && !JavelinRules.shouldBounce(false),
             "javelin projectile bounces only from invulnerable or shield-blocking targets");
         boolean javelinProfilesValid = true;
         String[] javelinIds = new String[] {"thrown_copper_javelin", "thrown_diamond_javelin", "thrown_gold_javelin", "thrown_iron_javelin", "thrown_netherite_javelin", "thrown_poison_javelin", "thrown_stone_javelin", "thrown_wooden_javelin"};
         String[] javelinItems = new String[] {"copper_javelin", "diamond_javelin", "golden_javelin", "iron_javelin", "netherite_javelin", "poison_javelin", "stone_javelin", "wooden_javelin"};
         float[] javelinDamage = new float[] {8.0F, 10.0F, 7.0F, 9.0F, 11.0F, 12.0F, 8.0F, 7.0F};
         for (int i = 0; i < javelinIds.length; i++) {
-            JavelinProjectile.Profile profile = JavelinProjectile.profileFor(javelinIds[i]);
+            JavelinRules.Profile profile = JavelinRules.profileFor(javelinIds[i]);
             javelinProfilesValid &= profile.itemId().equals(javelinItems[i])
                 && profile.impactDamage() == javelinDamage[i];
         }
