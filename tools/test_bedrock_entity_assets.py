@@ -56,6 +56,59 @@ class BedrockEntityAssetExportTests(unittest.TestCase):
             self.assertEqual(version, "1.12.0")
             self.assertEqual(second["bones"][0]["cubes"][0]["size"], [8, 12, 4])
 
+    def test_animation_index_resolves_direct_aliases_and_preserves_animation_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "resource_pack"
+            animation_file = root / "animations" / "entities" / "guard.animation.json"
+            animation_file.parent.mkdir(parents=True)
+            animation_file.write_text(json.dumps({
+                "format_version": "1.8.0",
+                "animations": {
+                    "animation.cc.guard_idle": {
+                        "loop": True,
+                        "animation_length": 1.0,
+                        "bones": {"body": {"rotation": {"0.0": [0, 0, 0]}}},
+                    },
+                    "animation.cc.guard_walk": {
+                        "loop": True,
+                        "animation_length": 0.8,
+                        "bones": {"body": {"position": {"0.0": [0, 0, 0]}}},
+                    },
+                },
+            }), encoding="utf-8")
+
+            index = exporter.build_animation_index(root)
+            self.assertEqual(set(index), {
+                "animation.cc.guard_idle",
+                "animation.cc.guard_walk",
+            })
+
+            aliases, files, missing, states = exporter.resolve_animation_references({
+                "idle": "animation.cc.guard_idle",
+                "walk": "animation.cc.guard_walk",
+                "attack": "controller.animation.guard.attack",
+            }, index)
+
+            self.assertEqual(aliases, {
+                "idle": "animation.cc.guard_idle",
+                "walk": "animation.cc.guard_walk",
+            })
+            self.assertEqual(files, [animation_file])
+            self.assertEqual(len(missing), 1)
+            self.assertEqual(missing[0]["alias"], "attack")
+            self.assertEqual(states, {
+                "idle": "animation.cc.guard_idle",
+                "walk": "animation.cc.guard_walk",
+            })
+
+    def test_animation_reference_reader_does_not_execute_molang(self):
+        self.assertEqual(
+            exporter.animation_reference({"default": "animation.cc.idle"}),
+            "animation.cc.idle",
+        )
+        self.assertIsNone(exporter.animation_reference("query.is_moving > 0.1"))
+        self.assertIsNone(exporter.animation_reference(None))
+
     def test_fancy_tab_sections_defer_registry_holder_resolution(self):
         for loader in ("forge-1.20.1", "neoforge-1.21.1"):
             path = Path(__file__).resolve().parents[1] / loader / "src/main/java/dev/theosis/corecraft/tabs/CoreCraftSection.java"
