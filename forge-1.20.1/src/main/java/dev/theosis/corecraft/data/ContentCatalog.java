@@ -22,7 +22,7 @@ public final class ContentCatalog {
 
     /** One imported block or item. */
     public record Entry(String id, String bedrockIdentifier, int lightEmission, double destroyTime,
-                        boolean nonOccluding, boolean noCollision, boolean blockItem, int maxStackSize,
+                        double explosionResistance, boolean nonOccluding, boolean noCollision, boolean blockItem, int maxStackSize,
                         int durability, double attackDamage, int nutrition, String weapon) {}
 
     private final List<Entry> blocks;
@@ -99,11 +99,20 @@ public final class ContentCatalog {
             if (o.has("food") && o.get("food").isJsonObject() && o.getAsJsonObject("food").has("nutrition")) {
                 nutrition = o.getAsJsonObject("food").get("nutrition").getAsInt();
             }
+            double destroyTime = o.has("destroy_time") ? o.get("destroy_time").getAsDouble() : 1.5D;
+            double fallbackResistance = Math.max(destroyTime, 0.0D) + 1.0D;
+            double explosionResistance = o.has("explosion_resistance")
+                ? o.get("explosion_resistance").getAsDouble() : fallbackResistance;
+            if (!Double.isFinite(explosionResistance) || explosionResistance < 0.0D) {
+                explosionResistance = fallbackResistance;
+            }
+            explosionResistance = Math.min(explosionResistance, (double) Float.MAX_VALUE);
             out.add(new Entry(
                 o.get("id").getAsString(),
                 o.has("bedrock_identifier") ? o.get("bedrock_identifier").getAsString() : "",
                 o.has("light_emission") ? clamp(o.get("light_emission").getAsInt(), 0, 15) : 0,
-                o.has("destroy_time") ? o.get("destroy_time").getAsDouble() : 1.5D,
+                destroyTime,
+                explosionResistance,
                 o.has("non_occluding") && o.get("non_occluding").getAsBoolean(),
                 o.has("no_collision") && o.get("no_collision").getAsBoolean(),
                 o.has("block_item") && o.get("block_item").getAsBoolean(),
