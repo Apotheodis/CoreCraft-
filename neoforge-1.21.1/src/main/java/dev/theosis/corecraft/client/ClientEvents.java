@@ -44,6 +44,7 @@ public final class ClientEvents {
         }
         event.registerEntityRenderer(EntityRegistry.QUEST_MASTER.get(), QuestMasterRenderer::new);
         event.registerEntityRenderer(EntityRegistry.SLINGSHOT_PROJECTILE.get(), ThrownItemRenderer::new);
+        event.registerEntityRenderer(EntityRegistry.THROWN_BANANA.get(), ThrownItemRenderer::new);
         event.registerEntityRenderer(EntityRegistry.THROWN_COPPER_JAVELIN.get(), ThrownItemRenderer::new);
         event.registerEntityRenderer(EntityRegistry.THROWN_DIAMOND_JAVELIN.get(), ThrownItemRenderer::new);
         event.registerEntityRenderer(EntityRegistry.THROWN_GOLD_JAVELIN.get(), ThrownItemRenderer::new);
