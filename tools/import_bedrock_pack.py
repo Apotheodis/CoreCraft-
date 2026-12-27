@@ -266,8 +266,19 @@ class Materialized:
         self._tmp.append(tmp)
         dest = Path(tmp.name)
         safe_extract(src, dest)
-        for nested in sorted(dest.rglob("*")):
-            if nested.is_file() and nested.suffix.lower() in {".mcpack", ".zip"}:
+        # A split source archive may contain an .mcaddon, which itself contains
+        # .mcpack archives. Keep unpacking supported nested archives until the
+        # directory tree is fully materialized; process each archive exactly once.
+        processed: set[Path] = set()
+        while True:
+            nested_archives = [
+                path for path in sorted(dest.rglob("*"))
+                if path.is_file() and path.suffix.lower() in ARCHIVE_SUFFIXES and path not in processed
+            ]
+            if not nested_archives:
+                break
+            for nested in nested_archives:
+                processed.add(nested)
                 target = nested.with_name(nested.name + "__extracted")
                 target.mkdir(exist_ok=True)
                 safe_extract(nested, target)
