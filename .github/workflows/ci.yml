@@ -76,6 +76,21 @@ jobs:
       - name: Build and verify
         working-directory: forge-1.20.1
         run: bash ./gradlew clean build --no-daemon --no-configuration-cache --stacktrace
+      - name: Stage Forge mod and runtime dependencies
+        run: |
+          mkdir -p run/mods
+          cp forge-1.20.1/build/libs/corecraft-forge-1.20.1-*.jar run/mods/corecraft-forge.jar
+          cp forge-1.20.1/libs/*.jar run/mods/
+      - name: Boot Forge client and load a single-player world
+        uses: headlesshq/mc-runtime-test@5.1.0
+        with:
+          mc: "1.20.1"
+          modloader: forge
+          mc-runtime-test: forge
+          mc-runtime-test-version: "5.1.0"
+          java: "17"
+          dummy-assets: "false"
+          xvfb: "true"
 
   neoforge-build:
     name: NeoForge 1.21.1 build and self-tests
@@ -96,3 +111,18 @@ jobs:
       - name: Build and verify
         working-directory: neoforge-1.21.1
         run: bash ./gradlew clean build --no-daemon --stacktrace
+      - name: Stage NeoForge mod and runtime dependencies
+        run: |
+          mkdir -p run/mods
+          cp neoforge-1.21.1/build/libs/corecraft-*.jar run/mods/corecraft-neoforge.jar
+          cp neoforge-1.21.1/libs/*.jar run/mods/
+      - name: Boot NeoForge client and load a single-player world
+        uses: headlesshq/mc-runtime-test@5.1.0
+        with:
+          mc: "1.21.1"
+          modloader: neoforge
+          mc-runtime-test: neoforge
+          mc-runtime-test-version: "5.1.0"
+          java: "21"
+          dummy-assets: "false"
+          xvfb: "true"
