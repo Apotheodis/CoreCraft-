@@ -218,10 +218,13 @@ def resolve_animation_references(
     automatic_states = {}
     idle = conventional_state("idle")
     walk = conventional_state("walk")
+    death = conventional_state("death")
     if idle is not None:
         automatic_states["idle"] = idle
     if walk is not None:
         automatic_states["walk"] = walk
+    if death is not None:
+        automatic_states["death"] = death
     return aliases, sorted(source_files), missing, automatic_states
 
 
