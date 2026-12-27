@@ -31,6 +31,7 @@ public final class JavelinProjectile extends ThrowableItemProjectile {
     public static final boolean SOURCE_BOUNCE_IF_INVULNERABLE = true;
     public static final boolean SOURCE_STOP_ON_HURT = true;
     public static final boolean SOURCE_MULTIPLE_TARGETS = false;
+    public static final boolean SOURCE_STICK_IN_GROUND = true;
     private static final double DEFAULT_THROWN_INERTIA = 0.8D;
     private static final double KNOCKBACK_STRENGTH = 0.5D;
 
@@ -74,8 +75,12 @@ public final class JavelinProjectile extends ThrowableItemProjectile {
 
     @Override
     public boolean canHitEntity(Entity entity) {
-        return !this.lodged && (!SOURCE_MULTIPLE_TARGETS && this.hasHitEntity
-            ? false : super.canHitEntity(entity));
+        return !this.lodged && (SOURCE_MULTIPLE_TARGETS || !this.hasHitEntity)
+            && super.canHitEntity(entity);
+    }
+
+    public static boolean shouldBounce(boolean invulnerableOrShieldBlocked) {
+        return SOURCE_BOUNCE_IF_INVULNERABLE && invulnerableOrShieldBlocked;
     }
 
     /** Launch adapter for player and mob callers. */
@@ -124,7 +129,8 @@ public final class JavelinProjectile extends ThrowableItemProjectile {
         Entity target = result.getEntity();
         DamageSource source = this.level().damageSources().thrown(this, this.getOwner());
         if (!this.level().isClientSide) {
-            boolean invulnerable = target.isInvulnerableTo(source);
+            boolean invulnerable = target.isInvulnerableTo(source)
+                || (target instanceof LivingEntity living && living.isDamageSourceBlocked(source));
             boolean damageDealt = target instanceof LivingEntity living
                 && living.hurt(source, this.profile.impactDamage());
 
@@ -138,7 +144,7 @@ public final class JavelinProjectile extends ThrowableItemProjectile {
                 SoundEvents.TRIDENT_HIT, SoundSource.NEUTRAL, 1.0F, 1.0F
             );
 
-            if (invulnerable && SOURCE_BOUNCE_IF_INVULNERABLE) {
+            if (shouldBounce(invulnerable)) {
                 this.bounceFrom(target);
                 return;
             }
@@ -155,6 +161,9 @@ public final class JavelinProjectile extends ThrowableItemProjectile {
         Vec3 normal = this.position().subtract(target.position()).normalize();
         if (normal.lengthSqr() < 1.0E-6D) {
             normal = this.getDeltaMovement().scale(-1.0D).normalize();
+            if (normal.lengthSqr() < 1.0E-6D) {
+                normal = new Vec3(0.0D, 1.0D, 0.0D);
+            }
         }
         Vec3 velocity = this.getDeltaMovement();
         Vec3 reflected = velocity.subtract(normal.scale(2.0D * velocity.dot(normal)));
