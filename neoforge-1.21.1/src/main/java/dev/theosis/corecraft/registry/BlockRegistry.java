@@ -4,6 +4,7 @@ import dev.theosis.corecraft.CoreCraftMod;
 import dev.theosis.corecraft.data.ContentCatalog;
 import dev.theosis.corecraft.item.CoreCraftWeaponItem;
 import dev.theosis.corecraft.item.JavelinWeaponItem;
+import dev.theosis.corecraft.item.ThrowableBananaItem;
 import dev.theosis.corecraft.systems.WeaponRules;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.level.block.Block;
@@ -56,16 +57,20 @@ public class BlockRegistry {
             if (entry.blockItem() || HAND_ITEMS.contains(entry.id())) {
                 continue;
             }
-            WeaponRules.Archetype archetype = WeaponRules.archetype(entry.weapon());
-            if (archetype != null) {
-                if (entry.id().endsWith("_javelin")) {
-                    ITEMS.register(entry.id(), () -> new JavelinWeaponItem(itemProperties(entry), archetype, entry.attackDamage(), entry.id()));
-                } else {
-                    ITEMS.register(entry.id(), () -> new CoreCraftWeaponItem(itemProperties(entry), archetype, entry.attackDamage()));
-                }
-                importedWeapons++;
+            if (entry.id().equals("banana")) {
+                ITEMS.register(entry.id(), () -> new ThrowableBananaItem(itemProperties(entry)));
             } else {
-                ITEMS.register(entry.id(), () -> new Item(itemProperties(entry)));
+                WeaponRules.Archetype archetype = WeaponRules.archetype(entry.weapon());
+                if (archetype != null) {
+                    if (entry.id().endsWith("_javelin")) {
+                        ITEMS.register(entry.id(), () -> new JavelinWeaponItem(itemProperties(entry), archetype, entry.attackDamage(), entry.id()));
+                    } else {
+                        ITEMS.register(entry.id(), () -> new CoreCraftWeaponItem(itemProperties(entry), archetype, entry.attackDamage()));
+                    }
+                    importedWeapons++;
+                } else {
+                    ITEMS.register(entry.id(), () -> new Item(itemProperties(entry)));
+                }
             }
             importedItems++;
         }
