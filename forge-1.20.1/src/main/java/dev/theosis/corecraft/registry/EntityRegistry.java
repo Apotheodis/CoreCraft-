@@ -9,7 +9,9 @@ import dev.theosis.corecraft.entity.QuestMasterEntity;
 import dev.theosis.corecraft.entity.SlingshotProjectile;
 import dev.theosis.corecraft.entity.JavelinProjectile;
 import dev.theosis.corecraft.entity.BananaProjectile;
+import dev.theosis.corecraft.entity.CoreCraftSnowballProjectile;
 import dev.theosis.corecraft.systems.BananaProjectileRules;
+import dev.theosis.corecraft.systems.CoreCraftSnowballRules;
 import dev.theosis.corecraft.entity.SpiritMob;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -88,6 +90,11 @@ public final class EntityRegistry {
         () -> EntityType.Builder.<BananaProjectile>of(BananaProjectile::new, MobCategory.MISC)
             .sized(BananaProjectileRules.COLLISION_WIDTH, BananaProjectileRules.COLLISION_HEIGHT)
             .clientTrackingRange(4).updateInterval(10).build("thrown_banana"));
+
+    public static final RegistryObject<EntityType<CoreCraftSnowballProjectile>> SNOWBALL = ENTITIES.register("snowball",
+        () -> EntityType.Builder.<CoreCraftSnowballProjectile>of(CoreCraftSnowballProjectile::new, MobCategory.MISC)
+            .sized(CoreCraftSnowballRules.COLLISION_WIDTH, CoreCraftSnowballRules.COLLISION_HEIGHT)
+            .clientTrackingRange(4).updateInterval(10).build("snowball"));
 
     // Generated entity registrations for the cataloged Bedrock entities (Wave 6).
     // Specials keep their dedicated classes; advanced soldiers/villagers map to theirs;
@@ -348,7 +355,6 @@ public final class EntityRegistry {
         out.add(ENTITIES.register("shield_marker", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("shield_marker")).sized(CoreCraftEntityProfiles.width("shield_marker"), CoreCraftEntityProfiles.height("shield_marker")).clientTrackingRange(10).build("shield_marker")));
         out.add(ENTITIES.register("siren", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("siren")).sized(CoreCraftEntityProfiles.width("siren"), CoreCraftEntityProfiles.height("siren")).clientTrackingRange(10).build("siren")));
         out.add(ENTITIES.register("siren_bolt", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("siren_bolt")).sized(CoreCraftEntityProfiles.width("siren_bolt"), CoreCraftEntityProfiles.height("siren_bolt")).clientTrackingRange(10).build("siren_bolt")));
-        out.add(ENTITIES.register("snowball", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("snowball")).sized(CoreCraftEntityProfiles.width("snowball"), CoreCraftEntityProfiles.height("snowball")).clientTrackingRange(10).build("snowball")));
         out.add(ENTITIES.register("soul_astral", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("soul_astral")).sized(CoreCraftEntityProfiles.width("soul_astral"), CoreCraftEntityProfiles.height("soul_astral")).clientTrackingRange(10).build("soul_astral")));
         out.add(ENTITIES.register("soul_skeleton", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("soul_skeleton")).sized(CoreCraftEntityProfiles.width("soul_skeleton"), CoreCraftEntityProfiles.height("soul_skeleton")).clientTrackingRange(10).build("soul_skeleton")));
         out.add(ENTITIES.register("soul_spider", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("soul_spider")).sized(CoreCraftEntityProfiles.width("soul_spider"), CoreCraftEntityProfiles.height("soul_spider")).clientTrackingRange(10).build("soul_spider")));

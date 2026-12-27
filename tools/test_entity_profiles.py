@@ -55,6 +55,7 @@ class EntityProfileTest(unittest.TestCase):
             self.assertEqual(data["profiles"][spirit_id], [1, 0, 0.35, 0.6, 15.0, 0.0])
         self.assertEqual(data["profiles"]["arctic_iron_golem"], [1, 0, 1.4, 2.9, 100.0, 14.0])
         self.assertEqual(data["profiles"]["cactus_boat"], [7, 2, 1.4, 0.455, 1.0, 0.0])
+        self.assertEqual(data["profiles"]["snowball"], [3, 2, 0.25, 0.25, 1.0, 0.0])
         self.assertEqual(data["profiles"]["target_marker"][4], 9999.0)
         self.assertIn("fishing_1_5_quest_npc", data["profiles"])
         self.assertEqual(set(data["legacy_fallbacks"]), {"place_particles", "tumbleweed"})
@@ -64,7 +65,7 @@ class EntityProfileTest(unittest.TestCase):
     def test_every_generic_registration_has_a_source_profile(self):
         profiles = {**self.profile_data[0]["profiles"], **self.profile_data[0]["legacy_fallbacks"]}
         pattern = re.compile(r'CoreCraftEntity::new, CoreCraftEntityProfiles\.mobCategory\("([a-z0-9_]+)"\)')
-        expected_count = 245
+        expected_count = 244
         for loader in LOADERS:
             path = ROOT / loader / ENTITY_REGISTRY_PATH
             source = path.read_text(encoding="utf-8")
@@ -94,6 +95,21 @@ class EntityProfileTest(unittest.TestCase):
                     source,
                     f"{loader}: {javelin_id} needs a dedicated projectile entity",
                 )
+            self.assertNotIn(
+                'CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("snowball")',
+                source,
+                f"{loader}: custom snowball must not use the generic entity fallback",
+            )
+            self.assertIn(
+                'SNOWBALL = ENTITIES.register("snowball"',
+                source,
+                f"{loader}: custom snowball dedicated entity registration is missing",
+            )
+            self.assertIn(
+                'EntityType.Builder.<CoreCraftSnowballProjectile>of(CoreCraftSnowballProjectile::new, MobCategory.MISC)',
+                source,
+                f"{loader}: custom snowball must use its dedicated projectile class",
+            )
             self.assertNotIn(
                 'CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("thrown_banana")',
                 source,
@@ -168,6 +184,18 @@ class EntityProfileTest(unittest.TestCase):
             self.assertIn('THROWN_BANANA = ENTITIES.register("thrown_banana"', entity_registry)
             self.assertIn('EntityRegistry.THROWN_BANANA.get()', item_class)
             self.assertIn('EntityRegistry.THROWN_BANANA.get(), ThrownItemRenderer::new', renderers)
+
+    def test_custom_snowball_source_projectile_and_renderer(self):
+        for loader in LOADERS:
+            root = ROOT / loader
+            entity_registry = (root / ENTITY_REGISTRY_PATH).read_text(encoding="utf-8")
+            client_events = (root / "src/main/java/dev/theosis/corecraft/client/ClientEvents.java").read_text(encoding="utf-8")
+            self.assertIn('SNOWBALL = ENTITIES.register("snowball"', entity_registry)
+            self.assertNotIn('CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("snowball")', entity_registry)
+            self.assertIn('EntityRegistry.SNOWBALL.get(), ThrownItemRenderer::new', client_events)
+            rules = (root / "src/main/java/dev/theosis/corecraft/systems/CoreCraftSnowballRules.java").read_text(encoding="utf-8")
+            for source_value in ("IMPACT_DAMAGE = 7.0F", "GRAVITY = 0.03F", "LAUNCH_POWER = 1.5F", "IMPACT_PARTICLE_COUNT = 12"):
+                self.assertIn(source_value, rules)
 
     def test_both_loaders_use_profile_attributes_and_ship_loader(self):
         for loader in LOADERS:
