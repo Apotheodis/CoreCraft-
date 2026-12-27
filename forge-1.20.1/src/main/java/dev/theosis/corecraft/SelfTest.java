@@ -8,6 +8,7 @@ import dev.theosis.corecraft.entity.CoreCraftEntityProfiles;
 import dev.theosis.corecraft.entity.SpiritMob;
 import dev.theosis.corecraft.systems.JavelinRules;
 import dev.theosis.corecraft.systems.BananaProjectileRules;
+import dev.theosis.corecraft.systems.CoreCraftSnowballRules;
 import dev.theosis.corecraft.data.ContentCatalog;
 import dev.theosis.corecraft.data.IdentifiersSchema;
 import dev.theosis.corecraft.registry.EntityRegistrationIds;
@@ -634,7 +635,7 @@ public final class SelfTest {
         java.util.Set<String> fields = new java.util.HashSet<>(java.util.Arrays.asList(EntityRegistrationIds.FIELDS));
         java.util.Set<String> gen = new java.util.HashSet<>(java.util.Arrays.asList(EntityRegistrationIds.GENERATED));
         check(catalog.size() == 281, "entity catalog has 281 unique ids (got " + catalog.size() + ")");
-        check(gen.size() == 262, "generated entity registrations = 262 (got " + gen.size() + ")");
+        check(gen.size() == 261, "generated entity registrations = 261 (got " + gen.size() + ")");
         check(Collections.disjoint(gen, fields), "generated ids do not overlap dedicated fields");
         boolean dedicatedSpirits = true;
         for (String spiritId : new String[] {"end_spirit", "fire_spirit", "ice_spirit", "lightning_spirit", "poison_spirit", "soul_spirit"}) {
@@ -646,6 +647,25 @@ public final class SelfTest {
             dedicatedJavelins &= fields.contains(projectileId) && !gen.contains(projectileId);
         }
         check(dedicatedJavelins, "all eight thrown javelin variants use dedicated projectile registrations");
+        check(fields.contains(CoreCraftSnowballRules.ENTITY_ID) && !gen.contains(CoreCraftSnowballRules.ENTITY_ID),
+            "custom snowball uses a dedicated projectile registration");
+        check(CoreCraftSnowballRules.IMPACT_DAMAGE == 7.0F
+            && CoreCraftSnowballRules.GRAVITY == 0.03F
+            && CoreCraftSnowballRules.LAUNCH_POWER == 1.5F
+            && CoreCraftSnowballRules.ANGLE_OFFSET == 0.0F
+            && CoreCraftSnowballRules.UNCERTAINTY == 0.0F
+            && CoreCraftSnowballRules.OFFSET_Y == -0.1D
+            && CoreCraftSnowballRules.IMPACT_PARTICLE_COUNT == 12
+            && CoreCraftSnowballRules.PARTICLES_ON_ENTITY_HIT
+            && CoreCraftSnowballRules.PARTICLES_ON_BLOCK_HIT
+            && CoreCraftSnowballRules.KNOCKBACK
+            && CoreCraftSnowballRules.REMOVE_ON_HIT,
+            "custom snowball preserves source damage, flight, hit-particle and removal values");
+        CoreCraftEntityProfiles.Profile snowballProfile = CoreCraftEntityProfiles.get("snowball");
+        check(snowballProfile.category().name().equals("MISC")
+            && Math.abs(snowballProfile.width() - 0.25F) < 0.001F
+            && Math.abs(snowballProfile.height() - 0.25F) < 0.001F,
+            "custom snowball preserves source collision category and dimensions");
         check(fields.contains(BananaProjectileRules.ENTITY_ID) && !gen.contains(BananaProjectileRules.ENTITY_ID),
             "thrown banana uses a dedicated projectile registration");
         check(BananaProjectileRules.ITEM_ID.equals("banana")
