@@ -3,6 +3,7 @@ package dev.theosis.corecraft;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonParser;
 import dev.theosis.corecraft.config.CoreCraftConfig;
+import dev.theosis.corecraft.entity.CoreCraftEntityProfiles;
 import dev.theosis.corecraft.data.ContentCatalog;
 import dev.theosis.corecraft.data.IdentifiersSchema;
 import dev.theosis.corecraft.registry.EntityRegistrationIds;
