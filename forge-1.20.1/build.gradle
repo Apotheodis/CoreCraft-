@@ -9,6 +9,32 @@ base { archivesName = "corecraft-forge-${minecraft_version}" }
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
+def bedrockEntityResources = layout.buildDirectory.dir("generated/bedrock-entity-resources")
+def bedrockEntityExportReport = layout.buildDirectory.file("reports/bedrock-entity-export-report.json")
+
+sourceSets.main.resources.srcDir(bedrockEntityResources)
+
+tasks.register("generateBedrockEntityAssets", Exec) {
+    group = "build"
+    description = "Exports original Core Craft Bedrock entity geometry and textures for AzureLib."
+    workingDir project.projectDir
+    inputs.files(fileTree(project.file("..")) {
+        include "core-craft_v1.2.10.zip 2.*"
+        include "tools/generate_bedrock_entity_assets.py"
+        include "tools/import_bedrock_pack.py"
+        include "tools/import_repository_sources.py"
+    })
+    outputs.dir(bedrockEntityResources)
+    outputs.file(bedrockEntityExportReport)
+    doFirst {
+        commandLine "python3",
+            project.file("../tools/generate_bedrock_entity_assets.py").absolutePath,
+            "--out", bedrockEntityResources.get().asFile.absolutePath,
+            "--report", bedrockEntityExportReport.get().asFile.absolutePath
+    }
+}
+
+
 minecraft {
     mappings channel: mapping_channel, version: mapping_version
     runs {
@@ -38,6 +64,7 @@ dependencies {
 }
 
 tasks.named('processResources', ProcessResources).configure {
+    dependsOn tasks.named('generateBedrockEntityAssets')
     def props = [
         mod_id: mod_id,
         mod_name: mod_name,
