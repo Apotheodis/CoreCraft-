@@ -191,6 +191,27 @@ def resolve_animation_controller_references(
     return aliases, sorted(source_files), missing
 
 
+def export_animation_controller_files(
+    output: Path,
+    resource_root: Path,
+    source_files: set[Path],
+) -> dict[Path, str]:
+    """Normalize and export each referenced Bedrock controller file exactly once."""
+    controller_root = resource_root / "animation_controllers"
+    exported: dict[Path, str] = {}
+    for source_file in sorted(source_files):
+        relative = source_file.relative_to(controller_root)
+        resource_path = resource_slug(relative.as_posix()) + ".json"
+        destination = (
+            output / "assets" / "corecraft" / "animation_controllers"
+            / "bedrock" / resource_path
+        )
+        # Preserve all states and transition/Molang expressions as data only.
+        write_json(destination, import_bedrock_pack.read_json(source_file))
+        exported[source_file] = "corecraft:animation_controllers/bedrock/" + resource_path
+    return exported
+
+
 def script_animation_conditions(script_animate: Any) -> dict[str, str | None]:
     """Extract script aliases and their source expressions without evaluating Molang."""
     conditions: dict[str, str | None] = {}
@@ -398,8 +419,8 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
         texture_files = 0
         exported_animation_resources: dict[Path, str] = {}
         animation_root = resource_root / "animations"
-        exported_animation_controller_resources: dict[Path, str] = {}
-        animation_controller_root = resource_root / "animation_controllers"
+        exported_animation_resources: dict[Path, str] = {}
+        animation_root = resource_root / "animations"
         for candidate in candidates:
             for source_file in candidate["animation_source_files"]:
                 if source_file in exported_animation_resources:
@@ -416,20 +437,17 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
                 exported_animation_resources[source_file] = (
                     "corecraft:animations/bedrock/" + animation_resource_path
                 )
-        for candidate in candidates:
-            for source_file in candidate["animation_controller_source_files"]:
-                if source_file in exported_animation_controller_resources:
-                    continue
-                relative = source_file.relative_to(animation_controller_root)
-                controller_resource_path = resource_slug(relative.as_posix()) + ".json"
-                destination = output / "assets" / "corecraft" / "animation_controllers" / "bedrock" / controller_resource_path
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                # Preserve the controller state machine as strict JSON. Molang expressions
-                # remain data and are never evaluated by the exporter.
-                write_json(destination, import_bedrock_pack.read_json(source_file))
-                exported_animation_controller_resources[source_file] = (
-                    "corecraft:animation_controllers/bedrock/" + controller_resource_path
-                )
+        animation_controller_source_files = {
+            source_file
+            for candidate in candidates
+            for source_file in candidate["animation_controller_source_files"]
+        }
+        exported_animation_controller_resources = export_animation_controller_files(
+            output,
+            resource_root,
+            animation_controller_source_files,
+        )
+        animation_controller_root = resource_root / "animation_controllers"
         for candidate in candidates:
             texture_slug = candidate["texture_slug"]
             relative_texture = f"assets/corecraft/textures/entity/bedrock/{texture_slug}.png"
