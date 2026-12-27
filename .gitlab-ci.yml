@@ -1,5 +1,12 @@
 stages:
+  - test
   - build
+
+test-importer:
+  stage: test
+  image: python:3.12-slim
+  script:
+    - python -m unittest tools.test_import_bedrock_pack
 
 variables:
   GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
