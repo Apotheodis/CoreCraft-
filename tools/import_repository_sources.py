@@ -138,7 +138,11 @@ def geometry_catalog(source_root: Path) -> dict[str, Any]:
     resource_root = source_root / "bedrock" / "resource_packs"
     if not resource_root.is_dir():
         return catalog
-    for path in sorted(resource_root.rglob("*.geo.json")):
+    # Bedrock geometry files are conventionally named *.geo.json, but some
+    # packs (including the uploaded Core Craft pack) use plain *.json names.
+    for path in sorted(resource_root.rglob("*.json")):
+        if "models" not in path.relative_to(resource_root).parts:
+            continue
         try:
             data = read_json(path)
         except Exception:
@@ -332,7 +336,7 @@ def run_one(name: str, source: Path, output_dir: Path) -> dict[str, Any]:
     # Persist archive structure before importing, so a failed source detection
     # still leaves actionable diagnostics in the CI artifact.
     (output_dir / f"archive-{name}-inventory.json").write_text(
-        json.dumps(archive, indent=2, sort_keys=True, ensure_ascii=False) + "\\n",
+        json.dumps(archive, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
     with tempfile.TemporaryDirectory(prefix=f"corecraft-{name}-import-") as temp:
