@@ -60,7 +60,7 @@ class BedrockEntityAssetExportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             valid = Path(temp) / "valid.png"
             valid.write_bytes(
-                b"\\x89PNG\\r\\n\\x1a\\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", 64, 32)
+                b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", 64, 32)
             )
             invalid = Path(temp) / "invalid.png"
             invalid.write_bytes(b"not a png file at all")
