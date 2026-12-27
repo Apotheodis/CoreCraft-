@@ -5,6 +5,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import dev.theosis.corecraft.client.model.AnimatedSoldierAnimator;
 import dev.theosis.corecraft.client.renderer.AdvancedSoldierRenderer;
 import dev.theosis.corecraft.client.renderer.AnimatedSoldierRenderer;
+import dev.theosis.corecraft.client.renderer.CoreCraftEntityRenderer;
 import dev.theosis.corecraft.client.renderer.QuestMasterRenderer;
 import dev.theosis.corecraft.registry.EntityRegistry;
 import dev.theosis.corecraft.registry.ParticleRegistry;
@@ -27,6 +28,9 @@ public final class ClientEvents {
         event.registerEntityRenderer(EntityRegistry.ADVANCED_ARCTIC_VILLAGER.get(), VillagerRenderer::new);
         event.registerEntityRenderer(EntityRegistry.ADVANCED_MESA_VILLAGER.get(), VillagerRenderer::new);
         event.registerEntityRenderer(EntityRegistry.QUEST_MASTER.get(), QuestMasterRenderer::new);
+        for (var e : EntityRegistry.GENERATED_SOLDIERS) event.registerEntityRenderer(e.get(), AdvancedSoldierRenderer::new);
+        for (var e : EntityRegistry.GENERATED_VILLAGERS) event.registerEntityRenderer(e.get(), net.minecraft.client.renderer.entity.VillagerRenderer::new);
+        for (var e : EntityRegistry.GENERATED_BULK) event.registerEntityRenderer(e.get(), dev.theosis.corecraft.client.renderer.CoreCraftEntityRenderer::new);
     }
 
     @SubscribeEvent
