@@ -93,3 +93,32 @@ variants, animation references and render-controller references in the manifest,
 but does not yet execute the Bedrock Molang/render-controller condition system or
 convert the referenced Bedrock animation files into AzureLib animation controllers.
 Entities without a matching model or PNG continue to use the explicit safe fallback.
+
+
+## Bedrock animation export and runtime bridge
+
+The entity asset exporter now indexes the original Resource Pack's
+`animations/**/*.json` files and resolves direct identifiers referenced by each
+client entity. Referenced files are normalized to strict JSON and packaged under
+`assets/corecraft/animations/bedrock/**`. The schema-v2 entity manifest records:
+
+- Original animation alias-to-identifier mappings.
+- The AzureLib animation resource files required by each entity.
+- Direct references that could not be resolved (including animation-controller
+  references, which are not animation files).
+- The original `scripts.animate` content and any conventional automatic state
+  mappings detected from its aliases.
+- Original render-controller references.
+
+Both loader renderers now use AzureLib's Simple entity animator. Direct animation
+definitions are available as triggerable AzureLib animation names; a directly
+referenced `idle` animation is used as the idle state, and a directly referenced
+`walk` animation is mapped to AzureLib's movement predicate only when the alias
+appears in `scripts.animate`. This is a deliberately narrow compatibility bridge,
+not a general Bedrock script interpreter.
+
+The original keyframe data is retained in normalized animation JSON. The runtime
+does **not** yet evaluate arbitrary Bedrock Molang expressions, state-machine
+controllers, render-controller conditions, texture/geometry variants, or
+particle/sound timeline semantics. Those remain explicit follow-up work. The
+manifest does not silently invent an animation when a reference is missing.
