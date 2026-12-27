@@ -38,7 +38,7 @@
 ### Bedrock behavior audit
 - The schema-v2 entity index preserves root component values, native component-group payloads, event definitions, spawn rules and client references.
 - The verified main-pack audit contains 279 behavior definitions; 237 entities have component groups and 245 have events.
-- Event action-node counts and separate root/group component frequencies are generated for source-driven conversion.
+- Event action-node counts and separate root/group component frequencies are generated for source-driven conversion. CI now emits a deterministic per-entity event-action coverage report, identifying which entities use each action and how often; this provides a concrete priority map for implementing component-group transitions and event adapters.
 
 ## In progress
 
