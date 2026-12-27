@@ -60,6 +60,20 @@ def find_texture(resource_root: Path, reference: str | None) -> Path | None:
     return next((path for path in candidates if path.is_file()), None)
 
 
+def png_dimensions(path: Path) -> tuple[int, int] | None:
+    """Return IHDR dimensions only for files with a valid PNG signature/IHDR."""
+    try:
+        with path.open("rb") as stream:
+            header = stream.read(24)
+    except OSError:
+        return None
+    if len(header) != 24 or header[:8] != b"\\x89PNG\\r\\n\\x1a\\n" or header[12:16] != b"IHDR":
+        return None
+    width = int.from_bytes(header[16:20], "big")
+    height = int.from_bytes(header[20:24], "big")
+    return (width, height) if width > 0 and height > 0 else None
+
+
 def build_geometry_index(resource_root: Path) -> dict[str, tuple[dict[str, Any], str]]:
     index: dict[str, tuple[dict[str, Any], str]] = {}
     models = resource_root / "models"
@@ -132,9 +146,14 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
             texture_file = find_texture(resource_root, texture_ref)
             if model is None:
                 missing_geometry.append({"entity": entity_id, "reference": geometry_id or "", "reason": "model JSON not found"})
-            if texture_file is None or texture_file.suffix.lower() != ".png":
-                missing_texture.append({"entity": entity_id, "reference": texture_ref or "", "reason": "PNG texture not found"})
-            if model is None or texture_file is None or texture_file.suffix.lower() != ".png":
+            texture_dimensions = png_dimensions(texture_file) if texture_file is not None and texture_file.suffix.lower() == ".png" else None
+            if texture_dimensions is None:
+                missing_texture.append({
+                    "entity": entity_id,
+                    "reference": texture_ref or "",
+                    "reason": "valid PNG texture with IHDR dimensions not found",
+                })
+            if model is None or texture_dimensions is None or texture_file is None:
                 continue
 
             model_slug = resource_slug(geometry_id)
@@ -215,6 +234,10 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
             "geometry_cubes": cubes,
             "entities_with_default_model_and_png_texture": len(entities),
             "exported_unique_png_textures": texture_files,
+            "default_texture_dimensions": {
+                "min_width": min((png_dimensions(find_texture(resource_root, item["texture_reference"])) or (0, 0))[0] for item in candidates),
+                "max_width": max((png_dimensions(find_texture(resource_root, item["texture_reference"])) or (0, 0))[0] for item in candidates),
+            } if candidates else {},
             "missing_client_definitions": sorted(missing_client),
             "missing_geometry": missing_geometry,
             "missing_default_png_texture": missing_texture,
