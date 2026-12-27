@@ -170,6 +170,11 @@ public final class SelfTest {
     private static void soldierChecks() {
         List<String> none = List.of();
         check(SoldierRules.isEligibleWeapon("minecraft:bow", false, false, false, none, none), "recruit: bow eligible");
+        check(SoldierRules.isRangedWeaponId("minecraft:bow"), "soldier: vanilla bow selects ranged combat");
+        check(SoldierRules.isRangedWeaponId("cc:slingshot"), "soldier: Core Craft slingshot selects ranged combat");
+        check(SoldierRules.isRangedWeaponId("cc:end_stone_slingshot_unusable"), "soldier: end-stone slingshot variant selects ranged combat");
+        check(!SoldierRules.isRangedWeaponId("minecraft:iron_sword"), "soldier: melee weapon does not select ranged combat");
+        check(!SoldierRules.isSlingshotId("cc:slingshot_projectile"), "soldier: projectile entity id is not an equipped weapon");
         check(SoldierRules.isEligibleWeapon("minecraft:iron_sword", false, false, false, none, none), "recruit: sword eligible");
         check(SoldierRules.isEligibleWeapon("minecraft:diamond_axe", false, false, false, none, none), "recruit: axe eligible");
         check(SoldierRules.isEligibleWeapon("minecraft:trident", false, false, false, none, none), "recruit: trident eligible");
@@ -601,7 +606,8 @@ public final class SelfTest {
         java.util.Set<String> fields = new java.util.HashSet<>(java.util.Arrays.asList(EntityRegistrationIds.FIELDS));
         java.util.Set<String> gen = new java.util.HashSet<>(java.util.Arrays.asList(EntityRegistrationIds.GENERATED));
         check(catalog.size() == 281, "entity catalog has 281 unique ids (got " + catalog.size() + ")");
-        check(gen.size() == 278, "generated entity registrations = 278 (got " + gen.size() + ")");
+        check(gen.size() == 277, "generated entity registrations = 277 (got " + gen.size() + ")");
+        check(fields.size() == 6, "dedicated entity registrations = 6 (got " + fields.size() + ")");
         check(Collections.disjoint(gen, fields), "generated ids do not overlap dedicated fields");
         java.util.Set<String> registered = new java.util.HashSet<>(gen); registered.addAll(fields);
         check(catalog.stream().allMatch(registered::contains), "every catalog entity is registered (fields + generated)");
