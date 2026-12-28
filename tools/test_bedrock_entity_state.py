@@ -176,6 +176,16 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn('case "!="', source)
 
 
+    def test_bedrock_has_component_game_tests_cover_membership_and_fail_closed_cases(self):
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        for loader in LOADERS:
+            source = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            self.assertIn("bedrockHasComponentFilterChecksComponentMembership", source)
+            self.assertIn("root Bedrock component", source)
+            self.assertIn("active group", source)
+            self.assertIn("absent Bedrock component", source)
+            self.assertIn("malformed component values", source)
+
     def test_bedrock_biome_tag_game_tests_cover_membership_and_fail_closed_cases(self):
         test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
         for loader in LOADERS:
