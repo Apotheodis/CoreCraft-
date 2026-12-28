@@ -367,5 +367,24 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn("has_biome_tag subject target reads the target entity's current biome", tests)
         self.assertEqual(runtimes[0], runtimes[1])
 
+    def test_trigger_dispatch_supports_only_corecraft_self_other_and_target_recipients(self):
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        runtimes = []
+        for loader in LOADERS:
+            runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            tests = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            runtimes.append(runtime)
+            self.assertIn('String targetName = "self";', runtime)
+            self.assertIn('case "self" -> entity', runtime)
+            self.assertIn('case "other" -> other instanceof CoreCraftEntity otherCore ? otherCore : null', runtime)
+            self.assertIn('case "target" -> entity.getTarget() instanceof CoreCraftEntity currentTarget', runtime)
+            self.assertIn('executeNode(triggerEntity, nestedAction, counter, triggerDepth + 1, entity)', runtime)
+            self.assertIn('bedrockTriggerDispatchesToOtherAndCurrentTarget', tests)
+            self.assertIn('bedrockTriggerRejectsUnmappedRecipientsAndKeepsStringSelfShorthand', tests)
+            self.assertIn('trigger target other dispatches cc:block', tests)
+            self.assertIn('trigger target target dispatches cc:block', tests)
+        self.assertEqual(runtimes[0], runtimes[1])
+
 if __name__ == "__main__":
     unittest.main()
