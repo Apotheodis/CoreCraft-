@@ -22,7 +22,10 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.biome.Biome;
 
@@ -47,15 +50,20 @@ public final class BedrockEntityEventRuntime {
     }
 
     public static ExecutionResult execute(CoreCraftEntity entity, JsonElement action) {
+        return execute(entity, null, action);
+    }
+
+    /** Executes an event with the interaction's actual "other" entity, when available. */
+    public static ExecutionResult execute(CoreCraftEntity entity, Entity other, JsonElement action) {
         if (entity == null || action == null || action.isJsonNull()) return new ExecutionResult(0, 1);
         Counter counter = new Counter();
-        executeNode(entity, action, counter, 0);
+        executeNode(entity, action, counter, 0, other);
         return new ExecutionResult(counter.applied, counter.unsupported);
     }
 
-    private static void executeNode(CoreCraftEntity entity, JsonElement node, Counter counter, int triggerDepth) {
+    private static void executeNode(CoreCraftEntity entity, JsonElement node, Counter counter, int triggerDepth, Entity other) {
         if (node.isJsonArray()) {
-            for (JsonElement child : node.getAsJsonArray()) executeNode(entity, child, counter, triggerDepth);
+            for (JsonElement child : node.getAsJsonArray()) executeNode(entity, child, counter, triggerDepth, other);
             return;
         }
         if (!node.isJsonObject()) {
@@ -80,7 +88,7 @@ public final class BedrockEntityEventRuntime {
                             }
                         }
                         for (JsonElement child : children.getAsJsonArray()) {
-                            executeNode(entity, child, counter, triggerDepth);
+                            executeNode(entity, child, counter, triggerDepth, other);
                         }
                     } else counter.unsupported++;
                 }
@@ -88,12 +96,12 @@ public final class BedrockEntityEventRuntime {
                     JsonElement operation = object.get("operation");
                     JsonElement payload = object.get("payload");
                     if (operation == null || payload == null) counter.unsupported++;
-                    else executeOperation(entity, operation.getAsString(), payload, counter, triggerDepth);
+                    else executeOperation(entity, operation.getAsString(), payload, counter, triggerDepth, other);
                 }
                 // A filtered or randomized action must never execute without its evaluator.
-                case "randomize" -> executeRandomize(entity, object, counter, triggerDepth);
+                case "randomize" -> executeRandomize(entity, object, counter, triggerDepth, other);
                 case "conditional" -> executeConditional(
-                    entity, object.get("filters"), object.get("action"), counter, triggerDepth
+                    entity, object.get("filters"), object.get("action"), counter, triggerDepth, other
                 );
                 case "literal" -> counter.unsupported++;
                 default -> counter.unsupported++;
@@ -110,12 +118,12 @@ public final class BedrockEntityEventRuntime {
                     guardedAction.add(entry.getKey(), entry.getValue().deepCopy());
                 }
             }
-            executeConditional(entity, object.get("filters"), guardedAction, counter, triggerDepth);
+            executeConditional(entity, object.get("filters"), guardedAction, counter, triggerDepth, other);
             return;
         }
         // Backward compatibility for direct execution of uncompiled Bedrock action JSON.
         for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
-            executeOperation(entity, entry.getKey(), entry.getValue(), counter, triggerDepth);
+            executeOperation(entity, entry.getKey(), entry.getValue(), counter, triggerDepth, other);
         }
     }
 
@@ -145,19 +153,19 @@ public final class BedrockEntityEventRuntime {
     }
 
     private static void executeConditional(CoreCraftEntity entity, JsonElement filters,
-                                            JsonElement action, Counter counter, int triggerDepth) {
+                                            JsonElement action, Counter counter, int triggerDepth, Entity other) {
         if (filters == null || action == null) {
             counter.unsupported++;
             return;
         }
-        FilterResult result = evaluateFilters(entity, filters);
+        FilterResult result = evaluateFilters(entity, other, filters);
         if (!result.supported()) {
             counter.unsupported++;
             return;
         }
         counter.applied++;
         if (result.matches()) {
-            executeNode(entity, action, counter, triggerDepth);
+            executeNode(entity, action, counter, triggerDepth, other);
         }
     }
 
@@ -165,16 +173,16 @@ public final class BedrockEntityEventRuntime {
      * Bedrock filter arrays are conjunctive. Filter groups may recursively
      * combine all_of, any_of and none_of clauses. Unknown predicates fail closed.
      */
-    private static FilterResult evaluateFilters(CoreCraftEntity entity, JsonElement filters) {
+    private static FilterResult evaluateFilters(CoreCraftEntity entity, Entity other, JsonElement filters) {
         if (filters == null || filters.isJsonNull()) return new FilterResult(false, false);
         if (filters.isJsonArray()) {
-            return evaluateFilterGroup(entity, filters.getAsJsonArray(), "all_of");
+            return evaluateFilterGroup(entity, other, filters.getAsJsonArray(), "all_of");
         }
         if (!filters.isJsonObject()) return new FilterResult(false, false);
 
         JsonObject object = filters.getAsJsonObject();
         boolean hasGroup = object.has("all_of") || object.has("any_of") || object.has("none_of");
-        if (!hasGroup) return evaluateFilterLeaf(entity, object);
+        if (!hasGroup) return evaluateFilterLeaf(entity, other, object);
 
         boolean matches = true;
         for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
@@ -184,19 +192,19 @@ public final class BedrockEntityEventRuntime {
                 return new FilterResult(false, false);
             }
             if (!entry.getValue().isJsonArray()) return new FilterResult(false, false);
-            FilterResult group = evaluateFilterGroup(entity, entry.getValue().getAsJsonArray(), groupName);
+            FilterResult group = evaluateFilterGroup(entity, other, entry.getValue().getAsJsonArray(), groupName);
             if (!group.supported()) return group;
             matches &= group.matches();
         }
         return new FilterResult(true, matches);
     }
 
-    private static FilterResult evaluateFilterGroup(CoreCraftEntity entity, JsonArray filters,
+    private static FilterResult evaluateFilterGroup(CoreCraftEntity entity, Entity other, JsonArray filters,
                                                     String groupName) {
         boolean any = false;
         boolean all = true;
         for (JsonElement child : filters) {
-            FilterResult result = evaluateFilters(entity, child);
+            FilterResult result = evaluateFilters(entity, other, child);
             if (!result.supported()) return result;
             any |= result.matches();
             all &= result.matches();
@@ -207,7 +215,7 @@ public final class BedrockEntityEventRuntime {
         return new FilterResult(false, false);
     }
 
-    private static FilterResult evaluateFilterLeaf(CoreCraftEntity entity, JsonObject filter) {
+    static FilterResult evaluateFilterLeaf(CoreCraftEntity entity, Entity other, JsonObject filter) {
         for (String key : filter.keySet()) {
             if (!"test".equals(key) && !"subject".equals(key) && !"domain".equals(key)
                 && !"operator".equals(key) && !"value".equals(key)) {
@@ -216,11 +224,21 @@ public final class BedrockEntityEventRuntime {
         }
 
         JsonElement subject = filter.get("subject");
-        if (subject != null && (!subject.isJsonPrimitive()
-            || !subject.getAsJsonPrimitive().isString()
-            || !"self".equals(subject.getAsString()))) {
-            return new FilterResult(false, false);
+        String subjectName = "self";
+        if (subject != null) {
+            if (!subject.isJsonPrimitive() || !subject.getAsJsonPrimitive().isString()) {
+                return new FilterResult(false, false);
+            }
+            subjectName = subject.getAsString();
+            if (!"self".equals(subjectName) && !"other".equals(subjectName)) {
+                return new FilterResult(false, false);
+            }
         }
+        Entity filterSubject = "other".equals(subjectName) ? other : entity;
+        if (filterSubject == null) return new FilterResult(false, false);
+        CoreCraftEntity subjectCore = filterSubject instanceof CoreCraftEntity core ? core : null;
+        Mob subjectMob = filterSubject instanceof Mob mob ? mob : null;
+        LivingEntity subjectLiving = filterSubject instanceof LivingEntity living ? living : null;
 
         JsonElement testValue = filter.get("test");
         if (testValue == null || !testValue.isJsonPrimitive()
@@ -241,29 +259,33 @@ public final class BedrockEntityEventRuntime {
 
         if ("target_distance".equals(test)) {
             if (filter.has("domain")) return new FilterResult(false, false);
-            var target = entity.getTarget();
-            Double actualDistance = target == null ? null : (double) entity.distanceTo(target);
+            if (subjectMob == null) return new FilterResult(false, false);
+            var target = subjectMob.getTarget();
+            Double actualDistance = target == null ? null : (double) subjectMob.distanceTo(target);
             return evaluateTargetDistance(actualDistance, filter.get("value"), operator);
         }
 
         if ("has_biome_tag".equals(test)) {
             if (filter.has("domain")) return new FilterResult(false, false);
-            return evaluateHasBiomeTag(entity, filter.get("value"), operator);
+            return evaluateHasBiomeTag(filterSubject, filter.get("value"), operator);
         }
 
         if ("is_variant".equals(test)) {
             if (filter.has("domain")) return new FilterResult(false, false);
-            return evaluateIsVariant(entity.getBedrockVariant(), filter.get("value"), operator);
+            if (subjectCore == null) return new FilterResult(false, false);
+            return evaluateIsVariant(subjectCore.getBedrockVariant(), filter.get("value"), operator);
         }
 
         if ("has_component".equals(test)) {
             if (filter.has("domain")) return new FilterResult(false, false);
-            return evaluateHasComponent(entity.getBedrockComponentIds(), filter.get("value"), operator);
+            if (subjectCore == null) return new FilterResult(false, false);
+            return evaluateHasComponent(subjectCore.getBedrockComponentIds(), filter.get("value"), operator);
         }
 
         if ("has_component_group".equals(test)) {
             if (filter.has("domain")) return new FilterResult(false, false);
-            return evaluateHasComponentGroup(entity.getBedrockComponentGroups(), filter.get("value"), operator);
+            if (subjectCore == null) return new FilterResult(false, false);
+            return evaluateHasComponentGroup(subjectCore.getBedrockComponentGroups(), filter.get("value"), operator);
         }
 
         if ("is_difficulty".equals(test)) {
@@ -272,7 +294,7 @@ public final class BedrockEntityEventRuntime {
                 || !expectedValue.getAsJsonPrimitive().isString()) {
                 return new FilterResult(false, false);
             }
-            String actual = entity.level().getDifficulty().name().toLowerCase(Locale.ROOT);
+            String actual = filterSubject.level().getDifficulty().name().toLowerCase(Locale.ROOT);
             return compareStrings(actual, expectedValue.getAsString(), operator);
         }
 
@@ -284,9 +306,11 @@ public final class BedrockEntityEventRuntime {
         }
         String domain = domainValue.getAsString();
         if ("has_equipment".equals(test)) {
-            return evaluateHasEquipment(entity, domain, filter.get("value"), operator);
+            if (subjectLiving == null) return new FilterResult(false, false);
+            return evaluateHasEquipment(subjectLiving, domain, filter.get("value"), operator);
         }
-        Tag property = entity.getBedrockProperty(domain);
+        if (subjectCore == null) return new FilterResult(false, false);
+        Tag property = subjectCore.getBedrockProperty(domain);
         // A missing runtime value is a supported predicate with a false result,
         // not an unknown filter operation. This keeps the guarded action closed.
         if (property == null) return new FilterResult(true, false);
@@ -394,10 +418,9 @@ public final class BedrockEntityEventRuntime {
     /**
      * Bedrock's "hand" domain is the general hand slot. It matches an item in
      * either Java hand. This adapter intentionally supports only the source-used
-     * hand domain and current-entity subjects; interaction/other selectors remain
-     * unsupported until the runtime can resolve their actual entity context.
+     * hand domain for whichever concrete LivingEntity the filter subject resolves to.
      */
-    private static FilterResult evaluateHasBiomeTag(CoreCraftEntity entity,
+    private static FilterResult evaluateHasBiomeTag(Entity entity,
                                                        JsonElement expectedValue, String operator) {
         return evaluateHasBiomeTag(
             entity.level().getBiome(entity.blockPosition()), expectedValue, operator
@@ -434,7 +457,7 @@ public final class BedrockEntityEventRuntime {
         };
     }
 
-    private static FilterResult evaluateHasEquipment(CoreCraftEntity entity, String domain,
+    private static FilterResult evaluateHasEquipment(LivingEntity entity, String domain,
                                                       JsonElement expectedValue, String operator) {
         if (!"hand".equals(domain) || expectedValue == null
             || !expectedValue.isJsonPrimitive()
@@ -487,11 +510,11 @@ public final class BedrockEntityEventRuntime {
     }
 
     private static void executeOperation(CoreCraftEntity entity, String operation,
-                                          JsonElement payload, Counter counter, int triggerDepth) {
+                                          JsonElement payload, Counter counter, int triggerDepth, Entity other) {
         switch (operation) {
-            case "sequence" -> executeNode(entity, payload, counter, triggerDepth);
-            case "trigger" -> applyTrigger(entity, payload, counter, triggerDepth);
-            case "randomize" -> executeRandomize(entity, payload, counter, triggerDepth);
+            case "sequence" -> executeNode(entity, payload, counter, triggerDepth, other);
+            case "trigger" -> applyTrigger(entity, payload, counter, triggerDepth, other);
+            case "randomize" -> executeRandomize(entity, payload, counter, triggerDepth, other);
             case "queue_command" -> applyQueuedCommands(entity, payload, counter);
             case "add" -> applyGroups(entity, payload, true, counter);
             case "remove" -> applyGroups(entity, payload, false, counter);
@@ -511,7 +534,7 @@ public final class BedrockEntityEventRuntime {
      * Supports both raw Bedrock arrays and the compiled lossless plan IR.
      */
     private static void executeRandomize(CoreCraftEntity entity, JsonElement payload,
-                                         Counter counter, int triggerDepth) {
+                                         Counter counter, int triggerDepth, Entity other) {
         JsonArray branchArray;
         boolean compiledBranches = false;
         if (payload != null && payload.isJsonArray()) {
@@ -616,11 +639,11 @@ public final class BedrockEntityEventRuntime {
             return;
         }
 
-        executeNode(entity, selected.action(), counter, triggerDepth);
+        executeNode(entity, selected.action(), counter, triggerDepth, other);
     }
 
     private static void applyTrigger(CoreCraftEntity entity, JsonElement payload,
-                                     Counter counter, int triggerDepth) {
+                                     Counter counter, int triggerDepth, Entity other) {
         if (triggerDepth >= MAX_TRIGGER_DEPTH) {
             counter.unsupported++;
             return;
@@ -672,7 +695,7 @@ public final class BedrockEntityEventRuntime {
         // Count the event dispatch itself; its supported child operations are
         // counted as they execute. A finite depth protects edited or corrupt plans.
         counter.applied++;
-        executeNode(entity, nestedAction, counter, triggerDepth + 1);
+        executeNode(entity, nestedAction, counter, triggerDepth + 1, other);
     }
 
     /**

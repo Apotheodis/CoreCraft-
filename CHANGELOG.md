@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- Bedrock event filters can now evaluate supported predicates against an explicitly supplied `other` entity. Existing event dispatch remains self-only unless the caller passes the interaction counterpart; unresolved subjects and predicates incompatible with the supplied entity type fail closed on both loaders.
+
+### Added
 - Bedrock `has_component` event filters now inspect root components and components contributed by active component groups on Forge 1.20.1 and NeoForge 1.21.1. Malformed inputs and unsupported filter operators fail closed.
 
 ### Added
