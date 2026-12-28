@@ -134,6 +134,16 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn('!"self".equals(subject.getAsString())', source)
 
 
+    def test_bedrock_biome_tag_game_tests_cover_membership_and_fail_closed_cases(self):
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        for loader in LOADERS:
+            source = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            self.assertIn("evaluateHasBiomeTag", source)
+            self.assertIn("Biomes.DESERT", source)
+            self.assertIn('"ocean"', source)
+            self.assertIn('"unknown_tag"', source)
+            self.assertIn('helper.succeed();', source)
+
     def test_bedrock_biome_tag_resources_are_present_and_loader_identical(self):
         tags = (
             "cold", "desert", "jungle", "savanna", "frozen", "swamp",
