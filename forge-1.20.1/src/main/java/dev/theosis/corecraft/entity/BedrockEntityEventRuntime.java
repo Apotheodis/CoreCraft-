@@ -187,7 +187,6 @@ public final class BedrockEntityEventRuntime {
 
     private static FilterResult evaluateFilterGroup(CoreCraftEntity entity, JsonArray filters,
                                                     String groupName) {
-        boolean aggregate = "all_of".equals(groupName);
         boolean any = false;
         boolean all = true;
         for (JsonElement child : filters) {
@@ -252,6 +251,9 @@ public final class BedrockEntityEventRuntime {
         }
         String domain = domainValue.getAsString();
         Tag property = entity.getBedrockProperty(domain);
+        // A missing runtime value is a supported predicate with a false result,
+        // not an unknown filter operation. This keeps the guarded action closed.
+        if (property == null) return new FilterResult(true, false);
 
         if ("int_property".equals(test)) {
             JsonElement expectedValue = filter.get("value");
