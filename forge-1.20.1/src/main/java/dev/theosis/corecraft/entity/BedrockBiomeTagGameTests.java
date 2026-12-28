@@ -559,8 +559,8 @@ public final class BedrockBiomeTagGameTests {
         other.setNoAi(true);
 
         var otherAction = JsonParser.parseString(
-            "{\\"kind\\":\\"operation\\",\\"operation\\":\\"trigger\\","
-                + "\\"payload\\":{\\"event\\":\\"cc:block\\",\\"target\\":\\"other\\"}}"
+            "{\"kind\":\"operation\",\"operation\":\"trigger\","
+                + "\"payload\":{\"event\":\"cc:block\",\"target\":\"other\"}}"
         );
         BedrockEntityEventRuntime.execute(caller, other, otherAction);
         helper.assertTrue(other.hasBedrockComponentGroup("cc:blocking"),
@@ -575,8 +575,8 @@ public final class BedrockBiomeTagGameTests {
         targetCaller.setTarget(currentTarget);
 
         var targetAction = JsonParser.parseString(
-            "{\\"kind\\":\\"operation\\",\\"operation\\":\\"trigger\\","
-                + "\\"payload\\":{\\"event\\":\\"cc:block\\",\\"target\\":\\"target\\"}}"
+            "{\"kind\":\"operation\",\"operation\":\"trigger\","
+                + "\"payload\":{\"event\":\"cc:block\",\"target\":\"target\"}}"
         );
         BedrockEntityEventRuntime.execute(targetCaller, null, targetAction);
         helper.assertTrue(currentTarget.hasBedrockComponentGroup("cc:blocking"),
@@ -596,8 +596,8 @@ public final class BedrockBiomeTagGameTests {
         vanillaOther.setNoAi(true);
 
         var otherAction = JsonParser.parseString(
-            "{\\"kind\\":\\"operation\\",\\"operation\\":\\"trigger\\","
-                + "\\"payload\\":{\\"event\\":\\"cc:block\\",\\"target\\":\\"other\\"}}"
+            "{\"kind\":\"operation\",\"operation\":\"trigger\","
+                + "\"payload\":{\"event\":\"cc:block\",\"target\":\"other\"}}"
         );
         BedrockEntityEventRuntime.execute(caller, vanillaOther, otherAction);
         helper.assertTrue(!caller.hasBedrockComponentGroup("cc:blocking"),
@@ -605,8 +605,8 @@ public final class BedrockBiomeTagGameTests {
 
         caller.setTarget(vanillaOther);
         var targetAction = JsonParser.parseString(
-            "{\\"kind\\":\\"operation\\",\\"operation\\":\\"trigger\\","
-                + "\\"payload\\":{\\"event\\":\\"cc:block\\",\\"target\\":\\"target\\"}}"
+            "{\"kind\":\"operation\",\"operation\":\"trigger\","
+                + "\"payload\":{\"event\":\"cc:block\",\"target\":\"target\"}}"
         );
         BedrockEntityEventRuntime.execute(caller, null, targetAction);
         helper.assertTrue(!caller.hasBedrockComponentGroup("cc:blocking"),
@@ -619,9 +619,9 @@ public final class BedrockBiomeTagGameTests {
 
         for (String unsupportedTarget : new String[] {"player", "baby", "parent", "block", "damager"}) {
             var unsupportedAction = JsonParser.parseString(
-                "{\\"kind\\":\\"operation\\",\\"operation\\":\\"trigger\\","
-                    + "\\"payload\\":{\\"event\\":\\"cc:block\\","
-                    + "\\"target\\":\\"" + unsupportedTarget + "\\"}}"
+                "{\"kind\":\"operation\",\"operation\":\"trigger\","
+                    + "\"payload\":{\"event\":\"cc:block\","
+                    + "\"target\":\"" + unsupportedTarget + "\"}}"
             );
             BedrockEntityEventRuntime.execute(caller, vanillaOther, unsupportedAction);
             helper.assertTrue(!caller.hasBedrockComponentGroup("cc:blocking"),
@@ -629,8 +629,8 @@ public final class BedrockBiomeTagGameTests {
         }
 
         BedrockEntityEventRuntime.execute(caller, null,
-            JsonParser.parseString("{\\"kind\\":\\"operation\\",\\"operation\\":\\"trigger\\","
-                + "\\"payload\\":\\"cc:block\\"}"));
+            JsonParser.parseString("{\"kind\":\"operation\",\"operation\":\"trigger\","
+                + "\"payload\":\"cc:block\"}"));
         helper.assertTrue(caller.hasBedrockComponentGroup("cc:blocking"),
             "a string trigger retains the original implicit self behavior");
         helper.succeed();
