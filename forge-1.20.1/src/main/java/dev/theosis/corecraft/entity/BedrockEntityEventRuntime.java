@@ -65,6 +65,11 @@ public final class BedrockEntityEventRuntime {
             return;
         }
 
+        // Never run raw conditional actions without a filter evaluator.
+        if (object.has("filters")) {
+            counter.unsupported++;
+            return;
+        }
         // Backward compatibility for direct execution of uncompiled Bedrock action JSON.
         for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
             executeOperation(entity, entry.getKey(), entry.getValue(), counter);
