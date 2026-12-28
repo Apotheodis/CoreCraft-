@@ -89,6 +89,16 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertEqual(self.sources[0], self.sources[1])
 
 
+    def test_target_distance_filter_uses_current_mob_target_and_fails_closed_without_one(self):
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        for loader in LOADERS:
+            source = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            self.assertIn('if ("target_distance".equals(test))', source)
+            self.assertIn('var target = entity.getTarget();', source)
+            self.assertIn('entity.distanceTo(target)', source)
+            self.assertIn('evaluateTargetDistance(actualDistance, filter.get("value"), operator)', source)
+            self.assertIn('if (actualDistance == null) return new FilterResult(true, false);', source)
+
     def test_event_runtime_is_identical_across_loaders(self):
         runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
         runtimes = [
