@@ -1,9 +1,14 @@
 {
   DataVersion: 3955,
-  size: [I; 8, 8, 8],
+  size: [8, 8, 8],
+  entities: [],
+  blocks: [
+    {
+      pos: [0, 0, 0],
+      state: 0
+    }
+  ],
   palette: [
     {Name: "minecraft:air"}
-  ],
-  blocks: [],
-  entities: []
+  ]
 }
