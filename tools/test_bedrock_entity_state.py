@@ -141,6 +141,20 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn("instanceof TamableAnimal", source)
             self.assertIn("instanceof LivingEntity", source)
 
+    def test_fluid_state_filters_cover_water_lava_and_other_subjects(self):
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        for loader in LOADERS:
+            runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            tests = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            self.assertIn('"in_lava"', runtime)
+            self.assertIn('"in_water"', runtime)
+            self.assertIn("subject.isInLava()", runtime)
+            self.assertIn("subject.isInWater()", runtime)
+            self.assertIn("bedrockFluidStateFiltersEvaluateWaterAndLava", tests)
+            self.assertIn("in_lava defaults to true when its value is omitted", tests)
+            self.assertIn("in_water evaluates the supplied other entity", tests)
+
     def test_other_subject_game_tests_cover_context_and_fail_closed_cases(self):
         test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
         for loader in LOADERS:
