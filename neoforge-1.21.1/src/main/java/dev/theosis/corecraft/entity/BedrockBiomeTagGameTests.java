@@ -98,7 +98,19 @@ public final class BedrockBiomeTagGameTests {
     @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockIsFamilyFilterChecksRootAndActiveGroupFamilies(GameTestHelper helper) {
-        java.util.Set<String> families = java.util.Set.of("monster", "guard", "ranged");
+        java.util.Set<String> families = new java.util.LinkedHashSet<>();
+        CoreCraftEntity.addBedrockTypeFamilies(
+            families, JsonParser.parseString("{\"family\":[\"monster\",\"guard\"]}")
+        );
+        CoreCraftEntity.addBedrockTypeFamilies(
+            families, JsonParser.parseString("{\"family\":\"ranged\"}")
+        );
+
+        helper.assertTrue(families.contains("monster") && families.contains("guard"),
+            "root type_family arrays contribute all Bedrock family labels");
+        helper.assertTrue(families.contains("ranged"),
+            "active component-group type_family string values are collected");
+
         var rootFamily = BedrockEntityEventRuntime.evaluateIsFamily(
             families, JsonParser.parseString("\"monster\""), "=="
         );
@@ -136,6 +148,5 @@ public final class BedrockBiomeTagGameTests {
             "unsupported family operators must fail closed");
         helper.succeed();
     }
-
 
 }
