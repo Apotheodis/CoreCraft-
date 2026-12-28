@@ -36,7 +36,15 @@ public final class EntityRegistrationIds {
         "fire_web_projectile",
         "ice_web_projectile",
         "ender_bat",
-        "ender_bat_projectile"
+        "ender_bat_projectile",
+        "cactus_boat",
+        "cactus_chest_boat",
+        "end_spire_boat",
+        "end_spire_chest_boat",
+        "palm_boat",
+        "palm_chest_boat",
+        "umbral_end_spire_boat",
+        "umbral_end_spire_chest_boat",
     };
 
     public static final String[] GENERATED = {
@@ -94,8 +102,6 @@ public final class EntityRegistrationIds {
         "biome_marker",
         "birch_iron_golem",
         "blowdart",
-        "cactus_boat",
-        "cactus_chest_boat",
         "capybara",
         "cassowary",
         "cherry_iron_golem",
@@ -118,8 +124,6 @@ public final class EntityRegistrationIds {
         "end_shifter",
         "end_skeleton",
         "end_spider",
-        "end_spire_boat",
-        "end_spire_chest_boat",
         "end_stone_slingshot_projectile",
         "end_vault",
         "end_zombie",
@@ -244,8 +248,6 @@ public final class EntityRegistrationIds {
         "mummy",
         "orangutan",
         "owl",
-        "palm_boat",
-        "palm_chest_boat",
         "peanut_projectile",
         "pearl_clam",
         "penguin",
@@ -286,13 +288,11 @@ public final class EntityRegistrationIds {
         "taiga_iron_golem",
         "target_marker",
         "tumbleweed",
-        "umbral_end_spire_boat",
-        "umbral_end_spire_chest_boat",
         "voidshard_select",
         "weapon_stand",
         "whale",
         "yeti",
-        "yeti_quest_npc"
+        "yeti_quest_npc",
     };
 
     private EntityRegistrationIds() {}
