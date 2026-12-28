@@ -52,7 +52,17 @@ public final class BedrockEntityEventRuntime {
                 case "sequence" -> {
                     JsonElement children = object.get("children");
                     if (children != null && children.isJsonArray()) {
-                        for (JsonElement child : children.getAsJsonArray()) executeNode(entity, child, counter, triggerDepth);
+                        // A filter is a guard on its action sequence, not an independent
+                        // operation. Fail closed rather than running later siblings.
+                        for (JsonElement child : children.getAsJsonArray()) {
+                            if (containsFilterGuard(child)) {
+                                counter.unsupported++;
+                                return;
+                            }
+                        }
+                        for (JsonElement child : children.getAsJsonArray()) {
+                            executeNode(entity, child, counter, triggerDepth);
+                        }
                     } else counter.unsupported++;
                 }
                 case "operation" -> {
@@ -77,6 +87,29 @@ public final class BedrockEntityEventRuntime {
         for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
             executeOperation(entity, entry.getKey(), entry.getValue(), counter, triggerDepth);
         }
+    }
+
+    private static boolean containsFilterGuard(JsonElement node) {
+        if (node == null || node.isJsonNull()) return false;
+        if (node.isJsonArray()) {
+            for (JsonElement child : node.getAsJsonArray()) {
+                if (containsFilterGuard(child)) return true;
+            }
+            return false;
+        }
+        if (!node.isJsonObject()) return false;
+
+        JsonObject object = node.getAsJsonObject();
+        if (object.has("filters")) return true;
+        JsonElement kind = object.get("kind");
+        if (kind != null && kind.isJsonPrimitive()
+            && "operation".equals(kind.getAsString())) {
+            JsonElement operation = object.get("operation");
+            if (operation != null && operation.isJsonPrimitive()
+                && "filters".equals(operation.getAsString())) return true;
+        }
+        JsonElement children = object.get("children");
+        return children != null && containsFilterGuard(children);
     }
 
     private static void executeOperation(CoreCraftEntity entity, String operation,
