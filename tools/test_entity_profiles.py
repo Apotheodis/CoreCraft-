@@ -341,5 +341,23 @@ class EntityProfileTest(unittest.TestCase):
             self.assertIn("CoreCraftEntityProfiles.mobCategory", (root / ENTITY_REGISTRY_PATH).read_text(encoding="utf-8"))
 
 
+    def test_boat_game_tests_cover_custom_item_identity_and_chest_inventory(self):
+        for loader in LOADERS:
+            path = ROOT / loader / "src/main/java/dev/theosis/corecraft/entity/CoreCraftBoatGameTests.java"
+            if not path.exists():
+                continue
+            source = path.read_text(encoding="utf-8")
+            for boat_id in (
+                "cactus_boat", "end_spire_boat", "palm_boat", "umbral_end_spire_boat",
+                "cactus_chest_boat", "end_spire_chest_boat", "palm_chest_boat",
+                "umbral_end_spire_chest_boat",
+            ):
+                self.assertIn(boat_id, source)
+            self.assertIn("getDropItem()", source)
+            self.assertIn("getPickResult()", source)
+            self.assertIn("getContainerSize() == 27", source)
+            self.assertIn("helper.succeed()", source)
+
+
 if __name__ == "__main__":
     unittest.main()
