@@ -136,6 +136,9 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn('evaluateHasComponentGroup(entity.getBedrockComponentGroups(), filter.get("value"), operator)', source)
         self.assertIn('activeGroups.contains(expectedValue.getAsString())', source)
         self.assertIn('case "!="', source)
+        self.assertIn('if ("is_family".equals(test))', source)
+        self.assertIn('evaluateIsFamily(entity.getBedrockTypeFamilies(), filter.get("value"), operator)', source)
+        self.assertIn('actualFamilies.contains(expectedValue.getAsString())', source)
 
 
     def test_bedrock_biome_tag_game_tests_cover_membership_and_fail_closed_cases(self):
@@ -180,6 +183,9 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn("triggerBedrockEvent(String eventName)", source)
         self.assertIn("BedrockEntityEventRegistry.getEventAction(javaEntityId, eventName)", source)
         self.assertIn("BuiltInRegistries.ENTITY_TYPE.getKey(this.getType())", source)
+        self.assertIn("getBedrockTypeFamilies()", source)
+        self.assertIn('BedrockEntityEventRegistry.getRootComponent(javaEntityId, "minecraft:type_family")', source)
+        self.assertIn('group.getAsJsonObject().get("minecraft:type_family")', source)
 
     def test_both_gradle_builds_generate_and_package_event_plan_resource(self):
         for loader in LOADERS:
