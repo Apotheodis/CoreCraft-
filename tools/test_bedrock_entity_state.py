@@ -136,6 +136,11 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn('evaluateHasComponentGroup(entity.getBedrockComponentGroups(), filter.get("value"), operator)', source)
         self.assertIn('activeGroups.contains(expectedValue.getAsString())', source)
         self.assertIn('case "!="', source)
+        self.assertIn('if ("has_component".equals(test))', source)
+        self.assertIn('evaluateHasComponent(entity.getBedrockComponentIds(), filter.get("value"), operator)', source)
+        self.assertIn('public final Set<String> getBedrockComponentIds()', source)
+        self.assertIn('BedrockEntityEventRegistry.getRootComponentKeys(javaEntityId)', source)
+        self.assertIn('componentIds.addAll(group.getAsJsonObject().keySet())', source)
 
 
     def test_bedrock_biome_tag_game_tests_cover_membership_and_fail_closed_cases(self):
@@ -174,6 +179,7 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn("getEventAction(String javaEntityId, String eventName)", registries[0])
         self.assertIn("getComponentGroup(String javaEntityId, String groupName)", registries[0])
         self.assertIn("getPropertyDefinitions(String javaEntityId)", registries[0])
+        self.assertIn("getRootComponentKeys(String javaEntityId)", registries[0])
 
     def test_entity_exposes_named_server_side_event_dispatch(self):
         source = self.sources[0]
