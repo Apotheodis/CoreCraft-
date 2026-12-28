@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Bedrock `is_variant` now reads the entity's root `minecraft:variant` component before applying active component-group overrides, preserves implicit variant zero, and rejects malformed values without nullable-Integer unboxing failures.
+
 ### Added
 - Bedrock `has_equipment` filters now default an omitted domain to `any` and support `any`, `armor`, `feet`, `hand`, `head`, `leg`, `main_hand`, and `torso` on both loaders. Other-subject equipment and biome filters have dedicated GameTests; unsupported domains remain fail-closed.
 - Bedrock filters now resolve `subject: target` through the caller Mob's current target. Equipment and biome-tag filters include target-subject GameTests; absent targets and non-Mob callers fail closed.
