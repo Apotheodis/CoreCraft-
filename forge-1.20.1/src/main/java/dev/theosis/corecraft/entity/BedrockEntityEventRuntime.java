@@ -16,7 +16,6 @@ import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.LongTag;
-import net.minecraft.nbt.NumericTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 
@@ -257,15 +256,14 @@ public final class BedrockEntityEventRuntime {
 
         if ("int_property".equals(test)) {
             JsonElement expectedValue = filter.get("value");
-            if (!(property instanceof NumericTag numeric) || expectedValue == null
+            if (!(property instanceof IntTag numeric) || expectedValue == null
                 || !expectedValue.isJsonPrimitive()
                 || !expectedValue.getAsJsonPrimitive().isNumber()) {
                 return new FilterResult(false, false);
             }
-            double actual = numeric.getAsDouble();
+            double actual = numeric.getAsInt();
             double expected = expectedValue.getAsDouble();
-            if (!Double.isFinite(actual) || !Double.isFinite(expected)
-                || actual != Math.rint(actual) || expected != Math.rint(expected)) {
+            if (!Double.isFinite(expected) || expected != Math.rint(expected)) {
                 return new FilterResult(false, false);
             }
             return compareNumbers(actual, expected, operator);
