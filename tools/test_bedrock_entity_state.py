@@ -82,6 +82,15 @@ class BedrockEntityStateTests(unittest.TestCase):
         ):
             self.assertIn(token, source)
 
+    def test_queued_playsound_game_tests_cover_aliases_and_safe_relative_coordinates(self):
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        for loader in LOADERS:
+            source = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            self.assertIn("bedrockQueuedPlaySoundResolvesKnownSoundsAndRelativeCoordinates", source)
+            self.assertIn("Bedrock random.break maps to the vanilla item-break sound", source)
+            self.assertIn("absolute coordinates are rejected", source)
+            self.assertIn("non-finite coordinate offsets are rejected", source)
+
     def test_target_distance_game_tests_cover_comparisons_and_missing_target(self):
         test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
         for loader in LOADERS:
@@ -149,6 +158,13 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn('case "conditional" -> executeConditional(', source)
         self.assertIn('case "literal" -> counter.unsupported++', source)
         self.assertIn('case "queue_command" -> applyQueuedCommands(entity, payload, counter)', source)
+        self.assertIn('applyQueuedCommand(entity, command.getAsString(), counter)', source)
+        self.assertIn('applyPlaySoundCommand(entity, command)', source)
+        self.assertIn('private static boolean applyPlaySoundCommand(CoreCraftEntity entity, String command)', source)
+        self.assertIn('resolveBedrockSoundId(parts[1])', source)
+        self.assertIn('SoundSource.NEUTRAL', source)
+        self.assertIn('parseRelativeCoordinate(parts[3], x)', source)
+        self.assertIn('if (parts.length >= 3 && !"@s".equals(parts[2])) return false;', source)
         self.assertIn('if ("int_property".equals(test))', source)
         self.assertIn("property instanceof IntTag", source)
         self.assertIn('if ("enum_property".equals(test))', source)
