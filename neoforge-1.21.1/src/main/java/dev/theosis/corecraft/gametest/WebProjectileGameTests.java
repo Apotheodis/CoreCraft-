@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import dev.theosis.corecraft.entity.BedrockEntityEventRuntime;
 import dev.theosis.corecraft.entity.CoreCraftEntity;
+import dev.theosis.corecraft.entity.BedrockEntityEventRegistry;
 import dev.theosis.corecraft.registry.EntityRegistry;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -176,6 +177,16 @@ public final class WebProjectileGameTests {
         CoreCraftEntity skeleton = helper.spawn(
             skeletonRegistration.get(), new Vec3(3.5D, 1.0D, 1.5D)
         );
+        JsonElement guardedSourceEvent = BedrockEntityEventRegistry.getEventAction(
+            "corecraft:end_skeleton", "cc:try_block"
+        );
+        BedrockEntityEventRuntime.ExecutionResult guarded =
+            BedrockEntityEventRuntime.execute(skeleton, guardedSourceEvent);
+        helper.assertTrue(guarded.appliedOperations() == 0 && guarded.unsupportedOperations() == 1,
+            "a compiled source filter must block later sibling trigger actions");
+        helper.assertTrue(!skeleton.hasBedrockComponentGroup("cc:blocking"),
+            "unsupported source filters must not leak through to the block transition");
+
         JsonElement objectTrigger = JsonParser.parseString("""
             { "trigger": { "event": "cc:block", "target": "self" } }
             """);
