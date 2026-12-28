@@ -5,6 +5,7 @@
 ### Added
 - Bedrock `has_equipment` filters now default an omitted domain to `any` and support `any`, `armor`, `feet`, `hand`, `head`, `leg`, `main_hand`, and `torso` on both loaders. Other-subject equipment and biome filters have dedicated GameTests; unsupported domains remain fail-closed.
 - Bedrock filters now resolve `subject: target` through the caller Mob's current target. Equipment and biome-tag filters include target-subject GameTests; absent targets and non-Mob callers fail closed.
+- Bedrock `minecraft:trigger` actions now dispatch to `self`, the supplied `other` CoreCraft entity, or the caller Mob's current `target` CoreCraft entity. Nested events receive the original caller as their `other` context; vanilla/unmapped recipients and `player`, `baby`, `parent`, `block`, and `damager` targets remain fail-closed.
 
 ### Added
 - Bedrock event filters now support boolean entity-state predicates for alive, baby, daytime, water/wet, leashed, moving, on-ground, riding, sleeping, sneaking, sprinting, and tamed states. Predicates use the selected self/other entity, enforce compatible entity types, and reject malformed booleans/operators.
