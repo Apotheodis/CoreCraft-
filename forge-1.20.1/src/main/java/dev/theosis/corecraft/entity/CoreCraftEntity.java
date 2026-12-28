@@ -152,8 +152,11 @@ public class CoreCraftEntity extends PathfinderMob {
      * are deliberately not guessed or partially interpreted here.
      */
     private void refreshBedrockComponentAttributes() {
-        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
-        CoreCraftEntityProfiles.Profile profile = CoreCraftEntityProfiles.get(entityId);
+        var entityKey = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType());
+        // Source profile JSON is keyed by the path (for example "capybara"),
+        // while event plans are keyed by the full Java identifier.
+        String entityId = entityKey.toString();
+        CoreCraftEntityProfiles.Profile profile = CoreCraftEntityProfiles.get(entityKey.getPath());
         double maxHealth = profile.maxHealth();
         double movementSpeed = 0.25D;
         double attackDamage = profile.attackDamage();
