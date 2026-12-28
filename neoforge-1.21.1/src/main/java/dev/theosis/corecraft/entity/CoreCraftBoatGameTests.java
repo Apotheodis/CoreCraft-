@@ -39,6 +39,17 @@ public final class CoreCraftBoatGameTests {
             passenger.stopRiding();
         }
 
+        var secondPassenger = net.minecraft.world.entity.EntityType.COW.create(level);
+        helper.assertTrue(secondPassenger != null, "a second vanilla passenger entity must be created");
+        if (secondPassenger != null) {
+            secondPassenger.setPos(1.5D, 2.0D, 1.5D);
+            helper.assertTrue(level.addFreshEntity(secondPassenger), "second passenger must spawn in the GameTest world");
+            boolean secondMounted = secondPassenger.startRiding(boat);
+            helper.assertTrue(secondMounted && boat.getPassengers().size() == 2,
+                "Core Craft boats must retain vanilla two-passenger capacity");
+            secondPassenger.stopRiding();
+        }
+
         CoreCraftChestBoat chestBoat = new CoreCraftChestBoat(EntityRegistry.CACTUS_CHEST_BOAT.get(), level);
         chestBoat.setPos(4.5D, 2.0D, 1.5D);
         helper.assertTrue(level.addFreshEntity(chestBoat), "Core Craft chest boat must spawn in the GameTest world");
