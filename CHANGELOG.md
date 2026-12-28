@@ -4,6 +4,7 @@
 
 ### Fixed
 - Core Craft chest boats now select the source-exported chest geometry variant instead of rendering with the ordinary boat hull model.
+- Bedrock boat `general` and `row` animations are now mapped to AzureLib idle and movement states so the paddles animate while the boat moves.
 
 ### Added
 - Bedrock `is_family` event filters now read `minecraft:type_family` from entity root components and active component groups, combining declared family identifiers without guessing from Java entity types. Equality and negation are supported; malformed predicates fail closed on both loaders.
