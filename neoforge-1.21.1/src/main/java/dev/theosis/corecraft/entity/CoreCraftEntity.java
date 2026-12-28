@@ -13,6 +13,7 @@ import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -46,6 +47,14 @@ public class CoreCraftEntity extends PathfinderMob {
      * Bedrock trigger condition has been established.
      */
     public final BedrockEntityEventRuntime.ExecutionResult triggerBedrockEvent(String eventName) {
+        return triggerBedrockEvent(eventName, null);
+    }
+
+    /**
+     * Dispatches a named Bedrock event with the actual interaction counterpart.
+     * The other entity is never inferred or substituted when the caller omits it.
+     */
+    public final BedrockEntityEventRuntime.ExecutionResult triggerBedrockEvent(String eventName, Entity other) {
         if (this.level().isClientSide || eventName == null || eventName.isBlank()) {
             return new BedrockEntityEventRuntime.ExecutionResult(0, 1);
         }
@@ -55,7 +64,7 @@ public class CoreCraftEntity extends PathfinderMob {
         if (action == null) {
             return new BedrockEntityEventRuntime.ExecutionResult(0, 1);
         }
-        return BedrockEntityEventRuntime.execute(this, action);
+        return BedrockEntityEventRuntime.execute(this, other, action);
     }
 
     /**
