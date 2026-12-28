@@ -312,16 +312,20 @@ public final class BedrockEntityEventRuntime {
         }
 
         JsonElement domainValue = filter.get("domain");
-        if (domainValue == null || !domainValue.isJsonPrimitive()
-            || !domainValue.getAsJsonPrimitive().isString()
-            || domainValue.getAsString().isBlank()) {
-            return new FilterResult(false, false);
+        String domain = "any"; // Bedrock has_equipment defaults to any when domain is omitted.
+        if (domainValue != null) {
+            if (!domainValue.isJsonPrimitive()
+                || !domainValue.getAsJsonPrimitive().isString()
+                || domainValue.getAsString().isBlank()) {
+                return new FilterResult(false, false);
+            }
+            domain = domainValue.getAsString();
         }
-        String domain = domainValue.getAsString();
         if ("has_equipment".equals(test)) {
             if (subjectLiving == null) return new FilterResult(false, false);
             return evaluateHasEquipment(subjectLiving, domain, filter.get("value"), operator);
         }
+        if (domainValue == null) return new FilterResult(false, false);
         if (subjectCore == null) return new FilterResult(false, false);
         Tag property = subjectCore.getBedrockProperty(domain);
         // A missing runtime value is a supported predicate with a false result,
@@ -518,8 +522,7 @@ public final class BedrockEntityEventRuntime {
 
     private static FilterResult evaluateHasEquipment(LivingEntity entity, String domain,
                                                       JsonElement expectedValue, String operator) {
-        if (!"hand".equals(domain) || expectedValue == null
-            || !expectedValue.isJsonPrimitive()
+        if (entity == null || expectedValue == null || !expectedValue.isJsonPrimitive()
             || !expectedValue.getAsJsonPrimitive().isString()
             || expectedValue.getAsString().isBlank()) {
             return new FilterResult(false, false);
@@ -538,14 +541,38 @@ public final class BedrockEntityEventRuntime {
         }
 
         Item expectedItem = BuiltInRegistries.ITEM.get(itemId);
-        boolean equipped = entity.getItemBySlot(EquipmentSlot.MAINHAND).is(expectedItem)
-            || entity.getItemBySlot(EquipmentSlot.OFFHAND).is(expectedItem);
+        boolean equipped;
+        switch (domain) {
+            case "any" -> equipped = hasEquipmentInSlots(entity, expectedItem,
+                EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND,
+                EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD);
+            case "armor" -> equipped = hasEquipmentInSlots(entity, expectedItem,
+                EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD);
+            case "feet" -> equipped = hasEquipmentInSlots(entity, expectedItem, EquipmentSlot.FEET);
+            case "hand" -> equipped = hasEquipmentInSlots(entity, expectedItem,
+                EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND);
+            case "head" -> equipped = hasEquipmentInSlots(entity, expectedItem, EquipmentSlot.HEAD);
+            case "leg" -> equipped = hasEquipmentInSlots(entity, expectedItem, EquipmentSlot.LEGS);
+            case "main_hand" -> equipped = hasEquipmentInSlots(entity, expectedItem, EquipmentSlot.MAINHAND);
+            case "torso" -> equipped = hasEquipmentInSlots(entity, expectedItem, EquipmentSlot.CHEST);
+            // body, interaction_hand and inventory require runtime context or
+            // inventory APIs that are not equivalent across the two target versions.
+            default -> { return new FilterResult(false, false); }
+        }
 
         return switch (operator) {
             case "==", "=", "equals" -> new FilterResult(true, equipped);
             case "!=", "<>", "not" -> new FilterResult(true, !equipped);
             default -> new FilterResult(false, false);
         };
+    }
+
+    private static boolean hasEquipmentInSlots(LivingEntity entity, Item expectedItem,
+                                               EquipmentSlot... slots) {
+        for (EquipmentSlot slot : slots) {
+            if (entity.getItemBySlot(slot).is(expectedItem)) return true;
+        }
+        return false;
     }
 
     private static FilterResult compareNumbers(double actual, double expected, String operator) {
