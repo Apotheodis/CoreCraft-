@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Fixed
+- Bedrock `is_variant` now reads the entity's root `minecraft:variant` component before applying active component-group overrides, preserving the implicit zero default and rejecting malformed source values.
+
+### Fixed
 - Core Craft chest boats now select the source-exported chest geometry variant instead of rendering with the ordinary boat hull model.
 - Bedrock boat `general` and `row` animations are now mapped to AzureLib idle and movement states so the paddles animate while the boat moves.
 
