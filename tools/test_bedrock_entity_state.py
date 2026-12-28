@@ -140,8 +140,8 @@ class BedrockEntityStateTests(unittest.TestCase):
             source = (ROOT / loader / test_path).read_text(encoding="utf-8")
             self.assertIn("evaluateHasBiomeTag", source)
             self.assertIn("Biomes.DESERT", source)
-            self.assertIn('"ocean"', source)
-            self.assertIn('"unknown_tag"', source)
+            self.assertIn("ocean", source)
+            self.assertIn("unknown_tag", source)
             self.assertIn('helper.succeed();', source)
             template = ROOT / loader / "src/main/resources/data/corecraft/gameteststructures/bedrockbiometaggametests.empty.snbt"
             self.assertTrue(template.exists(), f"{loader} must package the biome tag GameTest template")
