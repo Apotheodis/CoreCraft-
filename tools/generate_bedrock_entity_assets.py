@@ -442,6 +442,14 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
             animation_aliases, animation_source_files, missing_animation_references, automatic_states = (
                 resolve_animation_references(description.get("animations", {}), animation_index, script_animate)
             )
+            # Bedrock boat animations use "general" and "row" aliases rather than
+            # conventional idle/walk names. AzureLib's entity states can provide
+            # a useful movement-driven approximation for the source rowing cycle.
+            if entity_id.endswith("_boat"):
+                if "animation.cc.boat.general" in animation_aliases.values():
+                    automatic_states.setdefault("idle", "animation.cc.boat.general")
+                if "animation.cc.boat.row" in animation_aliases.values():
+                    automatic_states.setdefault("walk", "animation.cc.boat.row")
             animation_controller_aliases, animation_controller_source_files, missing_animation_controller_references = (
                 resolve_animation_controller_references(description.get("animations", {}), animation_controller_index)
             )
