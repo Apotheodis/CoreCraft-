@@ -94,10 +94,11 @@ def build_plan(index: Any) -> dict[str, Any]:
         "runtime_boundary": {
             "implemented_by_this_plan": ["lossless event/action structure", "ordered sequence nodes",
                 "component-group add/remove identification", "set_property identification",
-                "explicit conditional/filter preservation"],
+                "explicit conditional/filter preservation",
+                "health, movement and attack vanilla-attribute adapters"],
             "not_executed_here": ["Molang evaluation", "filter evaluation", "randomize selection",
-                "automatic event dispatch and recursion", "Minecraft component mutation",
-                "gameplay effects for adapter-required operations"],
+                "automatic event dispatch and recursion",
+                "unsupported gameplay component adapters such as AI, effects and collision"],
         },
     }
 
