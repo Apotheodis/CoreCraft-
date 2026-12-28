@@ -244,6 +244,11 @@ public final class BedrockEntityEventRuntime {
             return evaluateHasBiomeTag(entity, filter.get("value"), operator);
         }
 
+        if ("has_component".equals(test)) {
+            if (filter.has("domain")) return new FilterResult(false, false);
+            return evaluateHasComponent(entity.getBedrockComponentIds(), filter.get("value"), operator);
+        }
+
         if ("has_component_group".equals(test)) {
             if (filter.has("domain")) return new FilterResult(false, false);
             return evaluateHasComponentGroup(entity.getBedrockComponentGroups(), filter.get("value"), operator);
@@ -317,6 +322,11 @@ public final class BedrockEntityEventRuntime {
         }
 
         return new FilterResult(false, false);
+    }
+
+    static FilterResult evaluateHasComponent(Set<String> activeComponents,
+                                                  JsonElement expectedValue, String operator) {
+        return evaluateHasComponentGroup(activeComponents, expectedValue, operator);
     }
 
     static FilterResult evaluateHasComponentGroup(Set<String> activeGroups,
