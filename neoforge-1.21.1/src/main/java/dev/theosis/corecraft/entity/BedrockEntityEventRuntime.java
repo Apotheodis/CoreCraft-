@@ -11,21 +11,12 @@ import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.LongTag;
 import net.minecraft.nbt.StringTag;
 
-/**
- * Executes the safe, state-only subset of Bedrock entity event actions.
- *
- * Sequence order is preserved. Component-group membership and primitive
- * set_property values are applied to CoreCraftEntity's persisted state.
- * Molang expressions, randomize, trigger dispatch, and gameplay component
- * adapters are deliberately reported as unsupported rather than guessed.
- */
+/** Executes the safe, state-only subset of Bedrock entity event actions and compiled plans. */
 public final class BedrockEntityEventRuntime {
     private BedrockEntityEventRuntime() {}
 
     public record ExecutionResult(int appliedOperations, int unsupportedOperations) {
-        public boolean fullySupported() {
-            return this.unsupportedOperations == 0;
-        }
+        public boolean fullySupported() { return this.unsupportedOperations == 0; }
     }
 
     private static final class Counter {
@@ -34,9 +25,7 @@ public final class BedrockEntityEventRuntime {
     }
 
     public static ExecutionResult execute(CoreCraftEntity entity, JsonElement action) {
-        if (entity == null || action == null || action.isJsonNull()) {
-            return new ExecutionResult(0, 1);
-        }
+        if (entity == null || action == null || action.isJsonNull()) return new ExecutionResult(0, 1);
         Counter counter = new Counter();
         executeNode(entity, action, counter);
         return new ExecutionResult(counter.applied, counter.unsupported);
@@ -44,9 +33,7 @@ public final class BedrockEntityEventRuntime {
 
     private static void executeNode(CoreCraftEntity entity, JsonElement node, Counter counter) {
         if (node.isJsonArray()) {
-            for (JsonElement child : node.getAsJsonArray()) {
-                executeNode(entity, child, counter);
-            }
+            for (JsonElement child : node.getAsJsonArray()) executeNode(entity, child, counter);
             return;
         }
         if (!node.isJsonObject()) {
@@ -55,25 +42,48 @@ public final class BedrockEntityEventRuntime {
         }
 
         JsonObject object = node.getAsJsonObject();
-        for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
-            String operation = entry.getKey();
-            JsonElement payload = entry.getValue();
-            switch (operation) {
-                case "sequence" -> executeNode(entity, payload, counter);
-                case "add" -> applyGroups(entity, payload, true, counter);
-                case "remove" -> applyGroups(entity, payload, false, counter);
-                case "set_property" -> applyProperties(entity, payload, counter);
+        JsonElement kindValue = object.get("kind");
+        if (kindValue != null && kindValue.isJsonPrimitive()) {
+            String kind = kindValue.getAsString();
+            switch (kind) {
+                case "sequence" -> {
+                    JsonElement children = object.get("children");
+                    if (children != null && children.isJsonArray()) {
+                        for (JsonElement child : children.getAsJsonArray()) executeNode(entity, child, counter);
+                    } else counter.unsupported++;
+                }
+                case "operation" -> {
+                    JsonElement operation = object.get("operation");
+                    JsonElement payload = object.get("payload");
+                    if (operation == null || payload == null) counter.unsupported++;
+                    else executeOperation(entity, operation.getAsString(), payload, counter);
+                }
+                // A filtered or randomized action must never execute without its evaluator.
+                case "conditional", "randomize", "literal" -> counter.unsupported++;
                 default -> counter.unsupported++;
             }
+            return;
+        }
+
+        // Backward compatibility for direct execution of uncompiled Bedrock action JSON.
+        for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
+            executeOperation(entity, entry.getKey(), entry.getValue(), counter);
         }
     }
 
-    private static void applyGroups(
-        CoreCraftEntity entity,
-        JsonElement payload,
-        boolean add,
-        Counter counter
-    ) {
+    private static void executeOperation(CoreCraftEntity entity, String operation,
+                                          JsonElement payload, Counter counter) {
+        switch (operation) {
+            case "sequence" -> executeNode(entity, payload, counter);
+            case "add" -> applyGroups(entity, payload, true, counter);
+            case "remove" -> applyGroups(entity, payload, false, counter);
+            case "set_property" -> applyProperties(entity, payload, counter);
+            default -> counter.unsupported++;
+        }
+    }
+
+    private static void applyGroups(CoreCraftEntity entity, JsonElement payload,
+                                    boolean add, Counter counter) {
         if (!payload.isJsonObject()) {
             counter.unsupported++;
             return;
@@ -84,30 +94,19 @@ public final class BedrockEntityEventRuntime {
             return;
         }
         if (groups.isJsonArray()) {
-            for (JsonElement group : groups.getAsJsonArray()) {
-                applyGroup(entity, group, add, counter);
-            }
-        } else {
-            applyGroup(entity, groups, add, counter);
-        }
+            for (JsonElement group : groups.getAsJsonArray()) applyGroup(entity, group, add, counter);
+        } else applyGroup(entity, groups, add, counter);
     }
 
-    private static void applyGroup(
-        CoreCraftEntity entity,
-        JsonElement group,
-        boolean add,
-        Counter counter
-    ) {
+    private static void applyGroup(CoreCraftEntity entity, JsonElement group,
+                                   boolean add, Counter counter) {
         if (!group.isJsonPrimitive() || !group.getAsJsonPrimitive().isString()) {
             counter.unsupported++;
             return;
         }
         String groupId = group.getAsString();
-        if (add) {
-            entity.addBedrockComponentGroup(groupId);
-        } else {
-            entity.removeBedrockComponentGroup(groupId);
-        }
+        if (add) entity.addBedrockComponentGroup(groupId);
+        else entity.removeBedrockComponentGroup(groupId);
         counter.applied++;
     }
 
@@ -124,7 +123,6 @@ public final class BedrockEntityEventRuntime {
             }
             JsonPrimitive primitive = value.getAsJsonPrimitive();
             if (primitive.isString()) {
-                // Expressions are retained literally until a Molang evaluator is available.
                 entity.setBedrockProperty(property.getKey(), StringTag.valueOf(primitive.getAsString()));
             } else if (primitive.isBoolean()) {
                 entity.setBedrockProperty(property.getKey(), ByteTag.valueOf(primitive.getAsBoolean()));
