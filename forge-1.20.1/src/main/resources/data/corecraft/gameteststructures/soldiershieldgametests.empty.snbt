@@ -1,0 +1,8 @@
+{
+  size: [I; 3, 8, 8],
+  palette: [
+    {Name: "minecraft:air"}
+  ],
+  blocks: [],
+  entities: []
+}
