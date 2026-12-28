@@ -100,8 +100,15 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
 
+repositories {
+    maven {
+        name = "Modrinth"
+        url = "https://api.modrinth.com/maven"
+    }
+}
+
 dependencies {
-    compileOnly files("libs/azurelib-neo-1.21.1-3.2.15.jar")
+    compileOnly "maven.modrinth:7zlUOZvb:2XdshL4n"
     compileOnly files("libs/fancytabsections-7.0-NEOFORGE-1.21.1.jar")
 }
 

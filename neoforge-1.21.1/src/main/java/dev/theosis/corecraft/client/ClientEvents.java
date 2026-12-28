@@ -108,6 +108,9 @@ public final class ClientEvents {
             event.registerEntityRenderer(EntityRegistry.ICE_WEB_PROJECTILE.get(), ThrownItemRenderer::new);
         }
 
+        event.registerEntityRenderer(EntityRegistry.ENDER_BAT.get(), ctx -> new BedrockEntityRenderer<>(ctx, "ender_bat"));
+        event.registerEntityRenderer(EntityRegistry.ENDER_BAT_PROJECTILE.get(), ctx -> new BedrockEntityRenderer<>(ctx, "ender_bat_projectile"));
+
         for (var e : EntityRegistry.GENERATED_BULK) {
             if (BedrockEntityAssets.contains(e.getId().getPath())) {
                 event.registerEntityRenderer(e.get(), ctx -> new BedrockEntityRenderer<>(ctx, e.getId().getPath()));

@@ -42,8 +42,10 @@
 
 ## In progress
 
-- In-game parity validation of soldier ranged combat, projectile bounce/collision, and behavior across both loaders.
+- In-game parity validation of soldier ranged combat, shield timing/reflect behavior, Ender Bat orb trajectory/impact, projectile bounce/collision, and representative entity visuals across both loaders.
 - Source-mapped swordsman shield cycle: 1–2 second trigger delay, 1–3 second block duration, reduced movement speed, source-listed projectile reflection, and axe-triggered unblock.
+- Validate the Ender Bat one-health death transition and charged ranged-attack animation against the source animation-controller sequence.
+- Dedicated Ender Bat flight, source-family targeting of players/iron golems/wandering traders, source-mapped 12-damage purple-orb projectile, and entity-only swept hit detection that passes through blocks on both loaders. The direct `animation.cc.ender_bat.shoot` clip is played through AzureLib's registered animation-command API, and the orb is released at the one-second source cue; full Bedrock charge-controller/Molang evaluation remains open. The source `cc:ender_bat_die` transition enforces the one-health minimum, suppresses subsequent damage, stops AI, restores gravity, plays the exact death clip and silently discards the still-living entity after 20 ticks.
 - Normal, Fire and Ice web projectiles use a shared dedicated runtime with source launch/gravity/angle settings, entity-hit removal and block-hit embedding with the configured shake interval; original per-variant textures and shared animations are retained.
 - Runtime Bedrock event adapters now persist component-group membership and typed entity properties, execute ordered sequences, dispatch bounded self-target `trigger` actions, and select exactly one `randomize` branch using source weights (including the documented default weight of 1.0) on both loaders. Filtered sequences fail closed. The safe `queue_command` subset `tag @s add/remove` maps to persistent Java entity tags; filters, other command forms, and trigger targets other than `self` remain explicitly unsupported. The dedicated `soul_spirit` hover-AI slice remains in progress.
 

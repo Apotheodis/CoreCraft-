@@ -84,10 +84,17 @@ repositories {
     mavenCentral()
 }
 
+repositories {
+    maven {
+        name = "Modrinth"
+        url = "https://api.modrinth.com/maven"
+    }
+}
+
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     // Published AzureLib / Fancy Tab Sections jars are production (SRG) artifacts.
-    compileOnly fg.deobf(files("libs/azurelib-neo-1.20.1-3.2.16.jar"))
+    compileOnly fg.deobf("maven.modrinth:7zlUOZvb:e4ZiVdR5")
     compileOnly fg.deobf(files("libs/fancytabsections-7.0-FORGE-1.20.1.jar"))
 }
 

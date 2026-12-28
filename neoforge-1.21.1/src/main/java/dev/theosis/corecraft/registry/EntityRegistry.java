@@ -5,6 +5,9 @@ import dev.theosis.corecraft.entity.AdvancedVillager;
 import dev.theosis.corecraft.entity.AnimatedSoldier;
 import dev.theosis.corecraft.entity.CoreCraftEntity;
 import dev.theosis.corecraft.entity.CoreCraftEntityProfiles;
+import dev.theosis.corecraft.entity.EnderBat;
+import dev.theosis.corecraft.entity.EnderBatProjectile;
+import dev.theosis.corecraft.systems.EnderBatRules;
 import dev.theosis.corecraft.entity.QuestMasterEntity;
 import dev.theosis.corecraft.entity.SlingshotProjectile;
 import dev.theosis.corecraft.entity.JavelinProjectile;
@@ -114,6 +117,13 @@ public final class EntityRegistry {
     public static final DeferredHolder<EntityType<?>, EntityType<WebProjectile>> WEB_PROJECTILE = registerWeb("web_projectile");
     public static final DeferredHolder<EntityType<?>, EntityType<WebProjectile>> FIRE_WEB_PROJECTILE = registerWeb("fire_web_projectile");
     public static final DeferredHolder<EntityType<?>, EntityType<WebProjectile>> ICE_WEB_PROJECTILE = registerWeb("ice_web_projectile");
+    public static final DeferredHolder<EntityType<?>, EntityType<EnderBat>> ENDER_BAT = ENTITIES.register("ender_bat",
+        () -> EntityType.Builder.<EnderBat>of(EnderBat::new, MobCategory.MONSTER).fireImmune()
+            .sized(0.4F, 0.8F).clientTrackingRange(10).build("ender_bat"));
+    public static final DeferredHolder<EntityType<?>, EntityType<EnderBatProjectile>> ENDER_BAT_PROJECTILE = ENTITIES.register("ender_bat_projectile",
+        () -> EntityType.Builder.<EnderBatProjectile>of(EnderBatProjectile::new, MobCategory.MISC)
+            .sized(EnderBatRules.PROJECTILE_WIDTH, EnderBatRules.PROJECTILE_HEIGHT)
+            .clientTrackingRange(8).updateInterval(10).build("ender_bat_projectile"));
 
     private static DeferredHolder<EntityType<?>, EntityType<WebProjectile>> registerWeb(String entityId) {
         return ENTITIES.register(entityId, () -> EntityType.Builder.<WebProjectile>of(
@@ -219,8 +229,6 @@ public final class EntityRegistry {
         out.add(ENTITIES.register("end_stone_slingshot_projectile", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("end_stone_slingshot_projectile")).sized(CoreCraftEntityProfiles.width("end_stone_slingshot_projectile"), CoreCraftEntityProfiles.height("end_stone_slingshot_projectile")).clientTrackingRange(10).build("end_stone_slingshot_projectile")));
         out.add(ENTITIES.register("end_vault", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("end_vault")).sized(CoreCraftEntityProfiles.width("end_vault"), CoreCraftEntityProfiles.height("end_vault")).clientTrackingRange(10).build("end_vault")));
         out.add(ENTITIES.register("end_zombie", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("end_zombie")).sized(CoreCraftEntityProfiles.width("end_zombie"), CoreCraftEntityProfiles.height("end_zombie")).clientTrackingRange(10).build("end_zombie")));
-        out.add(ENTITIES.register("ender_bat", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("ender_bat")).sized(CoreCraftEntityProfiles.width("ender_bat"), CoreCraftEntityProfiles.height("ender_bat")).clientTrackingRange(10).build("ender_bat")));
-        out.add(ENTITIES.register("ender_bat_projectile", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("ender_bat_projectile")).sized(CoreCraftEntityProfiles.width("ender_bat_projectile"), CoreCraftEntityProfiles.height("ender_bat_projectile")).clientTrackingRange(10).build("ender_bat_projectile")));
         out.add(ENTITIES.register("endipede", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("endipede")).sized(CoreCraftEntityProfiles.width("endipede"), CoreCraftEntityProfiles.height("endipede")).clientTrackingRange(10).build("endipede")));
         out.add(ENTITIES.register("endorp", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("endorp")).sized(CoreCraftEntityProfiles.width("endorp"), CoreCraftEntityProfiles.height("endorp")).clientTrackingRange(10).build("endorp")));
         out.add(ENTITIES.register("fallen_apple", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("fallen_apple")).sized(CoreCraftEntityProfiles.width("fallen_apple"), CoreCraftEntityProfiles.height("fallen_apple")).clientTrackingRange(10).build("fallen_apple")));
