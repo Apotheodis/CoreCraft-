@@ -157,7 +157,8 @@ class BedrockEntityStateTests(unittest.TestCase):
             runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
             entity = (ROOT / loader / entity_path).read_text(encoding="utf-8")
             self.assertIn('execute(CoreCraftEntity entity, Entity other, JsonElement action)', runtime)
-            self.assertIn('Entity filterSubject = "other".equals(subjectName) ? other : entity;', runtime)
+            self.assertIn('case "self" -> entity', runtime)
+            self.assertIn('case "other" -> other', runtime)
             self.assertIn('if (filterSubject == null) return new FilterResult(false, false);', runtime)
             self.assertIn('private static FilterResult evaluateHasBiomeTag(Entity entity,', runtime)
             self.assertIn('private static FilterResult evaluateHasEquipment(LivingEntity entity,', runtime)
@@ -348,6 +349,22 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn("bedrockOtherSubjectEquipmentAndBiomeFiltersUseOtherEntity", tests)
             self.assertIn("omitted has_equipment domain defaults to any", tests)
             self.assertIn("has_biome_tag subject other resolves the supplied entity's actual biome", tests)
+        self.assertEqual(runtimes[0], runtimes[1])
+
+
+    def test_target_subject_resolves_the_current_mob_target(self):
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        runtimes = []
+        for loader in LOADERS:
+            runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            tests = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            runtimes.append(runtime)
+            self.assertIn("static FilterResult evaluateFilterLeaf(Entity entity, Entity other, JsonObject filter)", runtime)
+            self.assertIn('"target" -> entity instanceof Mob mob ? mob.getTarget() : null', runtime)
+            self.assertIn('bedrockTargetSubjectResolvesCurrentMobTargetAndFailsClosed', tests)
+            self.assertIn("has_equipment subject target reads the caller Mob's current target", tests)
+            self.assertIn("has_biome_tag subject target reads the target entity's current biome", tests)
         self.assertEqual(runtimes[0], runtimes[1])
 
 if __name__ == "__main__":
