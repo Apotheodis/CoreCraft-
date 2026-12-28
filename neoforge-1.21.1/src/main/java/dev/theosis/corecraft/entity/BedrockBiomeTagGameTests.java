@@ -55,21 +55,16 @@ public final class BedrockBiomeTagGameTests {
 
     @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
-    public static void bedrockIsVariantFilterReadsRootAndActiveGroupValues(GameTestHelper helper) {
-        JsonElement rootVariant = JsonParser.parseString("{\"value\":2}");
+    public static void bedrockIsVariantFilterReadsActiveComponentGroupValues(GameTestHelper helper) {
         java.util.List<JsonElement> activeGroups = java.util.List.of(
             JsonParser.parseString("{\"minecraft:variant\":{\"value\":1}}"),
             JsonParser.parseString("{\"minecraft:variant\":{\"value\":3}}")
         );
-        Integer resolved = CoreCraftEntity.resolveBedrockVariant(rootVariant, activeGroups);
+        Integer resolved = CoreCraftEntity.resolveBedrockVariant(activeGroups);
         helper.assertTrue(resolved != null && resolved == 3,
-            "the last active Bedrock component group overrides the root variant");
+            "the last active Bedrock component group overrides earlier group values");
 
-        Integer rootOnly = CoreCraftEntity.resolveBedrockVariant(rootVariant, java.util.List.of());
-        helper.assertTrue(rootOnly != null && rootOnly == 2,
-            "the root Bedrock variant is used when no active group overrides it");
-
-        Integer defaultVariant = CoreCraftEntity.resolveBedrockVariant(null, java.util.List.of());
+        Integer defaultVariant = CoreCraftEntity.resolveBedrockVariant(java.util.List.of());
         helper.assertTrue(defaultVariant != null && defaultVariant == 0,
             "the implicit Bedrock variant defaults to zero");
 
@@ -91,9 +86,9 @@ public final class BedrockBiomeTagGameTests {
         helper.assertTrue(!invalidDecimal.supported() && !invalidDecimal.matches(),
             "non-integral variant values fail closed");
 
-        var invalidComponent = CoreCraftEntity.resolveBedrockVariant(
-            JsonParser.parseString("{\"value\":\"not-a-number\"}"), java.util.List.of()
-        );
+        var invalidComponent = CoreCraftEntity.resolveBedrockVariant(java.util.List.of(
+            JsonParser.parseString("{\"minecraft:variant\":{\"value\":\"not-a-number\"}}")
+        ));
         helper.assertTrue(invalidComponent == null,
             "malformed variant component payloads fail closed");
 
