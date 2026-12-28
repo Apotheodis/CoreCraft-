@@ -19,7 +19,9 @@ public final class BedrockEntityEventRegistry {
 
     private BedrockEntityEventRegistry() {}
 
-    private record EntityPlan(Map<String, JsonElement> events, Map<String, JsonElement> componentGroups) {}
+    private record EntityPlan(Map<String, JsonElement> events,
+                              Map<String, JsonElement> componentGroups,
+                              Map<String, JsonElement> propertyDefinitions) {}
 
     public static JsonElement getEventAction(String javaEntityId, String eventName) {
         if (javaEntityId == null || eventName == null) return null;
@@ -33,6 +35,19 @@ public final class BedrockEntityEventRegistry {
         EntityPlan plan = PLANS.get(javaEntityId);
         JsonElement components = plan == null ? null : plan.componentGroups().get(groupName);
         return components == null ? null : components.deepCopy();
+    }
+
+    /** Returns a defensive copy of an entity's Bedrock property definitions. */
+    public static JsonObject getPropertyDefinitions(String javaEntityId) {
+        if (javaEntityId == null) return new JsonObject();
+        EntityPlan plan = PLANS.get(javaEntityId);
+        JsonObject result = new JsonObject();
+        if (plan != null) {
+            for (Map.Entry<String, JsonElement> entry : plan.propertyDefinitions().entrySet()) {
+                result.add(entry.getKey(), entry.getValue().deepCopy());
+            }
+        }
+        return result;
     }
 
     public static int entityCount() {
@@ -88,8 +103,17 @@ public final class BedrockEntityEventRegistry {
                         }
                     }
                 }
+                Map<String, JsonElement> propertyDefinitions = new LinkedHashMap<>();
+                JsonObject propertiesObject = entity.getAsJsonObject("properties");
+                if (propertiesObject != null) {
+                    for (Map.Entry<String, JsonElement> entry : propertiesObject.entrySet()) {
+                        propertyDefinitions.put(entry.getKey(), entry.getValue().deepCopy());
+                    }
+                }
                 if (plans.putIfAbsent(javaId, new EntityPlan(
-                    Collections.unmodifiableMap(events), Collections.unmodifiableMap(groups))) != null) {
+                    Collections.unmodifiableMap(events),
+                    Collections.unmodifiableMap(groups),
+                    Collections.unmodifiableMap(propertyDefinitions))) != null) {
                     throw new IllegalStateException("Duplicate Bedrock Java entity id: " + javaId);
                 }
             }
