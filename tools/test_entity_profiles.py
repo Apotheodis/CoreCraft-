@@ -232,6 +232,26 @@ class EntityProfileTest(unittest.TestCase):
                 source,
                 f"{loader}: stale uniform entity dimensions/category remain",
             )
+            if loader == "forge-1.20.1":
+                boat_ids = (
+                    "cactus_boat", "cactus_chest_boat", "end_spire_boat", "end_spire_chest_boat",
+                    "palm_boat", "palm_chest_boat", "umbral_end_spire_boat", "umbral_end_spire_chest_boat",
+                )
+                for boat_id in boat_ids:
+                    self.assertNotIn(
+                        f'CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("{boat_id}")',
+                        source,
+                        f"{loader}: {boat_id} must not use the generic entity fallback",
+                    )
+                self.assertIn("CoreCraftBoat::new", source)
+                self.assertIn("CoreCraftChestBoat::new", source)
+                boat_items = (root / "src/main/java/dev/theosis/corecraft/item/CoreCraftBoatItem.java").read_text(encoding="utf-8")
+                self.assertIn("level.addFreshEntity(boat)", boat_items)
+                self.assertIn("boat.setVariant(Boat.Type.OAK)", boat_items)
+                self.assertIn("level.noCollision(boat", boat_items)
+                client_events = (root / "src/main/java/dev/theosis/corecraft/client/ClientEvents.java").read_text(encoding="utf-8")
+                self.assertIn("new BoatRenderer(ctx, chestBoat)", client_events)
+
 
     def test_javelin_items_use_throwable_projectile_adapter(self):
         for loader in LOADERS:
