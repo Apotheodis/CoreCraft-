@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- Bedrock `is_family` event filters now read `minecraft:type_family` from entity root components and active component groups, combining declared family identifiers without guessing from Java entity types. Equality and negation are supported; malformed predicates fail closed on both loaders.
+
+### Added
 - Bedrock event filters can now evaluate supported predicates against an explicitly supplied `other` entity. Existing event dispatch remains self-only unless the caller passes the interaction counterpart; unresolved subjects and predicates incompatible with the supplied entity type fail closed on both loaders.
 
 ### Added
