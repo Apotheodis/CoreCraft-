@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Bedrock `playsound` now supports source-pack `@a` and `@a[r=15]` recipients, compact `~~~` and standard relative coordinates, and documented volume/pitch/minimum-volume ranges. It sends targeted server sound packets, including cross-dimension `@a` broadcasts and dimension-local radius selection.
+
 ### Fixed
 - Bedrock `is_variant` now reads the entity's root `minecraft:variant` component before applying active component-group overrides, preserves implicit variant zero, and rejects malformed values without nullable-Integer unboxing failures.
 
