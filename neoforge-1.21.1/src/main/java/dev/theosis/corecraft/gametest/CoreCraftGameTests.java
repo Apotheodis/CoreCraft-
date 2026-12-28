@@ -51,6 +51,8 @@ public final class CoreCraftGameTests {
         Zombie target = helper.spawn(EntityType.ZOMBIE, new Vec3(5.5D, 1.0D, 1.5D));
         target.setNoAi(true);
         target.setNoGravity(true);
+        // Isolate projectile base damage from the Zombie's default armor attribute.
+        target.getAttribute(Attributes.ARMOR).setBaseValue(0.0D);
 
         var orb = helper.spawn(EntityRegistry.ENDER_BAT_PROJECTILE.get(), new Vec3(1.5D, 2.0D, 1.5D));
         orb.setOwner(owner);
