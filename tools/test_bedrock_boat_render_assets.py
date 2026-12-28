@@ -20,6 +20,15 @@ class BedrockBoatRenderAssetTests(unittest.TestCase):
             self.assertIn('variants.get(preferredVariant)', source)
             self.assertIn('return parseResource(value, "model", entityId);', source)
 
+    def test_boat_general_and_row_animations_map_to_entity_states(self):
+        exporter = (ROOT / "tools/generate_bedrock_entity_assets.py").read_text(encoding="utf-8")
+        renderer = (ROOT / "forge-1.20.1/src/main/java/dev/theosis/corecraft/client/renderer/BedrockEntityRenderer.java").read_text(encoding="utf-8")
+        self.assertIn('if entity_id.endswith("_boat")', exporter)
+        self.assertIn('automatic_states.setdefault("idle", "animation.cc.boat.general")', exporter)
+        self.assertIn('automatic_states.setdefault("walk", "animation.cc.boat.row")', exporter)
+        self.assertIn('builder.idle(asset.idleAnimation())', renderer)
+        self.assertIn('builder.walk(asset.walkAnimation())', renderer)
+
     def test_boat_entities_use_the_source_derived_renderer_when_assets_exist(self):
         for loader in LOADERS:
             source = (ROOT / loader / CLIENT_PATH).read_text(encoding="utf-8")
