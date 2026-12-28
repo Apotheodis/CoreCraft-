@@ -47,7 +47,8 @@ public final class SoldierShieldGameTests {
             helper.assertTrue(Math.abs(blockingSpeed - 0.115D) < 0.002D,
                 "shield block must apply the source movement-speed reduction");
 
-            Arrow arrow = new Arrow(soldier.level(), attacker);
+            Arrow arrow = new Arrow(EntityType.ARROW, soldier.level());
+            arrow.setOwner(attacker);
             arrow.setPos(soldier.getX() + 1.0D, soldier.getEyeY(), soldier.getZ());
             arrow.setDeltaMovement(-1.0D, 0.0D, 0.0D);
             float healthBeforeArrow = soldier.getHealth();
