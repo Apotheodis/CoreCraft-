@@ -260,9 +260,13 @@ def behavior_payloads(body: Any) -> dict[str, Any]:
     components = body.get("components", {})
     groups = body.get("component_groups", {})
     events = body.get("events", {})
+    description = body.get("description", {})
     components = components if isinstance(components, dict) else {}
     groups = groups if isinstance(groups, dict) else {}
     events = events if isinstance(events, dict) else {}
+    description = description if isinstance(description, dict) else {}
+    properties = description.get("properties", {})
+    properties = properties if isinstance(properties, dict) else {}
 
     group_keys: dict[str, list[str]] = {}
     group_payloads: dict[str, dict[str, Any]] = {}
@@ -285,6 +289,7 @@ def behavior_payloads(body: Any) -> dict[str, Any]:
     count_event_actions(events, action_counts)
     return {
         "root_components": components,
+        "entity_property_definitions": properties,
         "component_group_keys": group_keys,
         "component_group_components": group_payloads,
         "events": events,
@@ -378,6 +383,7 @@ def build_entity_index(import_root: Path, coverage: dict[str, Any]) -> dict[str,
             # Full parsed source payloads let later conversion preserve group transitions
             # and event action values instead of approximating from component names.
             "root_component_data": components,
+            "entity_property_definitions": payloads["entity_property_definitions"],
             "component_groups": group_components,
             "component_group_data": group_payloads,
             "event_names": sorted(events),
