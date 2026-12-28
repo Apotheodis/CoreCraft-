@@ -7,6 +7,8 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.DoubleTag;
@@ -17,6 +19,8 @@ import net.minecraft.nbt.StringTag;
 /** Executes the safe, state-only subset of Bedrock entity event actions and compiled plans. */
 public final class BedrockEntityEventRuntime {
     private static final int MAX_TRIGGER_DEPTH = 16;
+    private static final Pattern SELF_TAG_COMMAND =
+        Pattern.compile("tag\\\\s+@s\\\\s+(add|remove)\\\\s+([A-Za-z0-9_:.\\\\-]+)");
 
     private BedrockEntityEventRuntime() {}
 
@@ -123,6 +127,7 @@ public final class BedrockEntityEventRuntime {
             case "sequence" -> executeNode(entity, payload, counter, triggerDepth);
             case "trigger" -> applyTrigger(entity, payload, counter, triggerDepth);
             case "randomize" -> executeRandomize(entity, payload, counter, triggerDepth);
+            case "queue_command" -> applyQueuedCommands(entity, payload, counter);
             case "add" -> applyGroups(entity, payload, true, counter);
             case "remove" -> applyGroups(entity, payload, false, counter);
             case "set_property" -> applyProperties(entity, payload, counter);
@@ -303,6 +308,54 @@ public final class BedrockEntityEventRuntime {
         // counted as they execute. A finite depth protects edited or corrupt plans.
         counter.applied++;
         executeNode(entity, nestedAction, counter, triggerDepth + 1);
+    }
+
+    /**
+     * Applies only the Bedrock queue_command subset that maps directly to
+     * persistent vanilla entity tags. Arbitrary commands, selectors and
+     * script events remain unsupported and are never evaluated as commands.
+     */
+    private static void applyQueuedCommands(CoreCraftEntity entity, JsonElement payload,
+                                            Counter counter) {
+        if (payload == null || !payload.isJsonObject()) {
+            counter.unsupported++;
+            return;
+        }
+        JsonElement command = payload.getAsJsonObject().get("command");
+        if (command == null) {
+            counter.unsupported++;
+            return;
+        }
+        if (command.isJsonPrimitive() && command.getAsJsonPrimitive().isString()) {
+            applySelfTagCommand(entity, command.getAsString(), counter);
+            return;
+        }
+        if (command.isJsonArray()) {
+            for (JsonElement entry : command.getAsJsonArray()) {
+                if (entry != null && entry.isJsonPrimitive()
+                    && entry.getAsJsonPrimitive().isString()) {
+                    applySelfTagCommand(entity, entry.getAsString(), counter);
+                } else {
+                    counter.unsupported++;
+                }
+            }
+            return;
+        }
+        counter.unsupported++;
+    }
+
+    private static void applySelfTagCommand(CoreCraftEntity entity, String command,
+                                            Counter counter) {
+        Matcher matcher = SELF_TAG_COMMAND.matcher(command == null ? "" : command.trim());
+        if (!matcher.matches()) {
+            counter.unsupported++;
+            return;
+        }
+        String operation = matcher.group(1);
+        String tag = matcher.group(2);
+        if ("add".equals(operation)) entity.addTag(tag);
+        else entity.removeTag(tag);
+        counter.applied++;
     }
 
     private static void applyGroups(CoreCraftEntity entity, JsonElement payload,
