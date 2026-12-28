@@ -88,6 +88,40 @@ public class CoreCraftEntity extends PathfinderMob {
         return Collections.unmodifiableSet(this.bedrockComponentGroups);
     }
 
+    /** Returns the union of Bedrock root and active component-group type families. */
+    public final Set<String> getBedrockTypeFamilies() {
+        String javaEntityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
+        Set<String> families = new LinkedHashSet<>();
+        addBedrockTypeFamilies(
+            families,
+            BedrockEntityEventRegistry.getRootComponent(javaEntityId, "minecraft:type_family")
+        );
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(javaEntityId, groupId);
+            if (group != null && group.isJsonObject()) {
+                addBedrockTypeFamilies(families, group.getAsJsonObject().get("minecraft:type_family"));
+            }
+        }
+        return Collections.unmodifiableSet(families);
+    }
+
+    private static void addBedrockTypeFamilies(Set<String> output, JsonElement component) {
+        if (component == null || !component.isJsonObject()) return;
+        JsonElement family = component.getAsJsonObject().get("family");
+        if (family == null) return;
+        if (family.isJsonArray()) {
+            for (JsonElement value : family.getAsJsonArray()) {
+                if (value != null && value.isJsonPrimitive()
+                    && value.getAsJsonPrimitive().isString() && !value.getAsString().isBlank()) {
+                    output.add(value.getAsString());
+                }
+            }
+        } else if (family.isJsonPrimitive() && family.getAsJsonPrimitive().isString()
+            && !family.getAsString().isBlank()) {
+            output.add(family.getAsString());
+        }
+    }
+
     /** Stores a typed NBT value; callers are responsible for Molang evaluation. */
     public final void setBedrockProperty(String propertyId, Tag value) {
         this.bedrockProperties.put(requireBedrockKey(propertyId), value.copy());
