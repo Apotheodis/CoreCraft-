@@ -284,9 +284,9 @@ public final class WebProjectileGameTests {
             "none_of matching child must suppress the guarded action");
 
         JsonElement difficulty = JsonParser.parseString(
-            "{\\"filters\\":{\\"test\\":\\"is_difficulty\\",\\"value\\":\\""
+            "{\"filters\":{\"test\":\"is_difficulty\",\"value\":\""
                 + entity.level().getDifficulty().name().toLowerCase(java.util.Locale.ROOT)
-                + "\\"},\\"add\\":{\\"component_groups\\":[\\"corecraft:difficulty_filter_match\\"]}}"
+                + "\"},\"add\":{\"component_groups\":[\"corecraft:difficulty_filter_match\"]}}"
         );
         BedrockEntityEventRuntime.ExecutionResult difficultyResult =
             BedrockEntityEventRuntime.execute(entity, difficulty);
