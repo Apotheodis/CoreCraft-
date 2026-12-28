@@ -18,7 +18,7 @@ import net.minecraftforge.gametest.GameTestHolder;
 public final class SoldierShieldGameTests {
     private SoldierShieldGameTests() {}
 
-    @GameTest(template = "soldiershieldgametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 100)
+    @GameTest(template = "empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 100)
     public static void swordsmanUsesTimedShieldAndAxeCounter(GameTestHelper helper) {
         var soldier = helper.spawn(EntityRegistry.ADVANCED_ARCTIC_SOLDIER.get(), new Vec3(1.5D, 1.0D, 1.5D));
         var attacker = helper.spawn(EntityType.ZOMBIE, new Vec3(5.5D, 1.0D, 1.5D));
