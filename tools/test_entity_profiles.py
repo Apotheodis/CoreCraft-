@@ -65,7 +65,7 @@ class EntityProfileTest(unittest.TestCase):
     def test_every_generic_registration_has_a_source_profile(self):
         profiles = {**self.profile_data[0]["profiles"], **self.profile_data[0]["legacy_fallbacks"]}
         pattern = re.compile(r'CoreCraftEntity::new, CoreCraftEntityProfiles\.mobCategory\("([a-z0-9_]+)"\)')
-        expected_count = 241
+        expected_count = 238
         for loader in LOADERS:
             path = ROOT / loader / ENTITY_REGISTRY_PATH
             source = path.read_text(encoding="utf-8")
@@ -105,6 +105,17 @@ class EntityProfileTest(unittest.TestCase):
                     f'{rock_id.upper()} = registerRock("{rock_id}")',
                     source,
                     f"{loader}: {rock_id} must use the dedicated rock projectile runtime",
+                )
+            for web_id in ("web_projectile", "fire_web_projectile", "ice_web_projectile"):
+                self.assertNotIn(
+                    f'CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("{web_id}")',
+                    source,
+                    f"{loader}: {web_id} must not use the generic entity fallback",
+                )
+                self.assertIn(
+                    f'{web_id.upper()} = registerWeb("{web_id}")',
+                    source,
+                    f"{loader}: {web_id} must use the shared dedicated web projectile runtime",
                 )
             self.assertNotIn(
                 'CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("snowball")',
@@ -212,6 +223,23 @@ class EntityProfileTest(unittest.TestCase):
                 self.assertIn(f'BedrockEntityAssets.contains("{rock_id}")', renderers)
                 self.assertIn(f'new BedrockEntityRenderer<>(ctx, "{rock_id}")', renderers)
         self.assertIn('case "ice_rock_projectile" -> new Profile(12.0F', rules)
+
+    def test_web_projectiles_source_profile_and_variant_renderers(self):
+        for loader in LOADERS:
+            root = ROOT / loader
+            rules = (root / "src/main/java/dev/theosis/corecraft/systems/WebProjectileRules.java").read_text(encoding="utf-8")
+            projectile = (root / "src/main/java/dev/theosis/corecraft/entity/WebProjectile.java").read_text(encoding="utf-8")
+            registry = (root / ENTITY_REGISTRY_PATH).read_text(encoding="utf-8")
+            renderers = (root / "src/main/java/dev/theosis/corecraft/client/ClientEvents.java").read_text(encoding="utf-8")
+            for value in ("GRAVITY = 0.05F", "LAUNCH_POWER = 1.5F", "ANGLE_OFFSET = -20.0F", "SHAKE_TIME_SECONDS = 0.35D", "COLLISION_WIDTH = 0.25F"):
+                self.assertIn(value, rules)
+            self.assertIn("this.stuckInGround = true", projectile)
+            self.assertIn("this.setNoGravity(true)", projectile)
+            self.assertIn("this.discard()", projectile)
+            for web_id in ("web_projectile", "fire_web_projectile", "ice_web_projectile"):
+                self.assertIn(f'ENTITIES.register(entityId, () -> EntityType.Builder.<WebProjectile>of(', registry)
+                self.assertIn(f'new BedrockEntityRenderer<>(ctx, "{web_id}")', renderers)
+                self.assertIn(f'BedrockEntityAssets.contains("{web_id}")', renderers)
 
     def test_custom_snowball_source_projectile_and_renderer(self):
         for loader in LOADERS:

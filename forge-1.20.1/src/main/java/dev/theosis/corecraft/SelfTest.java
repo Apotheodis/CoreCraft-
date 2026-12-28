@@ -10,6 +10,7 @@ import dev.theosis.corecraft.systems.JavelinRules;
 import dev.theosis.corecraft.systems.BananaProjectileRules;
 import dev.theosis.corecraft.systems.CoreCraftSnowballRules;
 import dev.theosis.corecraft.systems.RockProjectileRules;
+import dev.theosis.corecraft.systems.WebProjectileRules;
 import dev.theosis.corecraft.data.ContentCatalog;
 import dev.theosis.corecraft.data.IdentifiersSchema;
 import dev.theosis.corecraft.registry.EntityRegistrationIds;
@@ -648,7 +649,7 @@ public final class SelfTest {
         java.util.Set<String> fields = new java.util.HashSet<>(java.util.Arrays.asList(EntityRegistrationIds.FIELDS));
         java.util.Set<String> gen = new java.util.HashSet<>(java.util.Arrays.asList(EntityRegistrationIds.GENERATED));
         check(catalog.size() == 281, "entity catalog has 281 unique ids (got " + catalog.size() + ")");
-        check(gen.size() == 258, "generated entity registrations = 258 (got " + gen.size() + ")");
+        check(gen.size() == 255, "generated entity registrations = 255 (got " + gen.size() + ")");
         check(Collections.disjoint(gen, fields), "generated ids do not overlap dedicated fields");
         boolean dedicatedSpirits = true;
         for (String spiritId : new String[] {"end_spirit", "fire_spirit", "ice_spirit", "lightning_spirit", "poison_spirit", "soul_spirit"}) {
@@ -685,6 +686,31 @@ public final class SelfTest {
                 && Math.abs(rockProfile.height() - 0.25F) < 0.001F;
         }
         check(rockProfilesValid, "all rock projectiles preserve the source MISC category and collision dimensions");
+        boolean dedicatedWebProjectiles = true;
+        for (String webId : WebProjectileRules.ENTITY_IDS) {
+            dedicatedWebProjectiles &= fields.contains(webId) && !gen.contains(webId);
+        }
+        check(dedicatedWebProjectiles, "normal, Fire and Ice web projectiles use dedicated runtime registrations");
+        check(WebProjectileRules.GRAVITY == 0.05F
+            && WebProjectileRules.LAUNCH_POWER == 1.5F
+            && WebProjectileRules.ANGLE_OFFSET == -20.0F
+            && WebProjectileRules.UNCERTAINTY == 0.0F
+            && WebProjectileRules.OFFSET_Y == -0.1D
+            && WebProjectileRules.IMPACT_DAMAGE == 0.0F
+            && !WebProjectileRules.KNOCKBACK
+            && WebProjectileRules.REMOVE_ON_ENTITY_HIT
+            && WebProjectileRules.STICK_IN_GROUND
+            && WebProjectileRules.SHAKE_TIME_SECONDS == 0.35D
+            && WebProjectileRules.SHAKE_TICKS == 7,
+            "web projectiles preserve source launch, gravity, zero-damage, remove and stick-in-ground settings");
+        boolean webProfilesValid = true;
+        for (String webId : WebProjectileRules.ENTITY_IDS) {
+            CoreCraftEntityProfiles.Profile webProfile = CoreCraftEntityProfiles.get(webId);
+            webProfilesValid &= webProfile.category().name().equals("MISC")
+                && Math.abs(webProfile.width() - 0.25F) < 0.001F
+                && Math.abs(webProfile.height() - 0.25F) < 0.001F;
+        }
+        check(webProfilesValid, "all web projectile variants preserve source MISC category and collision dimensions");
         check(fields.contains(CoreCraftSnowballRules.ENTITY_ID) && !gen.contains(CoreCraftSnowballRules.ENTITY_ID),
             "custom snowball uses a dedicated projectile registration");
         check(CoreCraftSnowballRules.IMPACT_DAMAGE == 7.0F

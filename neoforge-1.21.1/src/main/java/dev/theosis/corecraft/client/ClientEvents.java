@@ -90,6 +90,24 @@ public final class ClientEvents {
                 event.registerEntityRenderer(e.get(), net.minecraft.client.renderer.entity.VillagerRenderer::new);
             }
         }
+        if (BedrockEntityAssets.contains("web_projectile")) {
+            event.registerEntityRenderer(EntityRegistry.WEB_PROJECTILE.get(), ctx -> new BedrockEntityRenderer<>(ctx, "web_projectile"));
+        } else {
+            event.registerEntityRenderer(EntityRegistry.WEB_PROJECTILE.get(), ThrownItemRenderer::new);
+        }
+
+        if (BedrockEntityAssets.contains("fire_web_projectile")) {
+            event.registerEntityRenderer(EntityRegistry.FIRE_WEB_PROJECTILE.get(), ctx -> new BedrockEntityRenderer<>(ctx, "fire_web_projectile"));
+        } else {
+            event.registerEntityRenderer(EntityRegistry.FIRE_WEB_PROJECTILE.get(), ThrownItemRenderer::new);
+        }
+
+        if (BedrockEntityAssets.contains("ice_web_projectile")) {
+            event.registerEntityRenderer(EntityRegistry.ICE_WEB_PROJECTILE.get(), ctx -> new BedrockEntityRenderer<>(ctx, "ice_web_projectile"));
+        } else {
+            event.registerEntityRenderer(EntityRegistry.ICE_WEB_PROJECTILE.get(), ThrownItemRenderer::new);
+        }
+
         for (var e : EntityRegistry.GENERATED_BULK) {
             if (BedrockEntityAssets.contains(e.getId().getPath())) {
                 event.registerEntityRenderer(e.get(), ctx -> new BedrockEntityRenderer<>(ctx, e.getId().getPath()));

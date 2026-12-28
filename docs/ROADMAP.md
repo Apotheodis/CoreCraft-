@@ -44,6 +44,7 @@
 
 - In-game parity validation of soldier ranged combat, projectile bounce/collision, and behavior across both loaders.
 - Source-mapped swordsman shield cycle: 1–2 second trigger delay, 1–3 second block duration, reduced movement speed, source-listed projectile reflection, and axe-triggered unblock.
+- Normal, Fire and Ice web projectiles use a shared dedicated runtime with source launch/gravity/angle settings, entity-hit removal and block-hit embedding with the configured shake interval; original per-variant textures and shared animations are retained.
 - Further conversion of Bedrock component groups/events into runtime entity state transitions; `soul_spirit` is the first dedicated hover-AI slice.
 
 ## Remaining work
