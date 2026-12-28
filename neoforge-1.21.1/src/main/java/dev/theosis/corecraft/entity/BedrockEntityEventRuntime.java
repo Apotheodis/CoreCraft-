@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import java.math.BigDecimal;
 import java.util.Map;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.IntTag;
@@ -13,6 +14,8 @@ import net.minecraft.nbt.StringTag;
 
 /** Executes the safe, state-only subset of Bedrock entity event actions and compiled plans. */
 public final class BedrockEntityEventRuntime {
+    private static final int MAX_TRIGGER_DEPTH = 16;
+
     private BedrockEntityEventRuntime() {}
 
     public record ExecutionResult(int appliedOperations, int unsupportedOperations) {
@@ -27,13 +30,13 @@ public final class BedrockEntityEventRuntime {
     public static ExecutionResult execute(CoreCraftEntity entity, JsonElement action) {
         if (entity == null || action == null || action.isJsonNull()) return new ExecutionResult(0, 1);
         Counter counter = new Counter();
-        executeNode(entity, action, counter);
+        executeNode(entity, action, counter, 0);
         return new ExecutionResult(counter.applied, counter.unsupported);
     }
 
-    private static void executeNode(CoreCraftEntity entity, JsonElement node, Counter counter) {
+    private static void executeNode(CoreCraftEntity entity, JsonElement node, Counter counter, int triggerDepth) {
         if (node.isJsonArray()) {
-            for (JsonElement child : node.getAsJsonArray()) executeNode(entity, child, counter);
+            for (JsonElement child : node.getAsJsonArray()) executeNode(entity, child, counter, triggerDepth);
             return;
         }
         if (!node.isJsonObject()) {
@@ -49,14 +52,14 @@ public final class BedrockEntityEventRuntime {
                 case "sequence" -> {
                     JsonElement children = object.get("children");
                     if (children != null && children.isJsonArray()) {
-                        for (JsonElement child : children.getAsJsonArray()) executeNode(entity, child, counter);
+                        for (JsonElement child : children.getAsJsonArray()) executeNode(entity, child, counter, triggerDepth);
                     } else counter.unsupported++;
                 }
                 case "operation" -> {
                     JsonElement operation = object.get("operation");
                     JsonElement payload = object.get("payload");
                     if (operation == null || payload == null) counter.unsupported++;
-                    else executeOperation(entity, operation.getAsString(), payload, counter);
+                    else executeOperation(entity, operation.getAsString(), payload, counter, triggerDepth);
                 }
                 // A filtered or randomized action must never execute without its evaluator.
                 case "conditional", "randomize", "literal" -> counter.unsupported++;
@@ -72,19 +75,81 @@ public final class BedrockEntityEventRuntime {
         }
         // Backward compatibility for direct execution of uncompiled Bedrock action JSON.
         for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
-            executeOperation(entity, entry.getKey(), entry.getValue(), counter);
+            executeOperation(entity, entry.getKey(), entry.getValue(), counter, triggerDepth);
         }
     }
 
     private static void executeOperation(CoreCraftEntity entity, String operation,
-                                          JsonElement payload, Counter counter) {
+                                          JsonElement payload, Counter counter, int triggerDepth) {
         switch (operation) {
-            case "sequence" -> executeNode(entity, payload, counter);
+            case "sequence" -> executeNode(entity, payload, counter, triggerDepth);
+            case "trigger" -> applyTrigger(entity, payload, counter, triggerDepth);
             case "add" -> applyGroups(entity, payload, true, counter);
             case "remove" -> applyGroups(entity, payload, false, counter);
             case "set_property" -> applyProperties(entity, payload, counter);
             default -> counter.unsupported++;
         }
+    }
+
+    /**
+     * Dispatches Bedrock trigger actions that target this entity. String payloads
+     * use Bedrock's implicit self target; object payloads are accepted only when
+     * their explicit target is "self". Unsupported targets are never redirected.
+     */
+    private static void applyTrigger(CoreCraftEntity entity, JsonElement payload,
+                                     Counter counter, int triggerDepth) {
+        if (triggerDepth >= MAX_TRIGGER_DEPTH) {
+            counter.unsupported++;
+            return;
+        }
+
+        String eventName;
+        if (payload != null && payload.isJsonPrimitive()
+            && payload.getAsJsonPrimitive().isString()) {
+            eventName = payload.getAsString();
+        } else if (payload != null && payload.isJsonObject()) {
+            JsonObject trigger = payload.getAsJsonObject();
+            JsonElement event = trigger.get("event");
+            JsonElement target = trigger.get("target");
+            if (event == null || !event.isJsonPrimitive()
+                || !event.getAsJsonPrimitive().isString()) {
+                counter.unsupported++;
+                return;
+            }
+            if (target != null && (!target.isJsonPrimitive()
+                || !target.getAsJsonPrimitive().isString()
+                || !"self".equals(target.getAsString()))) {
+                counter.unsupported++;
+                return;
+            }
+            for (String key : trigger.keySet()) {
+                if (!"event".equals(key) && !"target".equals(key)) {
+                    counter.unsupported++;
+                    return;
+                }
+            }
+            eventName = event.getAsString();
+        } else {
+            counter.unsupported++;
+            return;
+        }
+
+        if (eventName.isBlank()) {
+            counter.unsupported++;
+            return;
+        }
+
+        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString();
+        JsonElement nestedAction = BedrockEntityEventRegistry.getEventAction(entityId, eventName);
+        if (nestedAction == null) {
+            counter.unsupported++;
+            return;
+        }
+
+        // Count the event dispatch itself; its supported child operations are
+        // counted as they execute. A finite depth protects edited or corrupt plans.
+        counter.applied++;
+        executeNode(entity, nestedAction, counter, triggerDepth + 1);
     }
 
     private static void applyGroups(CoreCraftEntity entity, JsonElement payload,
