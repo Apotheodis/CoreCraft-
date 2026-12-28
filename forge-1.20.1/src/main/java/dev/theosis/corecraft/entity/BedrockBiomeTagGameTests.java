@@ -17,6 +17,53 @@ public final class BedrockBiomeTagGameTests {
 
     @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockTargetDistanceFilterChecksComparisonAndMissingTarget(GameTestHelper helper) {
+        var nearEnough = BedrockEntityEventRuntime.evaluateTargetDistance(
+            3.5, JsonParser.parseString("6"), "<="
+        );
+        helper.assertTrue(nearEnough.supported() && nearEnough.matches(),
+            "target_distance less-than-or-equal compares the current target distance");
+
+        var fartherThan = BedrockEntityEventRuntime.evaluateTargetDistance(
+            8.0, JsonParser.parseString("6"), ">"
+        );
+        helper.assertTrue(fartherThan.supported() && fartherThan.matches(),
+            "target_distance greater-than compares the current target distance");
+
+        var exact = BedrockEntityEventRuntime.evaluateTargetDistance(
+            6.0, JsonParser.parseString("6"), "=="
+        );
+        helper.assertTrue(exact.supported() && exact.matches(),
+            "target_distance supports exact numeric comparison");
+
+        var noTarget = BedrockEntityEventRuntime.evaluateTargetDistance(
+            null, JsonParser.parseString("6"), "<="
+        );
+        helper.assertTrue(noTarget.supported() && !noTarget.matches(),
+            "an entity without a current target does not satisfy target_distance");
+
+        var invalidValue = BedrockEntityEventRuntime.evaluateTargetDistance(
+            3.5, JsonParser.parseString("\"close\""), "<="
+        );
+        helper.assertTrue(!invalidValue.supported() && !invalidValue.matches(),
+            "non-numeric target_distance values fail closed");
+
+        var invalidNumber = BedrockEntityEventRuntime.evaluateTargetDistance(
+            3.5, JsonParser.parseString("1e999"), "<="
+        );
+        helper.assertTrue(!invalidNumber.supported() && !invalidNumber.matches(),
+            "non-finite target_distance values fail closed");
+
+        var unsupportedOperator = BedrockEntityEventRuntime.evaluateTargetDistance(
+            3.5, JsonParser.parseString("6"), "contains"
+        );
+        helper.assertTrue(!unsupportedOperator.supported() && !unsupportedOperator.matches(),
+            "unsupported target_distance operators fail closed");
+        helper.succeed();
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockBiomeTagEvaluatorMapsDesertAndOperators(GameTestHelper helper) {
         Holder<Biome> desert = helper.getLevel().registryAccess()
             .registryOrThrow(Registries.BIOME).getHolderOrThrow(Biomes.DESERT);
