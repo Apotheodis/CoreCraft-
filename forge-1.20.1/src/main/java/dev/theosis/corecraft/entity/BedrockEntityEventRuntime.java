@@ -20,7 +20,7 @@ import net.minecraft.nbt.StringTag;
 public final class BedrockEntityEventRuntime {
     private static final int MAX_TRIGGER_DEPTH = 16;
     private static final Pattern SELF_TAG_COMMAND =
-        Pattern.compile("tag\\\\s+@s\\\\s+(add|remove)\\\\s+([A-Za-z0-9_:.\\\\-]+)");
+        Pattern.compile("tag[ ]+@s[ ]+(add|remove)[ ]+([A-Za-z0-9_:.-]+)");
 
     private BedrockEntityEventRuntime() {}
 
