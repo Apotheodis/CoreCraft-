@@ -281,4 +281,36 @@ public final class WebProjectileGameTests {
             "invalid randomize branches must not apply effects");
         helper.succeed();
     }
+
+    @GameTest(template = "empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockQueueCommandSupportsOnlySelfTagOperations(GameTestHelper helper) {
+        var registration = EntityRegistry.GENERATED_BULK.stream()
+            .filter(entry -> "capybara".equals(entry.getId().getPath()))
+            .findFirst()
+            .orElseThrow();
+        CoreCraftEntity entity = helper.spawn(registration.get(), new Vec3(1.5D, 1.0D, 1.5D));
+        entity.addTag("cc:remove_me");
+
+        JsonElement commands = JsonParser.parseString("""
+            {
+              "queue_command": {
+                "command": [
+                  "tag @s add cc:added_by_bedrock_event",
+                  "tag @s remove cc:remove_me",
+                  "playsound mob.cat.eat @a ~ ~ ~ 1 1",
+                  "tag @e add cc:must_not_target_others"
+                ]
+              }
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult result =
+            BedrockEntityEventRuntime.execute(entity, commands);
+        helper.assertTrue(result.appliedOperations() == 2 && result.unsupportedOperations() == 2,
+            "self tag add/remove commands must execute while sound and non-self selectors remain unsupported");
+        helper.assertTrue(entity.getTags().contains("cc:added_by_bedrock_event")
+                && !entity.getTags().contains("cc:remove_me")
+                && !entity.getTags().contains("cc:must_not_target_others"),
+            "only the two safe self-tag commands may change entity tags");
+        helper.succeed();
+    }
 }
