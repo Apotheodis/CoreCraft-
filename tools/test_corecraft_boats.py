@@ -17,6 +17,8 @@ class CoreCraftBoatRuntimeTests(unittest.TestCase):
             self.assertIn("coreCraftBoatsCarryPassengersAndPersistChestInventory", source)
             self.assertIn("passenger.startRiding(boat)", source)
             self.assertIn("boat.getPassengers().contains(passenger)", source)
+            self.assertIn("Core Craft boats must retain vanilla two-passenger capacity", source)
+            self.assertIn("boat.getPassengers().size() == 2", source)
             self.assertIn("chestBoat.saveWithoutId", source)
             self.assertIn("restored.load(saved)", source)
             self.assertIn("restored.getContainerSize() == 27", source)
