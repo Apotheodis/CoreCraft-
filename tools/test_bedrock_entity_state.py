@@ -138,9 +138,6 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn('case "!="', source)
         self.assertIn('if ("has_component".equals(test))', source)
         self.assertIn('evaluateHasComponent(entity.getBedrockComponentIds(), filter.get("value"), operator)', source)
-        self.assertIn('public final Set<String> getBedrockComponentIds()', source)
-        self.assertIn('BedrockEntityEventRegistry.getRootComponentKeys(javaEntityId)', source)
-        self.assertIn('componentIds.addAll(group.getAsJsonObject().keySet())', source)
 
 
     def test_bedrock_biome_tag_game_tests_cover_membership_and_fail_closed_cases(self):
@@ -186,6 +183,9 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn("triggerBedrockEvent(String eventName)", source)
         self.assertIn("BedrockEntityEventRegistry.getEventAction(javaEntityId, eventName)", source)
         self.assertIn("BuiltInRegistries.ENTITY_TYPE.getKey(this.getType())", source)
+        self.assertIn('public final Set<String> getBedrockComponentIds()', source)
+        self.assertIn('BedrockEntityEventRegistry.getRootComponentKeys(javaEntityId)', source)
+        self.assertIn('componentIds.addAll(group.getAsJsonObject().keySet())', source)
 
     def test_both_gradle_builds_generate_and_package_event_plan_resource(self):
         for loader in LOADERS:
