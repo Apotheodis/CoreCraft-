@@ -734,6 +734,13 @@ public final class BedrockEntityEventRuntime {
         executeNode(entity, selected.action(), counter, triggerDepth, other);
     }
 
+    /**
+     * Dispatches a Bedrock event to an explicitly selected source entity.
+     * String payloads retain Bedrock's shorthand self target. Object payloads
+     * support self, the supplied interaction counterpart, and the caller Mob's
+     * current target. Recipients must be CoreCraft entities with a source event
+     * plan; unresolved and unsupported targets are never redirected to self.
+     */
     private static void applyTrigger(CoreCraftEntity entity, JsonElement payload,
                                      Counter counter, int triggerDepth, Entity other) {
         if (triggerDepth >= MAX_TRIGGER_DEPTH) {
@@ -742,6 +749,7 @@ public final class BedrockEntityEventRuntime {
         }
 
         String eventName;
+        String targetName = "self";
         if (payload != null && payload.isJsonPrimitive()
             && payload.getAsJsonPrimitive().isString()) {
             eventName = payload.getAsString();
@@ -754,11 +762,13 @@ public final class BedrockEntityEventRuntime {
                 counter.unsupported++;
                 return;
             }
-            if (target != null && (!target.isJsonPrimitive()
-                || !target.getAsJsonPrimitive().isString()
-                || !"self".equals(target.getAsString()))) {
-                counter.unsupported++;
-                return;
+            if (target != null) {
+                if (!target.isJsonPrimitive()
+                    || !target.getAsJsonPrimitive().isString()) {
+                    counter.unsupported++;
+                    return;
+                }
+                targetName = target.getAsString();
             }
             for (String key : trigger.keySet()) {
                 if (!"event".equals(key) && !"target".equals(key)) {
@@ -777,17 +787,38 @@ public final class BedrockEntityEventRuntime {
             return;
         }
 
-        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).toString();
-        JsonElement nestedAction = BedrockEntityEventRegistry.getEventAction(entityId, eventName);
+        CoreCraftEntity triggerEntity = resolveTriggerRecipient(entity, other, targetName);
+        if (triggerEntity == null) {
+            counter.unsupported++;
+            return;
+        }
+
+        var entityKey = BuiltInRegistries.ENTITY_TYPE.getKey(triggerEntity.getType());
+        if (entityKey == null) {
+            counter.unsupported++;
+            return;
+        }
+        JsonElement nestedAction = BedrockEntityEventRegistry.getEventAction(entityKey.toString(), eventName);
         if (nestedAction == null) {
             counter.unsupported++;
             return;
         }
 
-        // Count the event dispatch itself; its supported child operations are
-        // counted as they execute. A finite depth protects edited or corrupt plans.
+        // The event runs on its recipient. Inside that event, the original caller
+        // is the counterpart ("other"), preserving the interaction context.
         counter.applied++;
-        executeNode(entity, nestedAction, counter, triggerDepth + 1, other);
+        executeNode(triggerEntity, nestedAction, counter, triggerDepth + 1, entity);
+    }
+
+    private static CoreCraftEntity resolveTriggerRecipient(CoreCraftEntity entity, Entity other,
+                                                             String targetName) {
+        return switch (targetName) {
+            case "self" -> entity;
+            case "other" -> other instanceof CoreCraftEntity otherCore ? otherCore : null;
+            case "target" -> entity.getTarget() instanceof CoreCraftEntity currentTarget
+                ? currentTarget : null;
+            default -> null;
+        };
     }
 
     /**
