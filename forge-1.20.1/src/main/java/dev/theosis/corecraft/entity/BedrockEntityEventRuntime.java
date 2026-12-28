@@ -932,9 +932,9 @@ public final class BedrockEntityEventRuntime {
         long seed = entity.getRandom().nextLong();
         double maximumAudibleDistance = 16.0D * volume;
         double maximumAudibleDistanceSqr = maximumAudibleDistance * maximumAudibleDistance;
-        for (ServerPlayer player : serverLevel.players()) {
-            if (!isBedrockPlaySoundRecipient(selector, originX, originY, originZ,
-                    player.getX(), player.getY(), player.getZ())) {
+        for (ServerPlayer player : serverLevel.getServer().getPlayerList().getPlayers()) {
+            if (!isBedrockPlaySoundRecipient(selector, player.level() == serverLevel,
+                    originX, originY, originZ, player.getX(), player.getY(), player.getZ())) {
                 continue;
             }
 
@@ -963,11 +963,12 @@ public final class BedrockEntityEventRuntime {
         return selector == null || "@a".equals(selector) || "@a[r=15]".equals(selector);
     }
 
-    static boolean isBedrockPlaySoundRecipient(String selector,
+    static boolean isBedrockPlaySoundRecipient(String selector, boolean sameDimension,
                                                double originX, double originY, double originZ,
                                                double playerX, double playerY, double playerZ) {
         if (!isSupportedBedrockPlaySoundSelector(selector)) return false;
         if (selector == null || "@a".equals(selector)) return true;
+        if (!sameDimension) return false;
         double dx = playerX - originX;
         double dy = playerY - originY;
         double dz = playerZ - originZ;
