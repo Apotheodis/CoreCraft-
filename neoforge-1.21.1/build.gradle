@@ -20,6 +20,33 @@ def bedrockEntityExportReportPath = bedrockEntityExportReport.get().asFile.absol
 
 sourceSets.main.resources.srcDir(bedrockEntityResources)
 
+def bedrockEventResources = layout.buildDirectory.dir("generated/bedrock-event-resources")
+def bedrockEventAnalysis = layout.buildDirectory.dir("generated/bedrock-event-source-analysis")
+sourceSets.main.resources.srcDir(bedrockEventResources)
+
+tasks.register("generateBedrockEventPlans", Exec) {
+    group = "build"
+    description = "Compiles the original Bedrock entity events into a packaged runtime resource."
+    workingDir project.projectDir
+    inputs.files(fileTree(project.file("..")) {
+        include "core-craft_v1.2.10.zip 2.*"
+        include "tools/generate_bedrock_event_plans.py"
+        include "tools/import_bedrock_pack.py"
+        include "tools/import_repository_sources.py"
+    })
+    outputs.file(bedrockEventResources.map { it.file("data/corecraft/bedrock_entity_event_plans.json") })
+    doFirst {
+        bedrockEventResources.get().asFile.mkdirs()
+        bedrockEventAnalysis.get().asFile.mkdirs()
+    }
+    commandLine "bash", "-lc",
+        "python3 ../tools/import_repository_sources.py --out build/generated/bedrock-event-source-analysis && " +
+        "python3 ../tools/generate_bedrock_event_plans.py " +
+        "--index build/generated/bedrock-event-source-analysis/entity-source-index.json " +
+        "--out build/generated/bedrock-event-resources/data/corecraft/bedrock_entity_event_plans.json"
+}
+
+
 tasks.register("generateBedrockEntityAssets", Exec) {
     group = "build"
     description = "Exports original Core Craft Bedrock entity geometry and textures for AzureLib."
@@ -80,6 +107,7 @@ dependencies {
 
 tasks.named('processResources', ProcessResources).configure {
     dependsOn tasks.named('generateBedrockEntityAssets')
+    dependsOn tasks.named('generateBedrockEventPlans')
     def props = [
         mod_id: mod_id,
         mod_name: mod_name,
