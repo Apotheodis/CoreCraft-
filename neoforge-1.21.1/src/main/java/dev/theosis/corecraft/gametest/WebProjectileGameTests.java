@@ -289,9 +289,9 @@ public final class WebProjectileGameTests {
             """.replace("NON_MATCHING_OPERATOR", nonMatchingOperator));
         BedrockEntityEventRuntime.ExecutionResult nonMatchingResult =
             BedrockEntityEventRuntime.execute(entity, nonMatchingFilter);
-        helper.assertTrue(nonMatchingResult.appliedOperations() == 0
+        helper.assertTrue(nonMatchingResult.appliedOperations() == 1
                 && nonMatchingResult.unsupportedOperations() == 0,
-            "the opposite biome-tag operator must skip the guarded action");
+            "a supported nonmatching biome-tag predicate must count its evaluation without executing the guarded action");
         helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:nonmatching_bedrock_biome_tag"),
             "a nonmatching Bedrock biome tag must not execute its guarded action");
 
