@@ -20,10 +20,6 @@ concurrency:
 permissions:
   contents: read
 
-concurrency:
-  group: corecraft-${{ github.head_ref || github.ref_name }}
-  cancel-in-progress: true
-
 jobs:
   importer-tests:
     name: Bedrock importer tests
