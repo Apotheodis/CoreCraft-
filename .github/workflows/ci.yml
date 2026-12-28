@@ -47,8 +47,20 @@ jobs:
           tools/import_bedrock_pack.py
           tools/import_repository_sources.py
           tools/generate_bedrock_entity_assets.py
+          tools/generate_entity_event_coverage.py
+          tools/generate_bedrock_event_plans.py
       - name: Reconstruct source archive parts and run importer
         run: python tools/import_repository_sources.py --out artifacts/corecraft-source-analysis
+      - name: Generate per-entity Bedrock event action coverage
+        run: >-
+          python tools/generate_entity_event_coverage.py
+          --index artifacts/corecraft-source-analysis/entity-source-index.json
+          --out artifacts/corecraft-source-analysis/entity-event-action-coverage.json
+      - name: Compile lossless Bedrock entity event plans
+        run: >-
+          python tools/generate_bedrock_event_plans.py
+          --index artifacts/corecraft-source-analysis/entity-source-index.json
+          --out artifacts/corecraft-source-analysis/entity-event-plans.json
       - name: Export AzureLib entity geometry and textures
         run: >-
           python tools/generate_bedrock_entity_assets.py
