@@ -1,6 +1,7 @@
 package dev.theosis.corecraft;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.util.Collections;
 import dev.theosis.corecraft.config.CoreCraftConfig;
