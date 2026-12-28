@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-RUNTIME_CANDIDATE_OPERATIONS = {"add", "remove", "set_property"}
+RUNTIME_CANDIDATE_OPERATIONS = {"add", "remove", "set_property", "trigger", "randomize", "queue_command"}
 
 
 def compile_action(value: Any, path: str = "$") -> dict[str, Any]:
@@ -25,6 +25,19 @@ def compile_action(value: Any, path: str = "$") -> dict[str, Any]:
         }
     if not isinstance(value, dict):
         return {"kind": "literal", "source_path": path, "value": value}
+
+    # Filters guard the other actions in the same Bedrock action object. Keep
+    # that relationship explicit so the runtime can evaluate the guard before
+    # executing any nested action rather than treating "filters" as a sibling.
+    if "filters" in value:
+        guarded_action = {key: item for key, item in value.items() if key != "filters"}
+        return {
+            "kind": "conditional",
+            "source_path": path,
+            "filters": value["filters"],
+            "action": compile_action(guarded_action, f"{path}.action"),
+            "source": value,
+        }
 
     nodes: list[dict[str, Any]] = []
     for operation, payload in value.items():
