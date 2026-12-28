@@ -396,4 +396,50 @@ public final class BedrockBiomeTagGameTests {
     }
 
 
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockTargetSubjectResolvesCurrentMobTargetAndFailsClosed(GameTestHelper helper) {
+        net.minecraft.world.entity.Entity caller = net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel());
+        net.minecraft.world.entity.Entity target = net.minecraft.world.entity.EntityType.SKELETON.create(helper.getLevel());
+        helper.assertTrue(caller instanceof net.minecraft.world.entity.Mob
+                && target instanceof net.minecraft.world.entity.LivingEntity,
+            "target-subject test entities must be created");
+        if (!(caller instanceof net.minecraft.world.entity.Mob mob)
+            || !(target instanceof net.minecraft.world.entity.LivingEntity targetLiving)) {
+            helper.succeed();
+            return;
+        }
+
+        mob.setTarget(targetLiving);
+        targetLiving.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,
+            new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD));
+
+        var targetEquipment = BedrockEntityEventRuntime.evaluateFilterLeaf(caller, null,
+            JsonParser.parseString("{\\"test\\":\\"has_equipment\\",\\"subject\\":\\"target\\",\\"domain\\":\\"main_hand\\",\\"value\\":\\"minecraft:iron_sword\\"}").getAsJsonObject());
+        helper.assertTrue(targetEquipment.supported() && targetEquipment.matches(),
+            "has_equipment subject target reads the caller Mob's current target");
+
+        var actualBiome = helper.getLevel().getBiome(targetLiving.blockPosition());
+        var expectedBiome = BedrockEntityEventRuntime.evaluateHasBiomeTag(
+            actualBiome, JsonParser.parseString("\\"desert\\""), "=="
+        );
+        var targetBiome = BedrockEntityEventRuntime.evaluateFilterLeaf(caller, null,
+            JsonParser.parseString("{\\"test\\":\\"has_biome_tag\\",\\"subject\\":\\"target\\",\\"value\\":\\"desert\\"}").getAsJsonObject());
+        helper.assertTrue(targetBiome.supported() && targetBiome.matches() == expectedBiome.matches(),
+            "has_biome_tag subject target reads the target entity's current biome");
+
+        mob.setTarget(null);
+        var missingTarget = BedrockEntityEventRuntime.evaluateFilterLeaf(caller, null,
+            JsonParser.parseString("{\\"test\\":\\"has_equipment\\",\\"subject\\":\\"target\\",\\"domain\\":\\"hand\\",\\"value\\":\\"minecraft:iron_sword\\"}").getAsJsonObject());
+        helper.assertTrue(!missingTarget.supported() && !missingTarget.matches(),
+            "target subject without a current target fails closed");
+
+        net.minecraft.world.entity.Entity nonMob = net.minecraft.world.entity.EntityType.ITEM.create(helper.getLevel());
+        var unresolvedTarget = BedrockEntityEventRuntime.evaluateFilterLeaf(nonMob, null,
+            JsonParser.parseString("{\\"test\\":\\"has_equipment\\",\\"subject\\":\\"target\\",\\"value\\":\\"minecraft:iron_sword\\"}").getAsJsonObject());
+        helper.assertTrue(!unresolvedTarget.supported() && !unresolvedTarget.matches(),
+            "target subject on a non-Mob caller fails closed");
+        helper.succeed();
+    }
 }
