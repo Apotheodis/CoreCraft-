@@ -117,6 +117,94 @@ class BedrockEntityAssetExportTests(unittest.TestCase):
             _, _, _, no_script_states = exporter.resolve_animation_references(references, index, [])
             self.assertEqual(no_script_states, {})
 
+    def test_animation_controller_index_and_reference_resolution_preserve_source_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "resource_pack"
+            controller_file = root / "animation_controllers" / "entities" / "guard.controller.json"
+            controller_file.parent.mkdir(parents=True)
+            payload = {
+                "format_version": "1.10.0",
+                "animation_controllers": {
+                    "controller.animation.guard.attack": {
+                        "initial_state": "charging",
+                        "states": {
+                            "charging": {
+                                "animations": ["charge"],
+                                "transitions": [{"shooting": "q.property('cc:is_alive')"}],
+                            },
+                            "shooting": {
+                                "animations": ["shoot"],
+                                "transitions": [{"charging": "q.all_animations_finished"}],
+                            },
+                        },
+                    },
+                },
+            }
+            controller_file.write_text(json.dumps(payload), encoding="utf-8")
+
+            index = exporter.build_animation_controller_index(root)
+            self.assertEqual(index, {"controller.animation.guard.attack": controller_file})
+
+            aliases, files, missing = exporter.resolve_animation_controller_references(
+                {
+                    "attack": "controller.animation.guard.attack",
+                    "missing": "controller.animation.guard.missing",
+                    "lookat": "animation.common.look_at_target",
+                    "conditional": "q.property('cc:is_alive')",
+                },
+                index,
+            )
+            self.assertEqual(aliases, {"attack": "controller.animation.guard.attack"})
+            self.assertEqual(files, [controller_file])
+            self.assertEqual(missing, [{
+                "alias": "missing",
+                "reference": "controller.animation.guard.missing",
+                "reason": "animation controller definition not found",
+            }])
+
+            output = Path(temp) / "output"
+            exported = exporter.export_animation_controller_files(
+                output,
+                root,
+                {controller_file},
+            )
+            self.assertEqual(set(exported), {controller_file})
+            self.assertTrue(exported[controller_file].startswith(
+                "corecraft:animation_controllers/bedrock/"
+            ))
+            exported_path = (
+                output / "assets" / "corecraft"
+                / exported[controller_file].split(":", 1)[1]
+            )
+            self.assertEqual(json.loads(exported_path.read_text(encoding="utf-8")), payload)
+
+    def test_source_index_records_animation_controller_identifiers(self):
+        with tempfile.TemporaryDirectory() as temp:
+            generated = Path(temp) / "generated"
+            controller_file = (
+                generated / "bedrock" / "resource_packs" / "0"
+                / "animation_controllers" / "entities" / "guard.json"
+            )
+            controller_file.parent.mkdir(parents=True)
+            controller_file.write_text(json.dumps({
+                "format_version": "1.10.0",
+                "animation_controllers": {
+                    "controller.animation.guard.attack": {"initial_state": "charging"},
+                    "controller.animation.guard.idle": {"initial_state": "default"},
+                },
+            }), encoding="utf-8")
+
+            index = exporter.import_repository_sources.json_asset_index(
+                generated,
+                "animation_controllers",
+            )
+            self.assertEqual(index, {
+                "bedrock/resource_packs/0/animation_controllers/entities/guard.json": [
+                    "controller.animation.guard.attack",
+                    "controller.animation.guard.idle",
+                ],
+            })
+
     def test_animation_reference_reader_does_not_execute_molang(self):
         self.assertEqual(
             exporter.animation_reference({"default": "animation.cc.idle"}),

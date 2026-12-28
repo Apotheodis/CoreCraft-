@@ -207,6 +207,8 @@ def json_asset_index(source_root: Path, folder_name: str) -> dict[str, Any]:
             entries = data.get("animations", {})
         elif folder_name == "render_controllers":
             entries = data.get("render_controllers", {})
+        elif folder_name == "animation_controllers":
+            entries = data.get("animation_controllers", {})
         else:
             entries = {}
         names = sorted(entries) if isinstance(entries, dict) else []
@@ -297,6 +299,7 @@ def build_entity_index(import_root: Path, coverage: dict[str, Any]) -> dict[str,
     geometry = geometry_catalog(generated)
     animation_files = json_asset_index(generated, "animations")
     render_controller_files = json_asset_index(generated, "render_controllers")
+    animation_controller_files = json_asset_index(generated, "animation_controllers")
     spawn_rules = spawn_rule_index(generated)
     component_frequency: Counter[str] = Counter()
     root_component_frequency: Counter[str] = Counter()
@@ -396,6 +399,7 @@ def build_entity_index(import_root: Path, coverage: dict[str, Any]) -> dict[str,
         "geometry_file_count": len(geometry),
         "animation_file_count": len(animation_files),
         "render_controller_file_count": len(render_controller_files),
+        "animation_controller_file_count": len(animation_controller_files),
         "component_frequency": dict(component_frequency.most_common()),
         "root_component_frequency": dict(root_component_frequency.most_common()),
         "component_group_frequency": dict(group_component_frequency.most_common()),
@@ -404,6 +408,7 @@ def build_entity_index(import_root: Path, coverage: dict[str, Any]) -> dict[str,
         "entities_with_events": entities_with_events,
         "animation_files": animation_files,
         "render_controller_files": render_controller_files,
+        "animation_controller_files": animation_controller_files,
         "entities": entities,
         "import_coverage": coverage,
     }
@@ -477,7 +482,7 @@ def main() -> int:
             key: index[key] for key in (
                 "source_entity_count", "entities_with_behavior", "entities_with_client_definition",
                 "entities_with_geometry", "entities_with_spawn_rules", "geometry_file_count",
-                "animation_file_count", "render_controller_file_count",
+                "animation_file_count", "render_controller_file_count", "animation_controller_file_count",
             )
         }
         summary["most_common_components"] = list(index["component_frequency"].items())[:25]

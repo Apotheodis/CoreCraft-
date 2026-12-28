@@ -136,6 +136,82 @@ def build_animation_index(resource_root: Path) -> dict[str, Path]:
     return index
 
 
+def build_animation_controller_index(resource_root: Path) -> dict[str, Path]:
+    """Map Bedrock animation-controller identifiers to their original JSON files."""
+    controller_root = resource_root / "animation_controllers"
+    index: dict[str, Path] = {}
+    if not controller_root.is_dir():
+        return index
+    for path in sorted(controller_root.rglob("*.json")):
+        try:
+            data = import_bedrock_pack.read_json(path)
+        except Exception:
+            continue
+        definitions = data.get("animation_controllers", {})
+        if not isinstance(definitions, dict):
+            continue
+        for identifier in definitions:
+            if isinstance(identifier, str):
+                # Keep the first deterministic source if a malformed pack duplicates an identifier.
+                index.setdefault(identifier, path)
+    return index
+
+
+def resolve_animation_controller_references(
+    references: Any,
+    controller_index: dict[str, Path],
+) -> tuple[dict[str, str], list[Path], list[dict[str, str]]]:
+    """Resolve controller identifiers only; never evaluate transition Molang expressions."""
+    if not isinstance(references, dict):
+        references = {}
+    aliases: dict[str, str] = {}
+    source_files: set[Path] = set()
+    missing: list[dict[str, str]] = []
+    for alias, raw_value in sorted(references.items(), key=lambda item: str(item[0])):
+        target = animation_reference(raw_value)
+        if target is None or not target.startswith("controller.animation."):
+            continue
+        if not isinstance(alias, str):
+            missing.append({
+                "alias": str(alias),
+                "reference": target,
+                "reason": "animation controller alias is not a string",
+            })
+            continue
+        source = controller_index.get(target)
+        if source is None:
+            missing.append({
+                "alias": alias,
+                "reference": target,
+                "reason": "animation controller definition not found",
+            })
+            continue
+        aliases[alias] = target
+        source_files.add(source)
+    return aliases, sorted(source_files), missing
+
+
+def export_animation_controller_files(
+    output: Path,
+    resource_root: Path,
+    source_files: set[Path],
+) -> dict[Path, str]:
+    """Normalize and export each referenced Bedrock controller file exactly once."""
+    controller_root = resource_root / "animation_controllers"
+    exported: dict[Path, str] = {}
+    for source_file in sorted(source_files):
+        relative = source_file.relative_to(controller_root)
+        resource_path = resource_slug(relative.as_posix()) + ".json"
+        destination = (
+            output / "assets" / "corecraft" / "animation_controllers"
+            / "bedrock" / resource_path
+        )
+        # Preserve all states and transition/Molang expressions as data only.
+        write_json(destination, import_bedrock_pack.read_json(source_file))
+        exported[source_file] = "corecraft:animation_controllers/bedrock/" + resource_path
+    return exported
+
+
 def script_animation_conditions(script_animate: Any) -> dict[str, str | None]:
     """Extract script aliases and their source expressions without evaluating Molang."""
     conditions: dict[str, str | None] = {}
@@ -241,6 +317,7 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
         catalog = json.loads((imported / "data" / "identifiers.json").read_text(encoding="utf-8"))
         geometry_index = build_geometry_index(resource_root)
         animation_index = build_animation_index(resource_root)
+        animation_controller_index = build_animation_controller_index(resource_root)
 
         candidates = []
         referenced_geometry: set[str] = set()
@@ -292,6 +369,15 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
             animation_aliases, animation_source_files, missing_animation_references, automatic_states = (
                 resolve_animation_references(description.get("animations", {}), animation_index, script_animate)
             )
+            animation_controller_aliases, animation_controller_source_files, missing_animation_controller_references = (
+                resolve_animation_controller_references(description.get("animations", {}), animation_controller_index)
+            )
+            resolved_controller_aliases = set(animation_controller_aliases)
+            missing_animation_references = [
+                item for item in missing_animation_references
+                if item.get("alias") not in resolved_controller_aliases
+                and not str(item.get("reference", "")).startswith("controller.animation.")
+            ]
             candidates.append({
                 "id": entity_id,
                 "geometry_id": geometry_id,
@@ -306,6 +392,9 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
                 "animation_references": description.get("animations", {}),
                 "animation_aliases": animation_aliases,
                 "animation_source_files": animation_source_files,
+                "animation_controller_aliases": animation_controller_aliases,
+                "animation_controller_source_files": animation_controller_source_files,
+                "missing_animation_controller_references": missing_animation_controller_references,
                 "missing_animation_references": missing_animation_references,
                 "automatic_states": automatic_states,
                 "script_animate": script_animate,
@@ -346,6 +435,17 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
                 exported_animation_resources[source_file] = (
                     "corecraft:animations/bedrock/" + animation_resource_path
                 )
+        animation_controller_source_files = {
+            source_file
+            for candidate in candidates
+            for source_file in candidate["animation_controller_source_files"]
+        }
+        exported_animation_controller_resources = export_animation_controller_files(
+            output,
+            resource_root,
+            animation_controller_source_files,
+        )
+        animation_controller_root = resource_root / "animation_controllers"
         for candidate in candidates:
             texture_slug = candidate["texture_slug"]
             relative_texture = f"assets/corecraft/textures/entity/bedrock/{texture_slug}.png"
@@ -372,6 +472,16 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
                     source_file.relative_to(animation_root).as_posix()
                     for source_file in candidate["animation_source_files"]
                 ],
+                "animation_controller_aliases": candidate["animation_controller_aliases"],
+                "animation_controller_files": [
+                    exported_animation_controller_resources[source_file]
+                    for source_file in candidate["animation_controller_source_files"]
+                ],
+                "animation_controller_source_files": [
+                    source_file.relative_to(animation_controller_root).as_posix()
+                    for source_file in candidate["animation_controller_source_files"]
+                ],
+                "missing_animation_controller_references": candidate["missing_animation_controller_references"],
                 "automatic_states": candidate["automatic_states"],
                 "script_animate": candidate["script_animate"],
                 "missing_animation_references": candidate["missing_animation_references"],
@@ -405,8 +515,12 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
             "exported_unique_png_textures": texture_files,
             "animation_identifiers_indexed": len(animation_index),
             "animation_files_exported": len(exported_animation_resources),
+            "animation_controller_identifiers_indexed": len(animation_controller_index),
+            "animation_controller_files_exported": len(exported_animation_controller_resources),
             "entity_animation_aliases_resolved": sum(len(item["animation_aliases"]) for item in candidates),
             "entity_animation_references_unresolved": sum(len(item["missing_animation_references"]) for item in candidates),
+            "entity_animation_controller_aliases_resolved": sum(len(item["animation_controller_aliases"]) for item in candidates),
+            "entity_animation_controller_references_unresolved": sum(len(item["missing_animation_controller_references"]) for item in candidates),
             "entities_with_automatic_idle": sum("idle" in item["automatic_states"] for item in candidates),
             "entities_with_automatic_walk": sum("walk" in item["automatic_states"] for item in candidates),
             "entities_with_automatic_death": sum("death" in item["automatic_states"] for item in candidates),
