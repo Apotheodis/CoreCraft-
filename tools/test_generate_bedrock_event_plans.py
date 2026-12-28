@@ -30,7 +30,7 @@ class BedrockEventPlanTests(unittest.TestCase):
     def test_build_plan_validates_schema_and_indexes_java_ids(self):
         plan = build_plan({"schema_version": 2, "entities": [{
             "bedrock_identifier": "cc:test", "java_id": "corecraft:test",
-            "event_data": {"spawn": {"set_property": {"test:ready": True}},
+            "event_data": {"spawn": {"set_property": {"test:ready": True}}},
             "component_group_data": {"adult": {"minecraft:scale": {"value": 1.0}}},
         }]})
         self.assertEqual(plan["event_count"], 1)
