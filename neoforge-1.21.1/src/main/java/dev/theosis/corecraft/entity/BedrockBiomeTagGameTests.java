@@ -88,7 +88,7 @@ public final class BedrockBiomeTagGameTests {
         helper.succeed();
     }
 
-    @PrefixGameTest(false)
+    @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockIsFamilyReadsRootAndActiveGroupFamilies(GameTestHelper helper) {
         java.util.Set<String> families = new java.util.LinkedHashSet<>();
