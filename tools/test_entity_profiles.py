@@ -100,10 +100,10 @@ class EntityProfileTest(unittest.TestCase):
     def test_every_generic_registration_has_a_source_profile(self):
         profiles = {**self.profile_data[0]["profiles"], **self.profile_data[0]["legacy_fallbacks"]}
         pattern = re.compile(r'CoreCraftEntity::new, CoreCraftEntityProfiles\.mobCategory\("([a-z0-9_]+)"\)')
-        expected_count = 236  # Web projectiles, Ender Bat and its projectile use dedicated runtime classes.
         for loader in LOADERS:
             path = ROOT / loader / ENTITY_REGISTRY_PATH
             source = path.read_text(encoding="utf-8")
+            expected_count = 236 - (8 if "CoreCraftBoat::new" in source else 0)
             ids = pattern.findall(source)
             self.assertEqual(len(ids), expected_count, f"{loader}: generic registration count")
             self.assertEqual(len(ids), len(set(ids)), f"{loader}: duplicate generic registration")
@@ -232,7 +232,7 @@ class EntityProfileTest(unittest.TestCase):
                 source,
                 f"{loader}: stale uniform entity dimensions/category remain",
             )
-            if loader == "forge-1.20.1":
+            if "CoreCraftBoat::new" in source:
                 boat_ids = (
                     "cactus_boat", "cactus_chest_boat", "end_spire_boat", "end_spire_chest_boat",
                     "palm_boat", "palm_chest_boat", "umbral_end_spire_boat", "umbral_end_spire_chest_boat",
