@@ -20,6 +20,10 @@ concurrency:
 permissions:
   contents: read
 
+concurrency:
+  group: corecraft-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   importer-tests:
     name: Bedrock importer tests
@@ -77,6 +81,7 @@ jobs:
 
   forge-build:
     name: Forge 1.20.1 build and self-tests
+    timeout-minutes: 45
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -101,6 +106,7 @@ jobs:
           cp forge-1.20.1/libs/*.jar run/mods/
       - name: Boot Forge client and load a single-player world
         uses: headlesshq/mc-runtime-test@5.1.0
+        timeout-minutes: 30
         with:
           mc: "1.20.1"
           modloader: forge
@@ -112,6 +118,7 @@ jobs:
 
   neoforge-build:
     name: NeoForge 1.21.1 build and self-tests
+    timeout-minutes: 45
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -136,6 +143,7 @@ jobs:
           cp neoforge-1.21.1/libs/*.jar run/mods/
       - name: Boot NeoForge client and load a single-player world
         uses: headlesshq/mc-runtime-test@5.1.0
+        timeout-minutes: 30
         with:
           mc: "1.21.1"
           modloader: neoforge
