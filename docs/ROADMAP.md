@@ -52,7 +52,7 @@
 ## Remaining work
 
 1. **Entity AI and state transitions**
-   - Expand the Bedrock event runtime with remaining predicate types (including equipment, biome-tag and component checks), additional safe `queue_command` adapters, and non-self trigger targets. The current runtime supports self-target integer/enum/boolean property filters, difficulty checks, nested filter groups, weighted randomization, add/remove component groups, typed properties, ordered sequences, bounded self-target triggers, and persistent `tag @s add/remove` operations.
+   - Expand the Bedrock event runtime with remaining predicate types (including biome-tag, component, and other-entity equipment checks), additional safe `queue_command` adapters, and non-self trigger targets. The current runtime supports self-target `has_equipment` checks in the `hand` domain, integer/enum/boolean property filters, difficulty checks, nested filter groups, weighted randomization, add/remove component groups, typed properties, ordered sequences, bounded self-target triggers, and persistent `tag @s add/remove` operations. Equipment checks match either Java hand; unsupported subjects, domains, and item identifiers fail closed.
    - Implement filter semantics only where the Java runtime adapter supports the source tests; preserve diagnostics for unsupported filters/actions.
    - Add dedicated AI for the remaining hostile, passive, utility and boss entities instead of relying on generic `PathfinderMob` fallback classes.
 2. **Projectile and vehicle parity**
