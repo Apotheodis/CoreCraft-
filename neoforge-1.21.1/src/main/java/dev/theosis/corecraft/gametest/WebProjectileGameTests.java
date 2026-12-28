@@ -202,4 +202,83 @@ public final class WebProjectileGameTests {
             "nested self-trigger must apply the source boolean property");
         helper.succeed();
     }
+
+    @GameTest(template = "empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockRandomizeSelectsOneWeightedBranch(GameTestHelper helper) {
+        var registration = EntityRegistry.GENERATED_BULK.stream()
+            .filter(entry -> "capybara".equals(entry.getId().getPath()))
+            .findFirst()
+            .orElseThrow();
+        CoreCraftEntity entity = helper.spawn(registration.get(), new Vec3(1.5D, 1.0D, 1.5D));
+
+        JsonElement rawRandomize = JsonParser.parseString("""
+            {
+              "randomize": [
+                {
+                  "weight": 0,
+                  "add": { "component_groups": ["corecraft:randomize_zero_weight"] }
+                },
+                {
+                  "add": { "component_groups": ["corecraft:randomize_default_weight"] }
+                }
+              ]
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult rawResult =
+            BedrockEntityEventRuntime.execute(entity, rawRandomize);
+        helper.assertTrue(rawResult.appliedOperations() == 1 && rawResult.unsupportedOperations() == 0,
+            "raw randomize must select exactly one positive branch and default missing weights to one");
+        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:randomize_zero_weight")
+                && entity.hasBedrockComponentGroup("corecraft:randomize_default_weight"),
+            "zero-weight branches must never execute and the default-weight branch must execute");
+
+        JsonElement compiledRandomize = JsonParser.parseString("""
+            {
+              "kind": "randomize",
+              "branches": [
+                {
+                  "weight": 0,
+                  "action": {
+                    "kind": "operation",
+                    "operation": "add",
+                    "payload": { "component_groups": ["corecraft:compiled_randomize_zero"] }
+                  }
+                },
+                {
+                  "weight": 3,
+                  "action": {
+                    "kind": "operation",
+                    "operation": "add",
+                    "payload": { "component_groups": ["corecraft:compiled_randomize_selected"] }
+                  }
+                }
+              ]
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult compiledResult =
+            BedrockEntityEventRuntime.execute(entity, compiledRandomize);
+        helper.assertTrue(compiledResult.appliedOperations() == 1 && compiledResult.unsupportedOperations() == 0,
+            "compiled randomize plans must select exactly one positive branch");
+        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:compiled_randomize_zero")
+                && entity.hasBedrockComponentGroup("corecraft:compiled_randomize_selected"),
+            "compiled randomize must preserve weighted branch selection");
+
+        JsonElement invalidRandomize = JsonParser.parseString("""
+            {
+              "randomize": [
+                {
+                  "weight": -1,
+                  "add": { "component_groups": ["corecraft:invalid_randomize_weight"] }
+                }
+              ]
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult invalidResult =
+            BedrockEntityEventRuntime.execute(entity, invalidRandomize);
+        helper.assertTrue(invalidResult.appliedOperations() == 0 && invalidResult.unsupportedOperations() == 1,
+            "negative randomize weights must be rejected");
+        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:invalid_randomize_weight"),
+            "invalid randomize branches must not apply effects");
+        helper.succeed();
+    }
 }
