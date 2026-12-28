@@ -113,7 +113,9 @@ public class CoreCraftEntity extends PathfinderMob {
      * event actions run. Runtime event values override these defaults.
      */
     private void initializeBedrockPropertyDefaults() {
-        for (String key : this.bedrockProperties.getAllKeys()) {
+        // CompoundTag#getAllKeys is a live view; snapshot it before removing
+        // previous runtime values during NBT restoration.
+        for (String key : Set.copyOf(this.bedrockProperties.getAllKeys())) {
             this.bedrockProperties.remove(key);
         }
 
