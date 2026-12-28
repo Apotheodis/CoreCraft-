@@ -245,7 +245,7 @@ public final class WebProjectileGameTests {
                   }
                 },
                 {
-                  "weight": 3,
+                  "weight": null,
                   "action": {
                     "kind": "operation",
                     "operation": "add",
@@ -258,7 +258,7 @@ public final class WebProjectileGameTests {
         BedrockEntityEventRuntime.ExecutionResult compiledResult =
             BedrockEntityEventRuntime.execute(entity, compiledRandomize);
         helper.assertTrue(compiledResult.appliedOperations() == 1 && compiledResult.unsupportedOperations() == 0,
-            "compiled randomize plans must select exactly one positive branch");
+            "compiled plans must treat a preserved null weight as the default weight of one");
         helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:compiled_randomize_zero")
                 && entity.hasBedrockComponentGroup("corecraft:compiled_randomize_selected"),
             "compiled randomize must preserve weighted branch selection");
