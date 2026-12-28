@@ -171,7 +171,7 @@ public final class BedrockEntityEventRuntime {
             JsonObject branch = branchElement.getAsJsonObject();
             JsonElement weightElement = branch.get("weight");
             double weight = 1.0D;
-            if (weightElement != null) {
+            if (weightElement != null && !weightElement.isJsonNull()) {
                 if (!weightElement.isJsonPrimitive()
                     || !weightElement.getAsJsonPrimitive().isNumber()) {
                     counter.unsupported++;
