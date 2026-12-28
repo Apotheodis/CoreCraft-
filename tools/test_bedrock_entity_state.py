@@ -91,6 +91,30 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn("absolute coordinates are rejected", source)
             self.assertIn("non-finite coordinate offsets are rejected", source)
 
+    def test_is_family_game_tests_cover_root_and_group_membership(self):
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        for loader in LOADERS:
+            source = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            self.assertIn("bedrockIsFamilyReadsRootAndActiveGroupFamilies", source)
+            self.assertIn("root and active-group type_family values are combined", source)
+            self.assertIn("is_family matches a root Bedrock type family", source)
+            self.assertIn("is_family matches a family contributed by an active group", source)
+            self.assertIn("malformed is_family values fail closed", source)
+
+    def test_is_family_runtime_uses_source_root_and_active_group_type_family(self):
+        registry_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRegistry.java")
+        entity_path = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        for loader in LOADERS:
+            registry = (ROOT / loader / registry_path).read_text(encoding="utf-8")
+            entity = (ROOT / loader / entity_path).read_text(encoding="utf-8")
+            runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            self.assertIn("getRootComponent(String javaEntityId, String componentId)", registry)
+            self.assertIn('getRootComponent(javaEntityId, "minecraft:type_family")', entity)
+            self.assertIn('components.getAsJsonObject().get("minecraft:type_family")', entity)
+            self.assertIn('if ("is_family".equals(test))', runtime)
+            self.assertIn('evaluateIsFamily(subjectCore.getBedrockFamilies(), filter.get("value"), operator)', runtime)
+
     def test_other_subject_game_tests_cover_context_and_fail_closed_cases(self):
         test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
         for loader in LOADERS:

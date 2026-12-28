@@ -117,6 +117,33 @@ public class CoreCraftEntity extends PathfinderMob {
             && getBedrockComponentIds().contains(componentId);
     }
 
+    /** Returns Bedrock type families declared by root components and active groups. */
+    public final Set<String> getBedrockFamilies() {
+        String javaEntityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
+        Set<String> families = new LinkedHashSet<>();
+        collectBedrockFamilies(families,
+            BedrockEntityEventRegistry.getRootComponent(javaEntityId, "minecraft:type_family"));
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(javaEntityId, groupId);
+            collectBedrockFamilies(families, group);
+        }
+        return Collections.unmodifiableSet(families);
+    }
+
+    static void collectBedrockFamilies(Set<String> families, JsonElement components) {
+        if (families == null || components == null || !components.isJsonObject()) return;
+        JsonElement typeFamily = components.getAsJsonObject().get("minecraft:type_family");
+        if (typeFamily == null || !typeFamily.isJsonObject()) return;
+        JsonElement values = typeFamily.getAsJsonObject().get("family");
+        if (values == null || !values.isJsonArray()) return;
+        for (JsonElement value : values.getAsJsonArray()) {
+            if (value != null && value.isJsonPrimitive()
+                && value.getAsJsonPrimitive().isString() && !value.getAsString().isBlank()) {
+                families.add(value.getAsString());
+            }
+        }
+    }
+
     /**
      * Reads Bedrock's implicit variant zero and then applies variant components
      * from active groups in their persisted insertion order. Malformed values

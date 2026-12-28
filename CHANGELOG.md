@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- Bedrock `is_family` event filters now read `minecraft:type_family` from entity root components and active component groups, combining declared family identifiers without guessing from Java entity types. Equality and negation are supported; malformed predicates fail closed on both loaders.
+
+### Added
 - Bedrock `queue_command` now supports a restricted `playsound` subset for the current entity, including explicit Bedrock-to-vanilla sound aliases, relative coordinates, and bounded volume/pitch. Selectors other than `@s`, absolute coordinates, malformed values, and unknown sound events remain unsupported.
 
 ### Added

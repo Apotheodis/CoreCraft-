@@ -39,6 +39,14 @@ public final class BedrockEntityEventRegistry {
         return components == null ? null : components.deepCopy();
     }
 
+    /** Returns a defensive copy of one source-defined root component payload. */
+    public static JsonElement getRootComponent(String javaEntityId, String componentId) {
+        if (javaEntityId == null || componentId == null) return null;
+        EntityPlan plan = PLANS.get(javaEntityId);
+        JsonElement component = plan == null ? null : plan.rootComponents().get(componentId);
+        return component == null ? null : component.deepCopy();
+    }
+
     /** Returns source-defined root component identifiers for an entity. */
     public static Set<String> getRootComponentKeys(String javaEntityId) {
         if (javaEntityId == null) return Set.of();
