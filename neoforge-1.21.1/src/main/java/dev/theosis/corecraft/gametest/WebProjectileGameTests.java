@@ -256,17 +256,31 @@ public final class WebProjectileGameTests {
         BlockPos position = entity.blockPosition();
         Holder<Biome> biome = helper.getLevel().registryAccess()
             .registryOrThrow(Registries.BIOME).getHolderOrThrow(biomeKey);
-        var chunk = helper.getLevel().getChunkAt(position);
-        LevelChunkSection section = chunk.getSection(helper.getLevel().getSectionIndex(position.getY()));
-        @SuppressWarnings("unchecked")
-        PalettedContainer<Holder<Biome>> biomes =
-            (PalettedContainer<Holder<Biome>>) section.getBiomes();
-        for (int x = 0; x < 4; x++) {
-            for (int y = 0; y < 4; y++) {
-                for (int z = 0; z < 4; z++) biomes.set(x, y, z, biome);
+        int chunkX = position.getX() >> 4;
+        int chunkZ = position.getZ() >> 4;
+        int sectionIndex = helper.getLevel().getSectionIndex(position.getY());
+        // BiomeManager samples neighboring quart positions around a block. Fill
+        // the current and negative-neighbor chunk/section so every sample near
+        // this test entity resolves to the same deterministic biome.
+        for (int xChunk = chunkX - 1; xChunk <= chunkX; xChunk++) {
+            for (int zChunk = chunkZ - 1; zChunk <= chunkZ; zChunk++) {
+                var chunk = helper.getLevel().getChunkAt(
+                    new BlockPos(xChunk << 4, position.getY(), zChunk << 4)
+                );
+                for (int ySection = sectionIndex - 1; ySection <= sectionIndex; ySection++) {
+                    LevelChunkSection section = chunk.getSection(ySection);
+                    @SuppressWarnings("unchecked")
+                    PalettedContainer<Holder<Biome>> biomes =
+                        (PalettedContainer<Holder<Biome>>) section.getBiomes();
+                    for (int x = 0; x < 4; x++) {
+                        for (int y = 0; y < 4; y++) {
+                            for (int z = 0; z < 4; z++) biomes.set(x, y, z, biome);
+                        }
+                    }
+                }
+                chunk.setUnsaved(true);
             }
         }
-        chunk.setUnsaved(true);
     }
 
     @GameTest(template = "empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
