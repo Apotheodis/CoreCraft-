@@ -123,7 +123,7 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn('if ("has_biome_tag".equals(test))', source)
         self.assertIn('evaluateHasBiomeTag(entity, filter.get("value"), operator)', source)
         self.assertIn('TagKey.create(Registries.BIOME, tagId)', source)
-        self.assertIn('entity.level().getBiome(entity.blockPosition()).is(biomeTag)', source)
+        self.assertIn('actualBiome.is(biomeTag)', source)
         self.assertIn('if ("has_equipment".equals(test))', source)
         self.assertIn('evaluateHasEquipment(entity, domain, filter.get("value"), operator)', source)
         self.assertIn('"cc".equals(itemId.getNamespace())', source)
@@ -143,6 +143,8 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn('"ocean"', source)
             self.assertIn('"unknown_tag"', source)
             self.assertIn('helper.succeed();', source)
+            template = ROOT / loader / "src/main/resources/data/corecraft/gameteststructures/bedrockbiometaggametests.empty.snbt"
+            self.assertTrue(template.exists(), f"{loader} must package the biome tag GameTest template")
 
     def test_bedrock_biome_tag_resources_are_present_and_loader_identical(self):
         tags = (
