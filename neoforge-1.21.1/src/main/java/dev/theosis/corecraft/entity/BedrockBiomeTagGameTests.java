@@ -662,4 +662,40 @@ public final class BedrockBiomeTagGameTests {
         helper.succeed();
     }
 
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockHasTargetFiltersResolveSelfAndOtherMobs(GameTestHelper helper) {
+        var caller = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE,
+            new Vec3(1.5D, 1.0D, 1.5D));
+        var target = helper.spawn(net.minecraft.world.entity.EntityType.SKELETON,
+            new Vec3(3.5D, 1.0D, 1.5D));
+        var unassigned = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE,
+            new Vec3(5.5D, 1.0D, 1.5D));
+        caller.setTarget(target);
+        target.setTarget(caller);
+
+        var selfHasTarget = BedrockEntityEventRuntime.evaluateFilterLeaf(caller, null,
+            JsonParser.parseString("{\"test\":\"has_target\",\"value\":true}").getAsJsonObject());
+        helper.assertTrue(selfHasTarget.supported() && selfHasTarget.matches(),
+            "has_target detects the selected Mob's current target");
+
+        var otherHasTarget = BedrockEntityEventRuntime.evaluateFilterLeaf(caller, target,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"has_target\"}").getAsJsonObject());
+        helper.assertTrue(otherHasTarget.supported() && otherHasTarget.matches(),
+            "has_target defaults to true and evaluates the supplied other Mob");
+
+        var noTarget = BedrockEntityEventRuntime.evaluateFilterLeaf(unassigned, null,
+            JsonParser.parseString("{\"test\":\"has_target\",\"value\":false}").getAsJsonObject());
+        helper.assertTrue(noTarget.supported() && noTarget.matches(),
+            "has_target false matches a Mob without a current target");
+
+        var nonMob = helper.spawn(net.minecraft.world.entity.EntityType.ITEM,
+            new Vec3(7.5D, 1.0D, 1.5D));
+        var unsupported = BedrockEntityEventRuntime.evaluateFilterLeaf(caller, nonMob,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"has_target\",\"value\":true}").getAsJsonObject());
+        helper.assertTrue(!unsupported.supported() && !unsupported.matches(),
+            "has_target fails closed for subjects that are not Mobs");
+        helper.succeed();
+    }
+
 }
