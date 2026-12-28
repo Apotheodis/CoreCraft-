@@ -132,6 +132,10 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn('entity.getItemBySlot(EquipmentSlot.OFFHAND)', source)
         self.assertIn("evaluateFilterGroup", source)
         self.assertIn('!"self".equals(subject.getAsString())', source)
+        self.assertIn('if ("has_component_group".equals(test))', source)
+        self.assertIn('evaluateHasComponentGroup(entity.getBedrockComponentGroups(), filter.get("value"), operator)', source)
+        self.assertIn('activeGroups.contains(expectedValue.getAsString())', source)
+        self.assertIn('case "!="', source)
 
 
     def test_bedrock_biome_tag_game_tests_cover_membership_and_fail_closed_cases(self):
