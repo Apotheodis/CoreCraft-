@@ -18,6 +18,39 @@ public final class BedrockBiomeTagGameTests {
 
     @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockOtherSubjectUsesCallerEntityAndFailsClosedWhenMissing(GameTestHelper helper) {
+        var other = net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel());
+        helper.assertTrue(other != null, "other-subject test entity must be created");
+        if (other == null) {
+            helper.succeed();
+            return;
+        }
+
+        var otherTargetDistance = BedrockEntityEventRuntime.evaluateFilterLeaf(
+            null, other,
+            JsonParser.parseString("{\"test\":\"target_distance\",\"subject\":\"other\",\"value\":5}").getAsJsonObject()
+        );
+        helper.assertTrue(otherTargetDistance.supported() && !otherTargetDistance.matches(),
+            "target_distance with subject other evaluates the supplied Mob and its missing target");
+
+        var missingOther = BedrockEntityEventRuntime.evaluateFilterLeaf(
+            null, null,
+            JsonParser.parseString("{\"test\":\"target_distance\",\"subject\":\"other\",\"value\":5}").getAsJsonObject()
+        );
+        helper.assertTrue(!missingOther.supported() && !missingOther.matches(),
+            "subject other without a caller-supplied entity fails closed");
+
+        var unsupportedSubject = BedrockEntityEventRuntime.evaluateFilterLeaf(
+            null, other,
+            JsonParser.parseString("{\"test\":\"target_distance\",\"subject\":\"parent\",\"value\":5}").getAsJsonObject()
+        );
+        helper.assertTrue(!unsupportedSubject.supported() && !unsupportedSubject.matches(),
+            "unresolved Bedrock subjects fail closed rather than aliasing self or other");
+        helper.succeed();
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockTargetDistanceFilterChecksComparisonAndMissingTarget(GameTestHelper helper) {
         var nearEnough = BedrockEntityEventRuntime.evaluateTargetDistance(
             3.5, JsonParser.parseString("6"), "<="
