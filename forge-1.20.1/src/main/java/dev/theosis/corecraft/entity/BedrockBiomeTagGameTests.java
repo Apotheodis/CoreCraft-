@@ -18,6 +18,37 @@ public final class BedrockBiomeTagGameTests {
 
     @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockQueuedPlaySoundResolvesKnownSoundsAndRelativeCoordinates(GameTestHelper helper) {
+        var itemBreak = BedrockEntityEventRuntime.resolveBedrockSoundId("random.break");
+        helper.assertTrue(itemBreak != null
+                && "minecraft:entity.item.break".equals(itemBreak.toString()),
+            "Bedrock random.break maps to the vanilla item-break sound");
+
+        var villagerYes = BedrockEntityEventRuntime.resolveBedrockSoundId("mob.villager.yes");
+        helper.assertTrue(villagerYes != null
+                && "minecraft:entity.villager.yes".equals(villagerYes.toString()),
+            "Bedrock villager yes maps to the vanilla villager sound");
+
+        var shieldBlock = BedrockEntityEventRuntime.resolveBedrockSoundId("item.shield.block");
+        helper.assertTrue(shieldBlock != null
+                && "minecraft:item.shield.block".equals(shieldBlock.toString()),
+            "Bedrock shield block maps to the vanilla shield sound");
+
+        helper.assertTrue(BedrockEntityEventRuntime.resolveBedrockSoundId("") == null,
+            "blank sound identifiers are rejected");
+        helper.assertTrue(BedrockEntityEventRuntime.parseRelativeCoordinate("~", 12.5D) == 12.5D,
+            "an unchanged relative coordinate resolves to the entity origin");
+        helper.assertTrue(BedrockEntityEventRuntime.parseRelativeCoordinate("~-2.25", 12.5D) == 10.25D,
+            "relative sound coordinates apply finite offsets");
+        helper.assertTrue(BedrockEntityEventRuntime.parseRelativeCoordinate("12", 12.5D) == null,
+            "absolute coordinates are rejected by the safe playsound adapter");
+        helper.assertTrue(BedrockEntityEventRuntime.parseRelativeCoordinate("~NaN", 12.5D) == null,
+            "non-finite coordinate offsets are rejected");
+        helper.succeed();
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockTargetDistanceFilterChecksComparisonAndMissingTarget(GameTestHelper helper) {
         var nearEnough = BedrockEntityEventRuntime.evaluateTargetDistance(
             3.5, JsonParser.parseString("6"), "<="
