@@ -164,6 +164,24 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn("refreshBedrockComponentAttributes();\n    }", source)
         self.assertEqual(self.sources[0], self.sources[1])
 
+    def test_bedrock_variant_game_tests_cover_root_and_active_group_overrides(self):
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        for loader in LOADERS:
+            source = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            self.assertIn("bedrockVariantReadsRootThenActiveGroupOverrides", source)
+            self.assertIn("root minecraft:variant is used", source)
+            self.assertIn("active group minecraft:variant overrides the root variant", source)
+            self.assertIn("malformed root variant values fail closed", source)
+
+    def test_bedrock_variant_runtime_reads_root_component_before_active_groups(self):
+        entity_path = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
+        for loader in LOADERS:
+            source = (ROOT / loader / entity_path).read_text(encoding="utf-8")
+            self.assertIn('getRootComponent(entityId, "minecraft:variant")', source)
+            self.assertIn('resolveBedrockVariant(rootVariant, activeGroupComponents)', source)
+            self.assertIn('return resolveBedrockVariant(null, activeGroupComponents);', source)
+            self.assertIn('Integer variant = rootVariant == null ? 0 : readBedrockVariant(rootVariant);', source)
+
     def test_is_variant_reads_active_component_group_values(self):
         registry_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRegistry.java")
         entity_path = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
