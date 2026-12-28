@@ -115,6 +115,32 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn('if ("is_family".equals(test))', runtime)
             self.assertIn('evaluateIsFamily(subjectCore.getBedrockFamilies(), filter.get("value"), operator)', runtime)
 
+    def test_boolean_entity_state_game_tests_cover_comparisons_and_type_mismatch(self):
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        for loader in LOADERS:
+            source = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            self.assertIn("bedrockBooleanEntityStateFiltersCompareAndFailClosed", source)
+            self.assertIn("boolean entity-state equality matches true", source)
+            self.assertIn("string values are not coerced into boolean predicates", source)
+            self.assertIn("entity-type-incompatible state filters fail closed", source)
+            self.assertIn("boolean entity-state filters evaluate the supplied other entity", source)
+
+    def test_boolean_entity_state_filter_names_are_mapped_to_safe_entity_apis(self):
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        for loader in LOADERS:
+            source = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            self.assertIn("isBooleanEntityStateFilter(test)", source)
+            self.assertIn("readBooleanEntityState(test, filterSubject)", source)
+            for name in (
+                "is_alive", "is_baby", "is_daytime", "is_in_water", "is_leashed",
+                "is_moving", "is_on_ground", "is_riding", "is_sleeping",
+                "is_sneaking", "is_sprinting", "is_tamed", "is_wet",
+            ):
+                self.assertIn(f'"{name}"', source)
+            self.assertIn("instanceof AgeableMob", source)
+            self.assertIn("instanceof TamableAnimal", source)
+            self.assertIn("instanceof LivingEntity", source)
+
     def test_other_subject_game_tests_cover_context_and_fail_closed_cases(self):
         test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
         for loader in LOADERS:
