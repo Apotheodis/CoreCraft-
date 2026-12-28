@@ -4,6 +4,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.ByteTag;
@@ -21,6 +23,8 @@ public final class BedrockEntityEventRuntime {
     public record ExecutionResult(int appliedOperations, int unsupportedOperations) {
         public boolean fullySupported() { return this.unsupportedOperations == 0; }
     }
+
+    private record WeightedAction(double weight, JsonElement action) {}
 
     private static final class Counter {
         private int applied;
@@ -72,7 +76,8 @@ public final class BedrockEntityEventRuntime {
                     else executeOperation(entity, operation.getAsString(), payload, counter, triggerDepth);
                 }
                 // A filtered or randomized action must never execute without its evaluator.
-                case "conditional", "randomize", "literal" -> counter.unsupported++;
+                case "randomize" -> executeRandomize(entity, object, counter, triggerDepth);
+                case "conditional", "literal" -> counter.unsupported++;
                 default -> counter.unsupported++;
             }
             return;
@@ -117,6 +122,7 @@ public final class BedrockEntityEventRuntime {
         switch (operation) {
             case "sequence" -> executeNode(entity, payload, counter, triggerDepth);
             case "trigger" -> applyTrigger(entity, payload, counter, triggerDepth);
+            case "randomize" -> executeRandomize(entity, payload, counter, triggerDepth);
             case "add" -> applyGroups(entity, payload, true, counter);
             case "remove" -> applyGroups(entity, payload, false, counter);
             case "set_property" -> applyProperties(entity, payload, counter);
@@ -129,6 +135,120 @@ public final class BedrockEntityEventRuntime {
      * use Bedrock's implicit self target; object payloads are accepted only when
      * their explicit target is "self". Unsupported targets are never redirected.
      */
+    /**
+     * Selects exactly one randomize branch using source weights. A missing
+     * weight defaults to 1.0. Zero-weight branches are never selected.
+     * Supports both raw Bedrock arrays and the compiled lossless plan IR.
+     */
+    private static void executeRandomize(CoreCraftEntity entity, JsonElement payload,
+                                         Counter counter, int triggerDepth) {
+        JsonArray branchArray;
+        boolean compiledBranches = false;
+        if (payload != null && payload.isJsonArray()) {
+            branchArray = payload.getAsJsonArray();
+        } else if (payload != null && payload.isJsonObject()
+            && payload.getAsJsonObject().has("branches")
+            && payload.getAsJsonObject().get("branches").isJsonArray()) {
+            branchArray = payload.getAsJsonObject().getAsJsonArray("branches");
+            compiledBranches = true;
+        } else {
+            counter.unsupported++;
+            return;
+        }
+
+        if (branchArray.isEmpty()) {
+            counter.unsupported++;
+            return;
+        }
+
+        List<WeightedAction> choices = new ArrayList<>(branchArray.size());
+        double maxWeight = 0.0D;
+        for (JsonElement branchElement : branchArray) {
+            if (branchElement == null || !branchElement.isJsonObject()) {
+                counter.unsupported++;
+                return;
+            }
+            JsonObject branch = branchElement.getAsJsonObject();
+            JsonElement weightElement = branch.get("weight");
+            double weight = 1.0D;
+            if (weightElement != null) {
+                if (!weightElement.isJsonPrimitive()
+                    || !weightElement.getAsJsonPrimitive().isNumber()) {
+                    counter.unsupported++;
+                    return;
+                }
+                weight = weightElement.getAsDouble();
+            }
+            if (!Double.isFinite(weight) || weight < 0.0D) {
+                counter.unsupported++;
+                return;
+            }
+
+            JsonElement action;
+            if (compiledBranches) {
+                action = branch.get("action");
+                if (action == null) {
+                    counter.unsupported++;
+                    return;
+                }
+            } else {
+                JsonObject rawAction = new JsonObject();
+                for (Map.Entry<String, JsonElement> entry : branch.entrySet()) {
+                    if (!"weight".equals(entry.getKey())) {
+                        rawAction.add(entry.getKey(), entry.getValue().deepCopy());
+                    }
+                }
+                action = rawAction;
+            }
+
+            choices.add(new WeightedAction(weight, action));
+            if (weight > maxWeight) maxWeight = weight;
+        }
+
+        if (maxWeight <= 0.0D) {
+            counter.unsupported++;
+            return;
+        }
+
+        // Scale before summing to avoid overflowing if a future source pack
+        // contains extremely large but finite weights.
+        double totalWeight = 0.0D;
+        for (WeightedAction choice : choices) {
+            totalWeight += choice.weight() / maxWeight;
+        }
+        if (!(totalWeight > 0.0D) || !Double.isFinite(totalWeight)) {
+            counter.unsupported++;
+            return;
+        }
+
+        double selection = entity.getRandom().nextDouble() * totalWeight;
+        WeightedAction selected = null;
+        for (WeightedAction choice : choices) {
+            double scaledWeight = choice.weight() / maxWeight;
+            if (selection < scaledWeight) {
+                selected = choice;
+                break;
+            }
+            selection -= scaledWeight;
+        }
+        if (selected == null) {
+            // Floating-point rounding at the upper bound: choose the last
+            // positive-weight branch, never a zero-weight branch.
+            for (int index = choices.size() - 1; index >= 0; index--) {
+                if (choices.get(index).weight() > 0.0D) {
+                    selected = choices.get(index);
+                    break;
+                }
+            }
+        }
+        if (selected == null) {
+            counter.unsupported++;
+            return;
+        }
+
+        executeNode(entity, selected.action(), counter, triggerDepth);
+    }
+
     private static void applyTrigger(CoreCraftEntity entity, JsonElement payload,
                                      Counter counter, int triggerDepth) {
         if (triggerDepth >= MAX_TRIGGER_DEPTH) {
