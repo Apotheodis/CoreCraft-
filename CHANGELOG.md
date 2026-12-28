@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- Bedrock `has_component` event filters now inspect root components and components contributed by active component groups on Forge 1.20.1 and NeoForge 1.21.1. Malformed inputs and unsupported filter operators fail closed.
+
+### Added
 - Bedrock event filters now evaluate `target_distance` against a mob's current target using numeric comparison operators. Entities without a target and malformed predicates fail closed on Forge 1.20.1 and NeoForge 1.21.1.
 
 ### Added
