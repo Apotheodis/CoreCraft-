@@ -329,9 +329,6 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn("generateBedrockEventPlans", gradle)
             self.assertIn("generate_bedrock_event_plans.py", gradle)
 
-if __name__ == "__main__":
-    unittest.main()
-
     def test_has_equipment_domains_and_other_subject_biome_filters(self):
         runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
         test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
@@ -351,3 +348,5 @@ if __name__ == "__main__":
             self.assertIn("has_biome_tag subject other resolves the supplied entity's actual biome", tests)
         self.assertEqual(runtimes[0], runtimes[1])
 
+if __name__ == "__main__":
+    unittest.main()
