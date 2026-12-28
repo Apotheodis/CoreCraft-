@@ -1,11 +1,12 @@
 name: Core Craft CI
 
 on:
+  # Feature/fix branches are validated by their pull_request event. Keeping
+  # branch pushes out of this workflow avoids duplicate push + PR runs racing
+  # inside the same concurrency group. Direct main pushes still build.
   push:
     branches:
       - main
-      - "fix/**"
-      - "feat/**"
   pull_request:
     branches:
       - main
