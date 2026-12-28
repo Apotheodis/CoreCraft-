@@ -420,71 +420,71 @@ public final class BedrockBiomeTagGameTests {
             new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_LEGGINGS));
 
         var defaultAny = BedrockEntityEventRuntime.evaluateFilterLeaf(null, other,
-            JsonParser.parseString("{\\"test\\":\\"has_equipment\\",\\"subject\\":\\"other\\",\\"value\\":\\"minecraft:iron_sword\\"}").getAsJsonObject());
+            JsonParser.parseString("{\"test\":\"has_equipment\",\"subject\":\"other\",\"value\":\"minecraft:iron_sword\"}").getAsJsonObject());
         helper.assertTrue(defaultAny.supported() && defaultAny.matches(),
             "omitted has_equipment domain defaults to any for subject other");
 
         var hand = BedrockEntityEventRuntime.evaluateFilterLeaf(null, other,
-            JsonParser.parseString("{\\"test\\":\\"has_equipment\\",\\"subject\\":\\"other\\",\\"domain\\":\\"hand\\",\\"value\\":\\"minecraft:iron_sword\\"}").getAsJsonObject());
+            JsonParser.parseString("{\"test\":\"has_equipment\",\"subject\":\"other\",\"domain\":\"hand\",\"value\":\"minecraft:iron_sword\"}").getAsJsonObject());
         helper.assertTrue(hand.supported() && hand.matches(),
             "has_equipment hand checks both hand slots on subject other");
 
         var mainHand = BedrockEntityEventRuntime.evaluateFilterLeaf(null, other,
-            JsonParser.parseString("{\\"test\\":\\"has_equipment\\",\\"subject\\":\\"other\\",\\"domain\\":\\"main_hand\\",\\"value\\":\\"minecraft:iron_sword\\"}").getAsJsonObject());
+            JsonParser.parseString("{\"test\":\"has_equipment\",\"subject\":\"other\",\"domain\":\"main_hand\",\"value\":\"minecraft:iron_sword\"}").getAsJsonObject());
         helper.assertTrue(mainHand.supported() && mainHand.matches(),
             "has_equipment main_hand checks only the main hand");
 
         var armor = BedrockEntityEventRuntime.evaluateFilterLeaf(null, other,
-            JsonParser.parseString("{\\"test\\":\\"has_equipment\\",\\"subject\\":\\"other\\",\\"domain\\":\\"armor\\",\\"value\\":\\"minecraft:diamond_chestplate\\"}").getAsJsonObject());
+            JsonParser.parseString("{\"test\":\"has_equipment\",\"subject\":\"other\",\"domain\":\"armor\",\"value\":\"minecraft:diamond_chestplate\"}").getAsJsonObject());
         helper.assertTrue(armor.supported() && armor.matches(),
             "has_equipment armor checks armor slots");
 
         var torso = BedrockEntityEventRuntime.evaluateFilterLeaf(null, other,
-            JsonParser.parseString("{\\"test\\":\\"has_equipment\\",\\"subject\\":\\"other\\",\\"domain\\":\\"torso\\",\\"value\\":\\"minecraft:diamond_chestplate\\"}").getAsJsonObject());
+            JsonParser.parseString("{\"test\":\"has_equipment\",\"subject\":\"other\",\"domain\":\"torso\",\"value\":\"minecraft:diamond_chestplate\"}").getAsJsonObject());
         helper.assertTrue(torso.supported() && torso.matches(),
             "has_equipment torso maps to the chest slot");
 
         var feet = BedrockEntityEventRuntime.evaluateFilterLeaf(null, other,
-            JsonParser.parseString("{\\"test\\":\\"has_equipment\\",\\"subject\\":\\"other\\",\\"domain\\":\\"feet\\",\\"value\\":\\"minecraft:iron_boots\\"}").getAsJsonObject());
+            JsonParser.parseString("{\"test\":\"has_equipment\",\"subject\":\"other\",\"domain\":\"feet\",\"value\":\"minecraft:iron_boots\"}").getAsJsonObject());
         helper.assertTrue(feet.supported() && feet.matches(),
             "has_equipment feet maps to the feet slot");
 
         var head = BedrockEntityEventRuntime.evaluateFilterLeaf(null, other,
-            JsonParser.parseString("{\\"test\\":\\"has_equipment\\",\\"subject\\":\\"other\\",\\"domain\\":\\"head\\",\\"value\\":\\"minecraft:diamond_helmet\\"}").getAsJsonObject());
+            JsonParser.parseString("{\"test\":\"has_equipment\",\"subject\":\"other\",\"domain\":\"head\",\"value\":\"minecraft:diamond_helmet\"}").getAsJsonObject());
         helper.assertTrue(head.supported() && head.matches(),
             "has_equipment head maps to the head slot");
 
         var leg = BedrockEntityEventRuntime.evaluateFilterLeaf(null, other,
-            JsonParser.parseString("{\\"test\\":\\"has_equipment\\",\\"subject\\":\\"other\\",\\"domain\\":\\"leg\\",\\"value\\":\\"minecraft:diamond_leggings\\"}").getAsJsonObject());
+            JsonParser.parseString("{\"test\":\"has_equipment\",\"subject\":\"other\",\"domain\":\"leg\",\"value\":\"minecraft:diamond_leggings\"}").getAsJsonObject());
         helper.assertTrue(leg.supported() && leg.matches(),
             "has_equipment leg maps to the legs slot");
 
         var notEquipped = BedrockEntityEventRuntime.evaluateFilterLeaf(null, other,
-            JsonParser.parseString("{\\"test\\":\\"has_equipment\\",\\"subject\\":\\"other\\",\\"domain\\":\\"hand\\",\\"value\\":\\"minecraft:diamond_sword\\",\\"operator\\":\\"not\\"}").getAsJsonObject());
+            JsonParser.parseString("{\"test\":\"has_equipment\",\"subject\":\"other\",\"domain\":\"hand\",\"value\":\"minecraft:diamond_sword\",\"operator\":\"not\"}").getAsJsonObject());
         helper.assertTrue(notEquipped.supported() && notEquipped.matches(),
             "has_equipment not operator negates a known item check");
 
         var unsupportedDomain = BedrockEntityEventRuntime.evaluateFilterLeaf(null, other,
-            JsonParser.parseString("{\\"test\\":\\"has_equipment\\",\\"subject\\":\\"other\\",\\"domain\\":\\"inventory\\",\\"value\\":\\"minecraft:iron_sword\\"}").getAsJsonObject());
+            JsonParser.parseString("{\"test\":\"has_equipment\",\"subject\":\"other\",\"domain\":\"inventory\",\"value\":\"minecraft:iron_sword\"}").getAsJsonObject());
         helper.assertTrue(!unsupportedDomain.supported() && !unsupportedDomain.matches(),
             "unsupported inventory domain fails closed");
 
         var missingOther = BedrockEntityEventRuntime.evaluateFilterLeaf(null, null,
-            JsonParser.parseString("{\\"test\\":\\"has_equipment\\",\\"subject\\":\\"other\\",\\"domain\\":\\"hand\\",\\"value\\":\\"minecraft:iron_sword\\"}").getAsJsonObject());
+            JsonParser.parseString("{\"test\":\"has_equipment\",\"subject\":\"other\",\"domain\":\"hand\",\"value\":\"minecraft:iron_sword\"}").getAsJsonObject());
         helper.assertTrue(!missingOther.supported() && !missingOther.matches(),
             "has_equipment with absent other entity fails closed");
 
         var actualBiome = helper.getLevel().getBiome(other.blockPosition());
         var expectedBiome = BedrockEntityEventRuntime.evaluateHasBiomeTag(
-            actualBiome, JsonParser.parseString("\\"desert\\""), "=="
+            actualBiome, JsonParser.parseString("\"desert\""), "=="
         );
         var otherBiome = BedrockEntityEventRuntime.evaluateFilterLeaf(null, other,
-            JsonParser.parseString("{\\"test\\":\\"has_biome_tag\\",\\"subject\\":\\"other\\",\\"value\\":\\"desert\\"}").getAsJsonObject());
+            JsonParser.parseString("{\"test\":\"has_biome_tag\",\"subject\":\"other\",\"value\":\"desert\"}").getAsJsonObject());
         helper.assertTrue(otherBiome.supported() && otherBiome.matches() == expectedBiome.matches(),
             "has_biome_tag subject other resolves the supplied entity's actual biome");
 
         var unknownBiome = BedrockEntityEventRuntime.evaluateFilterLeaf(null, other,
-            JsonParser.parseString("{\\"test\\":\\"has_biome_tag\\",\\"subject\\":\\"other\\",\\"value\\":\\"not_a_bedrock_biome_tag\\"}").getAsJsonObject());
+            JsonParser.parseString("{\"test\":\"has_biome_tag\",\"subject\":\"other\",\"value\":\"not_a_bedrock_biome_tag\"}").getAsJsonObject());
         helper.assertTrue(!unknownBiome.supported() && !unknownBiome.matches(),
             "unknown other-subject biome tags fail closed");
         helper.succeed();
