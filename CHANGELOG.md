@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- Bedrock `is_family` event filters now read `minecraft:type_family` from entity root components and active component groups, combining declared family identifiers without guessing from Java entity types. Equality and negation are supported; malformed predicates fail closed on both loaders.
+
+### Added
 - Bedrock `has_component` event filters now inspect root components and components contributed by active component groups on Forge 1.20.1 and NeoForge 1.21.1. Malformed inputs and unsupported filter operators fail closed.
 
 ### Added
