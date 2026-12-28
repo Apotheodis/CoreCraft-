@@ -409,5 +409,20 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn('if (variant == null) return null;', source)
 
 
+    def test_has_target_filter_uses_live_mob_target_and_fails_closed(self):
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        runtimes = []
+        for loader in LOADERS:
+            runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            tests = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            runtimes.append(runtime)
+            self.assertIn('if ("has_target".equals(test))', runtime)
+            self.assertIn("subjectMob.getTarget() != null", runtime)
+            self.assertIn("has_target defaults to true", runtime)
+            self.assertIn("bedrockHasTargetFiltersResolveSelfAndOtherMobs", tests)
+            self.assertIn("has_target fails closed for subjects that are not Mobs", tests)
+        self.assertEqual(runtimes[0], runtimes[1])
+
 if __name__ == "__main__":
     unittest.main()
