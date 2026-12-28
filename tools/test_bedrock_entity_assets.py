@@ -35,6 +35,45 @@ class BedrockEntityAssetExportTests(unittest.TestCase):
         self.assertEqual(exporter.resource_reference({"default": "textures/entity/test"}), "textures/entity/test")
         self.assertIsNone(exporter.resource_reference(None))
 
+    def test_variant_entries_and_geometry_variant_resolution_are_deterministic(self):
+        self.assertEqual(
+            list(exporter.variant_entries({"z": "geometry.cc.z", "default": "geometry.cc.base", "a": "geometry.cc.a"})),
+            ["a", "default", "z"],
+        )
+        geometry_index = {
+            "geometry.cc.base": ({"description": {"identifier": "geometry.cc.base"}}, "1.12.0"),
+            "geometry.cc.adult": ({"description": {"identifier": "geometry.cc.adult"}}, "1.12.0"),
+        }
+        resolved, missing = exporter.resolve_geometry_variants(
+            {"default": "geometry.cc.base", "adult": "geometry.cc.adult", "baby": "geometry.cc.missing"},
+            geometry_index,
+        )
+        self.assertEqual(set(resolved), {"default", "adult"})
+        self.assertEqual(resolved["adult"]["reference"], "geometry.cc.adult")
+        self.assertEqual(len(missing), 1)
+        self.assertEqual(missing[0]["variant"], "baby")
+        self.assertEqual(missing[0]["reason"], "model JSON not found")
+
+    def test_texture_variant_resolution_validates_each_png_independently(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            textures = root / "textures" / "entity"
+            textures.mkdir(parents=True)
+            valid = textures / "adult.png"
+            valid.write_bytes(
+                b"\\x89PNG\\r\\n\\x1a\\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", 64, 64)
+            )
+            invalid = textures / "baby.png"
+            invalid.write_bytes(b"not a png file")
+            resolved, missing = exporter.resolve_texture_variants(
+                {"adult": "textures/entity/adult", "baby": "textures/entity/baby", "missing": "textures/entity/nope"},
+                root,
+            )
+            self.assertEqual(set(resolved), {"adult"})
+            self.assertEqual(resolved["adult"]["reference"], "textures/entity/adult")
+            self.assertEqual(len(missing), 2)
+            self.assertEqual({entry["variant"] for entry in missing}, {"baby", "missing"})
+
     def test_geometry_index_reads_multiple_models_and_keeps_geometry_payload(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "resource_pack"
