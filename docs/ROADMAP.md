@@ -49,6 +49,8 @@
 - Normal, Fire and Ice web projectiles use a shared dedicated runtime with source launch/gravity/angle settings, entity-hit removal and block-hit embedding with the configured shake interval; original per-variant textures and shared animations are retained.
 - Runtime Bedrock event adapters now persist component-group membership and typed entity properties, execute ordered sequences, dispatch bounded self-target `trigger` actions, and select exactly one `randomize` branch using source weights (including the documented default weight of 1.0) on both loaders. Self-target `int_property`, `enum_property`, `bool_property`, and `is_difficulty` filters now evaluate with nested `all_of`/`any_of`/`none_of` groups; unsupported predicates and subjects still fail closed. The safe `queue_command` subset `tag @s add/remove` maps to persistent Java entity tags; other command forms and trigger targets other than `self` remain explicitly unsupported. The dedicated `soul_spirit` hover-AI slice remains in progress.
 
+- Bedrock `has_target` filters now resolve the selected Mob's live target, including the source default value and explicit `other` subject.
+
 ## Remaining work
 
 1. **Entity AI and state transitions**
