@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Bedrock `is_variant` now reads the entity's root `minecraft:variant` component before applying active component-group overrides, preserving the implicit zero default and rejecting malformed source values.
+
 ### Added
 - Bedrock event filters now support boolean entity-state predicates for alive, baby, daytime, water/wet, leashed, moving, on-ground, riding, sleeping, sneaking, sprinting, and tamed states. Predicates use the selected self/other entity, enforce compatible entity types, and reject malformed booleans/operators.
 
