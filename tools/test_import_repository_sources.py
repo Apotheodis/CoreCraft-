@@ -80,11 +80,13 @@ class EntityBehaviorAuditTests(unittest.TestCase):
 
     def test_behavior_payloads_handles_absent_or_malformed_sections(self):
         result = source_audit.behavior_payloads({
+            "description": {"properties": ["not-an-object"]},
             "components": [],
             "component_groups": None,
             "events": "not-an-object",
         })
         self.assertEqual(result["root_components"], {})
+        self.assertEqual(result["entity_property_definitions"], {})
         self.assertEqual(result["component_group_keys"], {})
         self.assertEqual(result["component_group_components"], {})
         self.assertEqual(result["events"], {})
