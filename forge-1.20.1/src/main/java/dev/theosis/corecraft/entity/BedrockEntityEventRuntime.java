@@ -22,10 +22,12 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.sounds.SoundSource;
@@ -258,6 +260,11 @@ public final class BedrockEntityEventRuntime {
             operator = operatorValue.getAsString();
         }
 
+        if (isBooleanEntityStateFilter(test)) {
+            if (filter.has("domain")) return new FilterResult(false, false);
+            return evaluateBooleanFilter(readBooleanEntityState(test, filterSubject), filter.get("value"), operator);
+        }
+
         if ("target_distance".equals(test)) {
             if (filter.has("domain")) return new FilterResult(false, false);
             if (subjectMob == null) return new FilterResult(false, false);
@@ -381,6 +388,47 @@ public final class BedrockEntityEventRuntime {
         return switch (operator) {
             case "==" -> new FilterResult(true, actualVariant == expectedVariant);
             case "!=" -> new FilterResult(true, actualVariant != expectedVariant);
+            default -> new FilterResult(false, false);
+        };
+    }
+
+    private static boolean isBooleanEntityStateFilter(String test) {
+        return switch (test) {
+            case "is_alive", "is_baby", "is_daytime", "is_in_water", "is_leashed",
+                 "is_moving", "is_on_ground", "is_riding", "is_sleeping",
+                 "is_sneaking", "is_sprinting", "is_tamed", "is_wet" -> true;
+            default -> false;
+        };
+    }
+
+    private static Boolean readBooleanEntityState(String test, Entity subject) {
+        return switch (test) {
+            case "is_alive" -> subject.isAlive();
+            case "is_baby" -> subject instanceof AgeableMob ageable ? ageable.isBaby() : null;
+            case "is_daytime" -> subject.level().isDay();
+            case "is_in_water" -> subject.isInWater();
+            case "is_leashed" -> subject instanceof Mob mob ? mob.isLeashed() : null;
+            case "is_moving" -> subject.getDeltaMovement().lengthSqr() > 1.0E-6D;
+            case "is_on_ground" -> subject.onGround();
+            case "is_riding" -> subject.isPassenger();
+            case "is_sleeping" -> subject instanceof LivingEntity living ? living.isSleeping() : null;
+            case "is_sneaking" -> subject.isShiftKeyDown();
+            case "is_sprinting" -> subject.isSprinting();
+            case "is_tamed" -> subject instanceof TamableAnimal animal ? animal.isTame() : null;
+            case "is_wet" -> subject.isInWaterOrRain();
+            default -> null;
+        };
+    }
+
+    static FilterResult evaluateBooleanFilter(Boolean actual, JsonElement expectedValue, String operator) {
+        if (actual == null || expectedValue == null || !expectedValue.isJsonPrimitive()
+            || !expectedValue.getAsJsonPrimitive().isBoolean()) {
+            return new FilterResult(false, false);
+        }
+        boolean expected = expectedValue.getAsBoolean();
+        return switch (operator) {
+            case "==", "equals" -> new FilterResult(true, actual == expected);
+            case "!=", "not" -> new FilterResult(true, actual != expected);
             default -> new FilterResult(false, false);
         };
     }
