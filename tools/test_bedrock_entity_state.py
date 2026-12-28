@@ -169,10 +169,22 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn('if ("has_component_group".equals(test))', source)
         self.assertIn('if ("is_variant".equals(test))', source)
         self.assertIn('evaluateIsVariant(entity.getBedrockVariant(), filter.get("value"), operator)', source)
+        self.assertIn('if ("has_component".equals(test))', source)
+        self.assertIn('evaluateHasComponent(entity.getBedrockComponentIds(), filter.get("value"), operator)', source)
         self.assertIn('evaluateHasComponentGroup(entity.getBedrockComponentGroups(), filter.get("value"), operator)', source)
         self.assertIn('activeGroups.contains(expectedValue.getAsString())', source)
         self.assertIn('case "!="', source)
 
+
+    def test_bedrock_has_component_game_tests_cover_membership_and_fail_closed_cases(self):
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        for loader in LOADERS:
+            source = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            self.assertIn("bedrockHasComponentFilterChecksComponentMembership", source)
+            self.assertIn("root Bedrock component", source)
+            self.assertIn("active group", source)
+            self.assertIn("absent Bedrock component", source)
+            self.assertIn("malformed component values", source)
 
     def test_bedrock_biome_tag_game_tests_cover_membership_and_fail_closed_cases(self):
         test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
@@ -210,12 +222,16 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn("getEventAction(String javaEntityId, String eventName)", registries[0])
         self.assertIn("getComponentGroup(String javaEntityId, String groupName)", registries[0])
         self.assertIn("getPropertyDefinitions(String javaEntityId)", registries[0])
+        self.assertIn("getRootComponentKeys(String javaEntityId)", registries[0])
 
     def test_entity_exposes_named_server_side_event_dispatch(self):
         source = self.sources[0]
         self.assertIn("triggerBedrockEvent(String eventName)", source)
         self.assertIn("BedrockEntityEventRegistry.getEventAction(javaEntityId, eventName)", source)
         self.assertIn("BuiltInRegistries.ENTITY_TYPE.getKey(this.getType())", source)
+        self.assertIn('public final Set<String> getBedrockComponentIds()', source)
+        self.assertIn('BedrockEntityEventRegistry.getRootComponentKeys(javaEntityId)', source)
+        self.assertIn('componentIds.addAll(group.getAsJsonObject().keySet())', source)
 
     def test_both_gradle_builds_generate_and_package_event_plan_resource(self):
         for loader in LOADERS:
