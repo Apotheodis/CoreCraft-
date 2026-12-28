@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- Bedrock `queue_command` now supports a restricted `playsound` subset for the current entity, including explicit Bedrock-to-vanilla sound aliases, relative coordinates, and bounded volume/pitch. Selectors other than `@s`, absolute coordinates, malformed values, and unknown sound events remain unsupported.
+
+### Added
 - Bedrock event filters can now evaluate supported predicates against an explicitly supplied `other` entity. Existing event dispatch remains self-only unless the caller passes the interaction counterpart; unresolved subjects and predicates incompatible with the supplied entity type fail closed on both loaders.
 
 ### Added
