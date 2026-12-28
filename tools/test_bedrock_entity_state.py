@@ -109,7 +109,7 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn('if ("bool_property".equals(test))', source)
         self.assertIn('if ("is_difficulty".equals(test))', source)
         self.assertIn("evaluateFilterGroup", source)
-        self.assertIn("non-self property subjects", source)
+        self.assertIn('!"self".equals(subject.getAsString())', source)
 
 
     def test_event_registry_is_identical_and_reads_generated_resource(self):
