@@ -7,6 +7,7 @@ import dev.theosis.corecraft.entity.CoreCraftEntity;
 import dev.theosis.corecraft.registry.EntityRegistry;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.PrefixGameTestTemplate;
 import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
@@ -16,13 +17,14 @@ import net.minecraftforge.gametest.GameTestHolder;
 
 /** In-game regression coverage for persisted Bedrock groups, properties and event actions. */
 @GameTestHolder("corecraft")
+@PrefixGameTestTemplate(false)
 public final class BedrockEntityStateGameTests {
     private static final String ACTIVE_GROUP = "corecraft:test_active_group";
     private static final String BLOCKED_GROUP = "corecraft:test_filtered_group";
 
     private BedrockEntityStateGameTests() {}
 
-    @GameTest(template = "empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    @GameTest(template = "corecraftgametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockEntityStatePersistsAndExecutesSupportedActions(GameTestHelper helper) {
         helper.assertTrue(!EntityRegistry.GENERATED_BULK.isEmpty(),
             "at least one source-profiled generic entity must be registered");
