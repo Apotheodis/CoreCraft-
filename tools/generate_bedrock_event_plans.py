@@ -101,6 +101,9 @@ def build_plan(index: Any) -> dict[str, Any]:
         groups = entity.get("component_group_data", {})
         if not isinstance(groups, dict):
             groups = {}
+        property_definitions = entity.get("entity_property_definitions", {})
+        if not isinstance(property_definitions, dict):
+            property_definitions = {}
         event_plans = []
         for event_name in sorted(events):
             event_plans.append({
@@ -112,6 +115,7 @@ def build_plan(index: Any) -> dict[str, Any]:
             "bedrock_identifier": entity.get("bedrock_identifier"),
             "java_id": entity.get("java_id"),
             "behavior_file": entity.get("behavior_file"),
+            "properties": property_definitions,
             "component_groups": [
                 {"name": name, "components": payload}
                 for name, payload in sorted(groups.items())
