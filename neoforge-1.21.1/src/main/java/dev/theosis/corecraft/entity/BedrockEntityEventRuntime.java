@@ -22,7 +22,10 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.biome.Biome;
 
@@ -47,15 +50,20 @@ public final class BedrockEntityEventRuntime {
     }
 
     public static ExecutionResult execute(CoreCraftEntity entity, JsonElement action) {
+        return execute(entity, null, action);
+    }
+
+    /** Executes an event with the interaction's actual "other" entity, when available. */
+    public static ExecutionResult execute(CoreCraftEntity entity, Entity other, JsonElement action) {
         if (entity == null || action == null || action.isJsonNull()) return new ExecutionResult(0, 1);
         Counter counter = new Counter();
-        executeNode(entity, action, counter, 0);
+        executeNode(entity, action, counter, 0, other);
         return new ExecutionResult(counter.applied, counter.unsupported);
     }
 
-    private static void executeNode(CoreCraftEntity entity, JsonElement node, Counter counter, int triggerDepth) {
+    private static void executeNode(CoreCraftEntity entity, JsonElement node, Counter counter, int triggerDepth, Entity other) {
         if (node.isJsonArray()) {
-            for (JsonElement child : node.getAsJsonArray()) executeNode(entity, child, counter, triggerDepth);
+            for (JsonElement child : node.getAsJsonArray()) executeNode(entity, child, counter, triggerDepth, other);
             return;
         }
         if (!node.isJsonObject()) {
@@ -88,12 +96,12 @@ public final class BedrockEntityEventRuntime {
                     JsonElement operation = object.get("operation");
                     JsonElement payload = object.get("payload");
                     if (operation == null || payload == null) counter.unsupported++;
-                    else executeOperation(entity, operation.getAsString(), payload, counter, triggerDepth);
+                    else executeOperation(entity, operation.getAsString(), payload, counter, triggerDepth, other);
                 }
                 // A filtered or randomized action must never execute without its evaluator.
-                case "randomize" -> executeRandomize(entity, object, counter, triggerDepth);
+                case "randomize" -> executeRandomize(entity, object, counter, triggerDepth, other);
                 case "conditional" -> executeConditional(
-                    entity, object.get("filters"), object.get("action"), counter, triggerDepth
+                    entity, object.get("filters"), object.get("action"), counter, triggerDepth, other
                 );
                 case "literal" -> counter.unsupported++;
                 default -> counter.unsupported++;
@@ -110,12 +118,12 @@ public final class BedrockEntityEventRuntime {
                     guardedAction.add(entry.getKey(), entry.getValue().deepCopy());
                 }
             }
-            executeConditional(entity, object.get("filters"), guardedAction, counter, triggerDepth);
+            executeConditional(entity, object.get("filters"), guardedAction, counter, triggerDepth, other);
             return;
         }
         // Backward compatibility for direct execution of uncompiled Bedrock action JSON.
         for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
-            executeOperation(entity, entry.getKey(), entry.getValue(), counter, triggerDepth);
+            executeOperation(entity, entry.getKey(), entry.getValue(), counter, triggerDepth, other);
         }
     }
 
@@ -145,12 +153,12 @@ public final class BedrockEntityEventRuntime {
     }
 
     private static void executeConditional(CoreCraftEntity entity, JsonElement filters,
-                                            JsonElement action, Counter counter, int triggerDepth) {
+                                            JsonElement action, Counter counter, int triggerDepth, Entity other) {
         if (filters == null || action == null) {
             counter.unsupported++;
             return;
         }
-        FilterResult result = evaluateFilters(entity, filters);
+        FilterResult result = evaluateFilters(entity, other, filters);
         if (!result.supported()) {
             counter.unsupported++;
             return;
@@ -165,16 +173,16 @@ public final class BedrockEntityEventRuntime {
      * Bedrock filter arrays are conjunctive. Filter groups may recursively
      * combine all_of, any_of and none_of clauses. Unknown predicates fail closed.
      */
-    private static FilterResult evaluateFilters(CoreCraftEntity entity, JsonElement filters) {
+    private static FilterResult evaluateFilters(CoreCraftEntity entity, Entity other, JsonElement filters) {
         if (filters == null || filters.isJsonNull()) return new FilterResult(false, false);
         if (filters.isJsonArray()) {
-            return evaluateFilterGroup(entity, filters.getAsJsonArray(), "all_of");
+            return evaluateFilterGroup(entity, other, filters.getAsJsonArray(), "all_of");
         }
         if (!filters.isJsonObject()) return new FilterResult(false, false);
 
         JsonObject object = filters.getAsJsonObject();
         boolean hasGroup = object.has("all_of") || object.has("any_of") || object.has("none_of");
-        if (!hasGroup) return evaluateFilterLeaf(entity, object);
+        if (!hasGroup) return evaluateFilterLeaf(entity, other, object);
 
         boolean matches = true;
         for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
@@ -184,19 +192,19 @@ public final class BedrockEntityEventRuntime {
                 return new FilterResult(false, false);
             }
             if (!entry.getValue().isJsonArray()) return new FilterResult(false, false);
-            FilterResult group = evaluateFilterGroup(entity, entry.getValue().getAsJsonArray(), groupName);
+            FilterResult group = evaluateFilterGroup(entity, other, entry.getValue().getAsJsonArray(), groupName);
             if (!group.supported()) return group;
             matches &= group.matches();
         }
         return new FilterResult(true, matches);
     }
 
-    private static FilterResult evaluateFilterGroup(CoreCraftEntity entity, JsonArray filters,
+    private static FilterResult evaluateFilterGroup(CoreCraftEntity entity, Entity other, JsonArray filters,
                                                     String groupName) {
         boolean any = false;
         boolean all = true;
         for (JsonElement child : filters) {
-            FilterResult result = evaluateFilters(entity, child);
+            FilterResult result = evaluateFilters(entity, other, child);
             if (!result.supported()) return result;
             any |= result.matches();
             all &= result.matches();
@@ -207,7 +215,7 @@ public final class BedrockEntityEventRuntime {
         return new FilterResult(false, false);
     }
 
-    private static FilterResult evaluateFilterLeaf(CoreCraftEntity entity, JsonObject filter) {
+    static FilterResult evaluateFilterLeaf(CoreCraftEntity entity, Entity other, JsonObject filter) {
         for (String key : filter.keySet()) {
             if (!"test".equals(key) && !"subject".equals(key) && !"domain".equals(key)
                 && !"operator".equals(key) && !"value".equals(key)) {
@@ -487,11 +495,11 @@ public final class BedrockEntityEventRuntime {
     }
 
     private static void executeOperation(CoreCraftEntity entity, String operation,
-                                          JsonElement payload, Counter counter, int triggerDepth) {
+                                          JsonElement payload, Counter counter, int triggerDepth, Entity other) {
         switch (operation) {
-            case "sequence" -> executeNode(entity, payload, counter, triggerDepth);
-            case "trigger" -> applyTrigger(entity, payload, counter, triggerDepth);
-            case "randomize" -> executeRandomize(entity, payload, counter, triggerDepth);
+            case "sequence" -> executeNode(entity, payload, counter, triggerDepth, other);
+            case "trigger" -> applyTrigger(entity, payload, counter, triggerDepth, other);
+            case "randomize" -> executeRandomize(entity, payload, counter, triggerDepth, other);
             case "queue_command" -> applyQueuedCommands(entity, payload, counter);
             case "add" -> applyGroups(entity, payload, true, counter);
             case "remove" -> applyGroups(entity, payload, false, counter);
@@ -511,7 +519,7 @@ public final class BedrockEntityEventRuntime {
      * Supports both raw Bedrock arrays and the compiled lossless plan IR.
      */
     private static void executeRandomize(CoreCraftEntity entity, JsonElement payload,
-                                         Counter counter, int triggerDepth) {
+                                         Counter counter, int triggerDepth, Entity other) {
         JsonArray branchArray;
         boolean compiledBranches = false;
         if (payload != null && payload.isJsonArray()) {
@@ -616,11 +624,11 @@ public final class BedrockEntityEventRuntime {
             return;
         }
 
-        executeNode(entity, selected.action(), counter, triggerDepth);
+        executeNode(entity, selected.action(), counter, triggerDepth, other);
     }
 
     private static void applyTrigger(CoreCraftEntity entity, JsonElement payload,
-                                     Counter counter, int triggerDepth) {
+                                     Counter counter, int triggerDepth, Entity other) {
         if (triggerDepth >= MAX_TRIGGER_DEPTH) {
             counter.unsupported++;
             return;
@@ -672,7 +680,7 @@ public final class BedrockEntityEventRuntime {
         // Count the event dispatch itself; its supported child operations are
         // counted as they execute. A finite depth protects edited or corrupt plans.
         counter.applied++;
-        executeNode(entity, nestedAction, counter, triggerDepth + 1);
+        executeNode(entity, nestedAction, counter, triggerDepth + 1, other);
     }
 
     /**
