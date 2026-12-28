@@ -224,11 +224,21 @@ public final class BedrockEntityEventRuntime {
         }
 
         JsonElement subject = filter.get("subject");
-        if (subject != null && (!subject.isJsonPrimitive()
-            || !subject.getAsJsonPrimitive().isString()
-            || !"self".equals(subject.getAsString()))) {
-            return new FilterResult(false, false);
+        String subjectName = "self";
+        if (subject != null) {
+            if (!subject.isJsonPrimitive() || !subject.getAsJsonPrimitive().isString()) {
+                return new FilterResult(false, false);
+            }
+            subjectName = subject.getAsString();
+            if (!"self".equals(subjectName) && !"other".equals(subjectName)) {
+                return new FilterResult(false, false);
+            }
         }
+        Entity filterSubject = "other".equals(subjectName) ? other : entity;
+        if (filterSubject == null) return new FilterResult(false, false);
+        CoreCraftEntity subjectCore = filterSubject instanceof CoreCraftEntity core ? core : null;
+        Mob subjectMob = filterSubject instanceof Mob mob ? mob : null;
+        LivingEntity subjectLiving = filterSubject instanceof LivingEntity living ? living : null;
 
         JsonElement testValue = filter.get("test");
         if (testValue == null || !testValue.isJsonPrimitive()
@@ -249,29 +259,33 @@ public final class BedrockEntityEventRuntime {
 
         if ("target_distance".equals(test)) {
             if (filter.has("domain")) return new FilterResult(false, false);
-            var target = entity.getTarget();
-            Double actualDistance = target == null ? null : (double) entity.distanceTo(target);
+            if (subjectMob == null) return new FilterResult(false, false);
+            var target = subjectMob.getTarget();
+            Double actualDistance = target == null ? null : (double) subjectMob.distanceTo(target);
             return evaluateTargetDistance(actualDistance, filter.get("value"), operator);
         }
 
         if ("has_biome_tag".equals(test)) {
             if (filter.has("domain")) return new FilterResult(false, false);
-            return evaluateHasBiomeTag(entity, filter.get("value"), operator);
+            return evaluateHasBiomeTag(filterSubject, filter.get("value"), operator);
         }
 
         if ("is_variant".equals(test)) {
             if (filter.has("domain")) return new FilterResult(false, false);
-            return evaluateIsVariant(entity.getBedrockVariant(), filter.get("value"), operator);
+            if (subjectCore == null) return new FilterResult(false, false);
+            return evaluateIsVariant(subjectCore.getBedrockVariant(), filter.get("value"), operator);
         }
 
         if ("has_component".equals(test)) {
             if (filter.has("domain")) return new FilterResult(false, false);
-            return evaluateHasComponent(entity.getBedrockComponentIds(), filter.get("value"), operator);
+            if (subjectCore == null) return new FilterResult(false, false);
+            return evaluateHasComponent(subjectCore.getBedrockComponentIds(), filter.get("value"), operator);
         }
 
         if ("has_component_group".equals(test)) {
             if (filter.has("domain")) return new FilterResult(false, false);
-            return evaluateHasComponentGroup(entity.getBedrockComponentGroups(), filter.get("value"), operator);
+            if (subjectCore == null) return new FilterResult(false, false);
+            return evaluateHasComponentGroup(subjectCore.getBedrockComponentGroups(), filter.get("value"), operator);
         }
 
         if ("is_difficulty".equals(test)) {
@@ -280,7 +294,7 @@ public final class BedrockEntityEventRuntime {
                 || !expectedValue.getAsJsonPrimitive().isString()) {
                 return new FilterResult(false, false);
             }
-            String actual = entity.level().getDifficulty().name().toLowerCase(Locale.ROOT);
+            String actual = filterSubject.level().getDifficulty().name().toLowerCase(Locale.ROOT);
             return compareStrings(actual, expectedValue.getAsString(), operator);
         }
 
@@ -292,9 +306,11 @@ public final class BedrockEntityEventRuntime {
         }
         String domain = domainValue.getAsString();
         if ("has_equipment".equals(test)) {
-            return evaluateHasEquipment(entity, domain, filter.get("value"), operator);
+            if (subjectLiving == null) return new FilterResult(false, false);
+            return evaluateHasEquipment(subjectLiving, domain, filter.get("value"), operator);
         }
-        Tag property = entity.getBedrockProperty(domain);
+        if (subjectCore == null) return new FilterResult(false, false);
+        Tag property = subjectCore.getBedrockProperty(domain);
         // A missing runtime value is a supported predicate with a false result,
         // not an unknown filter operation. This keeps the guarded action closed.
         if (property == null) return new FilterResult(true, false);
@@ -405,7 +421,7 @@ public final class BedrockEntityEventRuntime {
      * hand domain and current-entity subjects; interaction/other selectors remain
      * unsupported until the runtime can resolve their actual entity context.
      */
-    private static FilterResult evaluateHasBiomeTag(CoreCraftEntity entity,
+    private static FilterResult evaluateHasBiomeTag(Entity entity,
                                                        JsonElement expectedValue, String operator) {
         return evaluateHasBiomeTag(
             entity.level().getBiome(entity.blockPosition()), expectedValue, operator
@@ -442,7 +458,7 @@ public final class BedrockEntityEventRuntime {
         };
     }
 
-    private static FilterResult evaluateHasEquipment(CoreCraftEntity entity, String domain,
+    private static FilterResult evaluateHasEquipment(LivingEntity entity, String domain,
                                                       JsonElement expectedValue, String operator) {
         if (!"hand".equals(domain) || expectedValue == null
             || !expectedValue.isJsonPrimitive()
