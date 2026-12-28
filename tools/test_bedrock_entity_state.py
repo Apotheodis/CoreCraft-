@@ -88,6 +88,21 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn("refreshBedrockComponentAttributes();\n    }", source)
         self.assertEqual(self.sources[0], self.sources[1])
 
+    def test_is_variant_reads_root_and_active_component_group_values(self):
+        registry_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRegistry.java")
+        entity_path = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        for loader in LOADERS:
+            registry = (ROOT / loader / registry_path).read_text(encoding="utf-8")
+            entity = (ROOT / loader / entity_path).read_text(encoding="utf-8")
+            runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            self.assertIn('getRootComponent(String javaEntityId, String componentId)', registry)
+            self.assertIn('getBedrockVariant()', entity)
+            self.assertIn('resolveBedrockVariant(rootVariant, activeGroupComponents)', entity)
+            self.assertIn('get("minecraft:variant")', entity)
+            self.assertIn('if ("is_variant".equals(test))', runtime)
+            self.assertIn('evaluateIsVariant(entity.getBedrockVariant(), filter.get("value"), operator)', runtime)
+
 
     def test_event_runtime_is_identical_across_loaders(self):
         runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
@@ -133,6 +148,8 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn("evaluateFilterGroup", source)
         self.assertIn('!"self".equals(subject.getAsString())', source)
         self.assertIn('if ("has_component_group".equals(test))', source)
+        self.assertIn('if ("is_variant".equals(test))', source)
+        self.assertIn('evaluateIsVariant(entity.getBedrockVariant(), filter.get("value"), operator)', source)
         self.assertIn('evaluateHasComponentGroup(entity.getBedrockComponentGroups(), filter.get("value"), operator)', source)
         self.assertIn('activeGroups.contains(expectedValue.getAsString())', source)
         self.assertIn('case "!="', source)
@@ -174,6 +191,7 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn("getEventAction(String javaEntityId, String eventName)", registries[0])
         self.assertIn("getComponentGroup(String javaEntityId, String groupName)", registries[0])
         self.assertIn("getPropertyDefinitions(String javaEntityId)", registries[0])
+        self.assertIn("getRootComponent(String javaEntityId, String componentId)", registries[0])
 
     def test_entity_exposes_named_server_side_event_dispatch(self):
         source = self.sources[0]
