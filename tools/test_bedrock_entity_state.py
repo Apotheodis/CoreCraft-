@@ -47,6 +47,30 @@ class BedrockEntityStateTests(unittest.TestCase):
     def test_blank_identifiers_are_rejected(self):
         self.assertIn('value == null || value.isBlank()', self.sources[0])
 
+    def test_active_component_groups_drive_supported_vanilla_attributes(self):
+        source = self.sources[0]
+        for token in (
+            "refreshBedrockComponentAttributes()",
+            'components.get("minecraft:health")',
+            'components.get("minecraft:movement")',
+            'components.get("minecraft:attack")',
+            'health.getAsJsonObject().get("max")',
+            'movement.getAsJsonObject().get("value")',
+            'attack.getAsJsonObject().get("damage")',
+            "Attributes.MAX_HEALTH",
+            "Attributes.MOVEMENT_SPEED",
+            "Attributes.ATTACK_DAMAGE",
+            "if (this.getHealth() > maxHealth) this.setHealth((float) maxHealth)",
+            "Double.isFinite(value)",
+        ):
+            self.assertIn(token, source)
+
+    def test_attribute_adapters_recompute_after_group_changes_and_nbt_load(self):
+        source = self.sources[0]
+        self.assertIn("if (changed) refreshBedrockComponentAttributes();", source)
+        self.assertIn("refreshBedrockComponentAttributes();\n    }", source)
+        self.assertEqual(self.sources[0], self.sources[1])
+
 
     def test_event_runtime_is_identical_across_loaders(self):
         runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
