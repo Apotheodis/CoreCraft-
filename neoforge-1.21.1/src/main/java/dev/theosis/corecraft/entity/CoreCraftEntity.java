@@ -105,7 +105,7 @@ public class CoreCraftEntity extends PathfinderMob {
         return Collections.unmodifiableSet(families);
     }
 
-    private static void addBedrockTypeFamilies(Set<String> output, JsonElement component) {
+    static void addBedrockTypeFamilies(Set<String> output, JsonElement component) {
         if (component == null || !component.isJsonObject()) return;
         JsonElement family = component.getAsJsonObject().get("family");
         if (family == null) return;
