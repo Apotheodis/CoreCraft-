@@ -12,13 +12,21 @@ import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.StringTag;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.gametest.GameTestHolder;
@@ -240,6 +248,106 @@ public final class WebProjectileGameTests {
         helper.assertTrue(skeleton.getBedrockProperty("cc:is_blocking") instanceof ByteTag blocking
                 && blocking.getAsByte() == 1,
             "nested self-trigger must apply the source boolean property");
+        helper.succeed();
+    }
+
+    private static void setBiomeForTest(GameTestHelper helper, CoreCraftEntity entity,
+                                         ResourceKey<Biome> biomeKey) {
+        BlockPos position = entity.blockPosition();
+        Holder<Biome> biome = helper.getLevel().registryAccess()
+            .registryOrThrow(Registries.BIOME).getHolderOrThrow(biomeKey);
+        var chunk = helper.getLevel().getChunkAt(position);
+        LevelChunkSection section = chunk.getSection(helper.getLevel().getSectionIndex(position.getY()));
+        @SuppressWarnings("unchecked")
+        PalettedContainer<Holder<Biome>> biomes =
+            (PalettedContainer<Holder<Biome>>) section.getBiomes();
+        for (int x = 0; x < 4; x++) {
+            for (int y = 0; y < 4; y++) {
+                for (int z = 0; z < 4; z++) biomes.set(x, y, z, biome);
+            }
+        }
+        chunk.setUnsaved(true);
+    }
+
+    @GameTest(template = "empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockBiomeTagFiltersUseCurrentEntityBiome(GameTestHelper helper) {
+        CoreCraftEntity entity = helper.spawn(
+            EntityRegistry.GENERATED_BULK.get(0).get(), new Vec3(1.5D, 1.0D, 1.5D)
+        );
+        setBiomeForTest(helper, entity, Biomes.DESERT);
+        helper.assertTrue(entity.level().getBiome(entity.blockPosition()).is(Biomes.DESERT),
+            "the GameTest entity must be in the desert biome before evaluating Bedrock filters");
+
+        JsonElement inDesert = JsonParser.parseString("""
+            {
+              "filters": {
+                "test": "has_biome_tag",
+                "value": "desert"
+              },
+              "add": { "component_groups": ["corecraft:in_bedrock_desert"] }
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult desertResult =
+            BedrockEntityEventRuntime.execute(entity, inDesert);
+        helper.assertTrue(desertResult.appliedOperations() == 2
+                && desertResult.unsupportedOperations() == 0,
+            "the default-self has_biome_tag predicate must match the entity's desert biome");
+        helper.assertTrue(entity.hasBedrockComponentGroup("corecraft:in_bedrock_desert"),
+            "a matching Bedrock desert biome tag must execute its guarded action");
+
+        entity.removeBedrockComponentGroup("corecraft:in_bedrock_desert");
+        JsonElement notOcean = JsonParser.parseString("""
+            {
+              "filters": {
+                "test": "has_biome_tag",
+                "operator": "!=",
+                "value": "ocean"
+              },
+              "add": { "component_groups": ["corecraft:not_in_bedrock_ocean"] }
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult notOceanResult =
+            BedrockEntityEventRuntime.execute(entity, notOcean);
+        helper.assertTrue(notOceanResult.appliedOperations() == 2
+                && notOceanResult.unsupportedOperations() == 0,
+            "the not-equal operator must match when the entity is outside the ocean tag");
+        helper.assertTrue(entity.hasBedrockComponentGroup("corecraft:not_in_bedrock_ocean"),
+            "a supported negative biome-tag predicate must execute its guarded action");
+
+        entity.removeBedrockComponentGroup("corecraft:not_in_bedrock_ocean");
+        JsonElement oceanDoesNotMatch = JsonParser.parseString("""
+            {
+              "filters": {
+                "test": "has_biome_tag",
+                "value": "ocean"
+              },
+              "add": { "component_groups": ["corecraft:desert_is_not_ocean"] }
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult oceanResult =
+            BedrockEntityEventRuntime.execute(entity, oceanDoesNotMatch);
+        helper.assertTrue(oceanResult.appliedOperations() == 0
+                && oceanResult.unsupportedOperations() == 0,
+            "a supported biome tag that does not match must skip its guarded action");
+        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:desert_is_not_ocean"),
+            "a nonmatching ocean predicate must not execute its guarded action");
+
+        JsonElement unknownTag = JsonParser.parseString("""
+            {
+              "filters": {
+                "test": "has_biome_tag",
+                "value": "not_a_bedrock_biome_tag"
+              },
+              "add": { "component_groups": ["corecraft:unknown_biome_tag_must_not_match"] }
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult unknownResult =
+            BedrockEntityEventRuntime.execute(entity, unknownTag);
+        helper.assertTrue(unknownResult.appliedOperations() == 0
+                && unknownResult.unsupportedOperations() == 1,
+            "unknown Bedrock biome tags must be reported unsupported and fail closed");
+        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:unknown_biome_tag_must_not_match"),
+            "unknown biome tags must not execute guarded actions");
         helper.succeed();
     }
 
