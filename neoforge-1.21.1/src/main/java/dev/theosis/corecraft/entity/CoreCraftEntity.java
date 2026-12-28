@@ -3,6 +3,7 @@ package dev.theosis.corecraft.entity;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -31,6 +32,24 @@ public class CoreCraftEntity extends PathfinderMob {
 
     public CoreCraftEntity(EntityType<? extends CoreCraftEntity> type, Level level) {
         super(type, level);
+    }
+
+    /**
+     * Dispatches a named event from the packaged Bedrock source plan.
+     * Callers should invoke this on the logical server after the corresponding
+     * Bedrock trigger condition has been established.
+     */
+    public final BedrockEntityEventRuntime.ExecutionResult triggerBedrockEvent(String eventName) {
+        if (this.level().isClientSide || eventName == null || eventName.isBlank()) {
+            return new BedrockEntityEventRuntime.ExecutionResult(0, 1);
+        }
+        String javaEntityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
+        com.google.gson.JsonElement action =
+            BedrockEntityEventRegistry.getEventAction(javaEntityId, eventName);
+        if (action == null) {
+            return new BedrockEntityEventRuntime.ExecutionResult(0, 1);
+        }
+        return BedrockEntityEventRuntime.execute(this, action);
     }
 
     /**
