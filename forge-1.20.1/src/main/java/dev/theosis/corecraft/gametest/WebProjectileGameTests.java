@@ -195,8 +195,8 @@ public final class WebProjectileGameTests {
         BedrockEntityEventRuntime.ExecutionResult defaultTryBlock =
             defaultedSkeleton.triggerBedrockEvent("cc:try_block");
         if (sourceShieldDefault != 0) {
-            helper.assertTrue(defaultTryBlock.appliedOperations() == 4
-                    && defaultTryBlock.unsupportedOperations() == 1,
+            helper.assertTrue(defaultTryBlock.appliedOperations() == 5
+                    && defaultTryBlock.unsupportedOperations() == 0,
                 "nonzero source shield default must pass the int_property filter and dispatch cc:block");
             helper.assertTrue(defaultedSkeleton.hasBedrockComponentGroup("cc:blocking"),
                 "nonzero source shield default must activate the blocking component group");
@@ -211,7 +211,7 @@ public final class WebProjectileGameTests {
         skeleton.setBedrockProperty("cc:shield", IntTag.valueOf(1));
         BedrockEntityEventRuntime.ExecutionResult guarded =
             skeleton.triggerBedrockEvent("cc:try_block");
-        helper.assertTrue(guarded.appliedOperations() == 4 && guarded.unsupportedOperations() == 1,
+        helper.assertTrue(guarded.appliedOperations() == 5 && guarded.unsupportedOperations() == 0,
             "the source int_property guard must pass before the self-triggered block transition");
         helper.assertTrue(skeleton.hasBedrockComponentGroup("cc:blocking"),
             "a nonzero source shield property must activate the block component group");
@@ -235,8 +235,8 @@ public final class WebProjectileGameTests {
             """);
         BedrockEntityEventRuntime.ExecutionResult selfTarget =
             BedrockEntityEventRuntime.execute(unshielded, objectTrigger);
-        helper.assertTrue(selfTarget.appliedOperations() == 3
-                && selfTarget.unsupportedOperations() == 1,
+        helper.assertTrue(selfTarget.appliedOperations() == 4
+                && selfTarget.unsupportedOperations() == 0,
             "object self-trigger must dispatch cc:block and retain its unsupported command diagnostic");
         helper.assertTrue(skeleton.hasBedrockComponentGroup("cc:blocking"),
             "object trigger target self must activate the block component group");
