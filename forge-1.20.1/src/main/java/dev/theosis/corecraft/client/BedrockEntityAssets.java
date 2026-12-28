@@ -88,7 +88,7 @@ public final class BedrockEntityAssets {
 
             for (Map.Entry<String, JsonElement> entry : entities.entrySet()) {
                 JsonObject value = entry.getValue().getAsJsonObject();
-                ResourceLocation model = parseResource(value, "model", entry.getKey());
+                ResourceLocation model = parseModelResource(value, entry.getKey());
                 ResourceLocation texture = parseResource(value, "texture", entry.getKey());
                 List<ResourceLocation> animationFiles = parseResourceArray(value.get("animation_files"), entry.getKey());
                 List<String> animationNames = parseAnimationNames(value.getAsJsonObject("animation_aliases"));
@@ -113,6 +113,18 @@ public final class BedrockEntityAssets {
             throw new ExceptionInInitializerError(exception);
         }
         return Collections.unmodifiableMap(assets);
+    }
+
+    private static ResourceLocation parseModelResource(JsonObject value, String entityId) {
+        JsonObject variants = value.getAsJsonObject("geometry_variant_resources");
+        String preferredVariant = entityId.endsWith("_chest_boat") ? "chest" : "default";
+        if (variants != null) {
+            JsonElement selected = variants.get(preferredVariant);
+            if (selected != null && selected.isJsonPrimitive()) {
+                return parseResource(selected.getAsString(), "model", entityId);
+            }
+        }
+        return parseResource(value, "model", entityId);
     }
 
     private static ResourceLocation parseResource(JsonObject value, String field, String entityId) {
