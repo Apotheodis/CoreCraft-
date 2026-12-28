@@ -18,6 +18,10 @@ class BedrockEventPlanTests(unittest.TestCase):
                 "bedrock_identifier": "cc:guard",
                 "java_id": "guard",
                 "behavior_file": "entities/guard.json",
+                "entity_property_definitions": {
+                    "cc:anger": {"type": "int", "default": 0, "range": [0, 3]},
+                    "cc:mode": {"type": "enum", "default": "calm", "values": ["calm", "angry"]},
+                },
                 "component_group_data": {"cc:angry": {"minecraft:damage": {"value": 4}}},
                 "event_data": {
                     "on_angry": {
@@ -35,6 +39,7 @@ class BedrockEventPlanTests(unittest.TestCase):
         self.assertEqual(plan["event_count"], 1)
         self.assertEqual(plan["entities_with_events"], 1)
         entity = plan["entities"][0]
+        self.assertEqual(entity["properties"], source["entities"][0]["entity_property_definitions"])
         self.assertEqual(entity["component_groups"][0]["name"], "cc:angry")
         event = entity["events"][0]
         self.assertEqual(event["name"], "on_angry")
@@ -101,6 +106,13 @@ class BedrockEventPlanTests(unittest.TestCase):
         ]})
         self.assertEqual([item["bedrock_identifier"] for item in plan["entities"]], ["cc:a", "cc:z"])
         self.assertEqual([item["name"] for item in plan["entities"][1]["events"]], ["a", "z"])
+
+    def test_missing_property_definitions_compile_to_empty_map(self):
+        plan = plans.build_plan({
+            "schema_version": 2,
+            "entities": [{"bedrock_identifier": "cc:empty", "java_id": "corecraft:empty"}],
+        })
+        self.assertEqual(plan["entities"][0]["properties"], {})
 
     def test_rejects_wrong_index_schema_and_shape(self):
         with self.assertRaises(ValueError):
