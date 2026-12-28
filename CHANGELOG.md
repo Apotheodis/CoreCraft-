@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Bedrock `in_water` and `in_lava` filters now evaluate the selected entity's live fluid contact on both loaders; omitted `in_lava` values default to true, and `other` subject selection is covered by GameTests.
+
 ### Fixed
 - Bedrock `is_variant` now reads the entity's root `minecraft:variant` component before applying active component-group overrides, preserves implicit variant zero, and rejects malformed values without nullable-Integer unboxing failures.
 
