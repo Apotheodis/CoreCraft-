@@ -22,7 +22,10 @@ class BedrockEventPlanTests(unittest.TestCase):
                     "cc:anger": {"type": "int", "default": 0, "range": [0, 3]},
                     "cc:mode": {"type": "enum", "default": "calm", "values": ["calm", "angry"]},
                 },
-                "component_group_data": {"cc:angry": {"minecraft:damage": {"value": 4}}},
+                "component_group_data": {
+                    "cc:angry": {"minecraft:damage": {"value": 4}},
+                    "cc:variant": {"minecraft:variant": {"value": 3}},
+                },
                 "event_data": {
                     "on_angry": {
                         "sequence": [

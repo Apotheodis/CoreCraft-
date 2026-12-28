@@ -244,6 +244,11 @@ public final class BedrockEntityEventRuntime {
             return evaluateHasBiomeTag(entity, filter.get("value"), operator);
         }
 
+        if ("is_variant".equals(test)) {
+            if (filter.has("domain")) return new FilterResult(false, false);
+            return evaluateIsVariant(entity.getBedrockVariant(), filter.get("value"), operator);
+        }
+
         if ("has_component_group".equals(test)) {
             if (filter.has("domain")) return new FilterResult(false, false);
             return evaluateHasComponentGroup(entity.getBedrockComponentGroups(), filter.get("value"), operator);
@@ -317,6 +322,25 @@ public final class BedrockEntityEventRuntime {
         }
 
         return new FilterResult(false, false);
+    }
+
+    static FilterResult evaluateIsVariant(Integer actualVariant,
+                                                JsonElement expectedValue, String operator) {
+        if (actualVariant == null || expectedValue == null || !expectedValue.isJsonPrimitive()
+            || !expectedValue.getAsJsonPrimitive().isNumber()) {
+            return new FilterResult(false, false);
+        }
+        double expected = expectedValue.getAsDouble();
+        if (!Double.isFinite(expected) || expected != Math.rint(expected)
+            || expected < Integer.MIN_VALUE || expected > Integer.MAX_VALUE) {
+            return new FilterResult(false, false);
+        }
+        int expectedVariant = (int) expected;
+        return switch (operator) {
+            case "==" -> new FilterResult(true, actualVariant == expectedVariant);
+            case "!=" -> new FilterResult(true, actualVariant != expectedVariant);
+            default -> new FilterResult(false, false);
+        };
     }
 
     static FilterResult evaluateHasComponentGroup(Set<String> activeGroups,

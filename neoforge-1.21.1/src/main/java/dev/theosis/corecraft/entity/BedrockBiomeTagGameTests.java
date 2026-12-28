@@ -1,5 +1,6 @@
 package dev.theosis.corecraft.entity;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -49,6 +50,53 @@ public final class BedrockBiomeTagGameTests {
         );
         helper.assertTrue(!unsupportedOperator.supported() && !unsupportedOperator.matches(),
             "unsupported biome-tag operators must fail closed");
+        helper.succeed();
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockIsVariantFilterReadsActiveComponentGroupValues(GameTestHelper helper) {
+        java.util.List<JsonElement> activeGroups = java.util.List.of(
+            JsonParser.parseString("{\"minecraft:variant\":{\"value\":1}}"),
+            JsonParser.parseString("{\"minecraft:variant\":{\"value\":3}}")
+        );
+        Integer resolved = CoreCraftEntity.resolveBedrockVariant(activeGroups);
+        helper.assertTrue(resolved != null && resolved == 3,
+            "the last active Bedrock component group overrides earlier group values");
+
+        Integer defaultVariant = CoreCraftEntity.resolveBedrockVariant(java.util.List.of());
+        helper.assertTrue(defaultVariant != null && defaultVariant == 0,
+            "the implicit Bedrock variant defaults to zero");
+
+        var matches = BedrockEntityEventRuntime.evaluateIsVariant(
+            resolved, JsonParser.parseString("3"), "=="
+        );
+        helper.assertTrue(matches.supported() && matches.matches(),
+            "is_variant equality matches the effective variant");
+
+        var differs = BedrockEntityEventRuntime.evaluateIsVariant(
+            resolved, JsonParser.parseString("7"), "!="
+        );
+        helper.assertTrue(differs.supported() && differs.matches(),
+            "is_variant inequality compares the effective variant");
+
+        var invalidDecimal = BedrockEntityEventRuntime.evaluateIsVariant(
+            resolved, JsonParser.parseString("1.5"), "=="
+        );
+        helper.assertTrue(!invalidDecimal.supported() && !invalidDecimal.matches(),
+            "non-integral variant values fail closed");
+
+        var invalidComponent = CoreCraftEntity.resolveBedrockVariant(java.util.List.of(
+            JsonParser.parseString("{\"minecraft:variant\":{\"value\":\"not-a-number\"}}")
+        ));
+        helper.assertTrue(invalidComponent == null,
+            "malformed variant component payloads fail closed");
+
+        var unsupportedOperator = BedrockEntityEventRuntime.evaluateIsVariant(
+            resolved, JsonParser.parseString("3"), ">"
+        );
+        helper.assertTrue(!unsupportedOperator.supported() && !unsupportedOperator.matches(),
+            "unsupported is_variant operators fail closed");
         helper.succeed();
     }
 

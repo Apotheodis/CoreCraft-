@@ -88,6 +88,46 @@ public class CoreCraftEntity extends PathfinderMob {
         return Collections.unmodifiableSet(this.bedrockComponentGroups);
     }
 
+    /**
+     * Reads Bedrock's implicit variant zero and then applies variant components
+     * from active groups in their persisted insertion order. Malformed values
+     * fail closed by returning null.
+     */
+    public final Integer getBedrockVariant() {
+        java.util.List<JsonElement> activeGroupComponents = new java.util.ArrayList<>();
+        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
+            if (group != null) activeGroupComponents.add(group);
+        }
+        return resolveBedrockVariant(activeGroupComponents);
+    }
+
+    static Integer resolveBedrockVariant(Iterable<JsonElement> activeGroupComponents) {
+        Integer variant = 0;
+        if (activeGroupComponents == null) return variant;
+        for (JsonElement group : activeGroupComponents) {
+            if (group == null || !group.isJsonObject()) continue;
+            JsonElement component = group.getAsJsonObject().get("minecraft:variant");
+            if (component != null) {
+                variant = readBedrockVariant(component);
+                if (variant == null) return null;
+            }
+        }
+        return variant;
+    }
+
+    static Integer readBedrockVariant(JsonElement component) {
+        if (component == null || !component.isJsonObject()) return null;
+        JsonElement value = component.getAsJsonObject().get("value");
+        if (value == null || !value.isJsonPrimitive()
+            || !value.getAsJsonPrimitive().isNumber()) return null;
+        double numeric = value.getAsDouble();
+        if (!Double.isFinite(numeric) || numeric != Math.rint(numeric)
+            || numeric < Integer.MIN_VALUE || numeric > Integer.MAX_VALUE) return null;
+        return (int) numeric;
+    }
+
     /** Stores a typed NBT value; callers are responsible for Molang evaluation. */
     public final void setBedrockProperty(String propertyId, Tag value) {
         this.bedrockProperties.put(requireBedrockKey(propertyId), value.copy());
