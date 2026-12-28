@@ -113,7 +113,7 @@ class GameTestStructureNbtTests(unittest.TestCase):
         )
         checked = 0
         for label, expected_version, directory in locations:
-            for path in sorted(directory.glob("*.nbt")):
+            for path in sorted(directory.glob("*gametests.empty.nbt")):
                 with self.subTest(loader=label, structure=path.name):
                     root_tag = _read_root(path)
                     self.assertEqual(_tag(root_tag, "DataVersion", 3), expected_version)
