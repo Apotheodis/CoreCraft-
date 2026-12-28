@@ -24,7 +24,7 @@ public final class BedrockEntityStateGameTests {
 
     private BedrockEntityStateGameTests() {}
 
-    @GameTest(template = "corecraftgametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockEntityStatePersistsAndExecutesSupportedActions(GameTestHelper helper) {
         helper.assertTrue(!EntityRegistry.GENERATED_BULK.isEmpty(),
             "at least one source-profiled generic entity must be registered");
