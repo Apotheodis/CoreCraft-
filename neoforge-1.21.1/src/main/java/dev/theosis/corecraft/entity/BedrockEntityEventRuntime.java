@@ -12,6 +12,9 @@ import java.util.Set;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.ByteTag;
@@ -31,6 +34,7 @@ import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.phys.Vec3;
 
 /** Executes the safe, state-only subset of Bedrock entity event actions and compiled plans. */
 public final class BedrockEntityEventRuntime {
@@ -879,46 +883,115 @@ public final class BedrockEntityEventRuntime {
      * are rejected rather than being interpreted as arbitrary command syntax.
      */
     private static boolean applyPlaySoundCommand(CoreCraftEntity entity, String command) {
-        if (command == null) return false;
+        if (command == null || command.isBlank()) return false;
         String[] parts = command.trim().split("\\s+");
-        if (parts.length == 0 || !"playsound".equals(parts[0])) return false;
-        if (parts.length != 2 && parts.length != 3
-            && parts.length != 6 && parts.length != 7 && parts.length != 8) return false;
-        if (parts.length >= 3 && !"@s".equals(parts[2])) return false;
+        if (parts.length < 2 || !"playsound".equals(parts[0])) return false;
+
+        String selector = parts.length >= 3 ? parts[2] : null;
+        if (!isSupportedBedrockPlaySoundSelector(selector)) return false;
 
         ResourceLocation soundId = resolveBedrockSoundId(parts[1]);
         if (soundId == null) return false;
         var sound = BuiltInRegistries.SOUND_EVENT.getOptional(soundId).orElse(null);
         if (sound == null) return false;
 
-        double x = entity.getX();
-        double y = entity.getY();
-        double z = entity.getZ();
-        if (parts.length >= 6) {
-            Double parsedX = parseRelativeCoordinate(parts[3], x);
-            Double parsedY = parseRelativeCoordinate(parts[4], y);
-            Double parsedZ = parseRelativeCoordinate(parts[5], z);
-            if (parsedX == null || parsedY == null || parsedZ == null) return false;
-            x = parsedX;
-            y = parsedY;
-            z = parsedZ;
+        double originX = entity.getX();
+        double originY = entity.getY();
+        double originZ = entity.getZ();
+        Vec3 position = new Vec3(originX, originY, originZ);
+        int argumentStart = parts.length;
+        if (parts.length > 3) {
+            // Some imported source commands encode the three zero-relative
+            // coordinates as the compact token "~~~". Standard "~ ~ ~"
+            // coordinates and relative offsets are supported as well.
+            if ("~~~".equals(parts[3])) {
+                argumentStart = 4;
+            } else {
+                position = parseBedrockPlaySoundPosition(parts, 3, originX, originY, originZ);
+                if (position == null) return false;
+                argumentStart = 6;
+            }
         }
 
+        int parameterCount = parts.length - argumentStart;
+        if (parameterCount < 0 || parameterCount > 3) return false;
         float volume = 1.0F;
         float pitch = 1.0F;
-        if (parts.length >= 7) {
-            try { volume = Float.parseFloat(parts[6]); }
-            catch (NumberFormatException invalidVolume) { return false; }
+        float minimumVolume = 0.0F;
+        try {
+            if (parameterCount >= 1) volume = Float.parseFloat(parts[argumentStart]);
+            if (parameterCount >= 2) pitch = Float.parseFloat(parts[argumentStart + 1]);
+            if (parameterCount >= 3) minimumVolume = Float.parseFloat(parts[argumentStart + 2]);
+        } catch (NumberFormatException invalidParameter) {
+            return false;
         }
-        if (parts.length >= 8) {
-            try { pitch = Float.parseFloat(parts[7]); }
-            catch (NumberFormatException invalidPitch) { return false; }
-        }
-        if (!Float.isFinite(volume) || volume < 0.0F || volume > 16.0F
-            || !Float.isFinite(pitch) || pitch < 0.0F || pitch > 2.0F) return false;
+        if (!isValidBedrockPlaySoundParameters(volume, pitch, minimumVolume)) return false;
+        if (!(entity.level() instanceof ServerLevel serverLevel)) return false;
 
-        entity.level().playSound(null, x, y, z, sound, SoundSource.NEUTRAL, volume, pitch);
+        var soundHolder = BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound);
+        long seed = entity.getRandom().nextLong();
+        double maximumAudibleDistance = 16.0D * volume;
+        double maximumAudibleDistanceSqr = maximumAudibleDistance * maximumAudibleDistance;
+        for (ServerPlayer player : serverLevel.players()) {
+            if (!isBedrockPlaySoundRecipient(selector, originX, originY, originZ,
+                    player.getX(), player.getY(), player.getZ())) {
+                continue;
+            }
+
+            double soundX = position.x;
+            double soundY = position.y;
+            double soundZ = position.z;
+            float recipientVolume = volume;
+            if (minimumVolume > 0.0F
+                && player.distanceToSqr(soundX, soundY, soundZ) > maximumAudibleDistanceSqr) {
+                // Bedrock's minimumVolume keeps the effect audible outside the
+                // positional attenuation sphere. Center that fallback at the
+                // recipient so Java's positional attenuation does not erase it.
+                soundX = player.getX();
+                soundY = player.getY();
+                soundZ = player.getZ();
+                recipientVolume = minimumVolume;
+            }
+
+            player.connection.send(new ClientboundSoundPacket(soundHolder, SoundSource.NEUTRAL,
+                soundX, soundY, soundZ, recipientVolume, pitch, seed));
+        }
         return true;
+    }
+
+    static boolean isSupportedBedrockPlaySoundSelector(String selector) {
+        return selector == null || "@a".equals(selector) || "@a[r=15]".equals(selector);
+    }
+
+    static boolean isBedrockPlaySoundRecipient(String selector,
+                                               double originX, double originY, double originZ,
+                                               double playerX, double playerY, double playerZ) {
+        if (!isSupportedBedrockPlaySoundSelector(selector)) return false;
+        if (selector == null || "@a".equals(selector)) return true;
+        double dx = playerX - originX;
+        double dy = playerY - originY;
+        double dz = playerZ - originZ;
+        return dx * dx + dy * dy + dz * dz <= 225.0D;
+    }
+
+    static Vec3 parseBedrockPlaySoundPosition(String[] parts, int start,
+                                              double originX, double originY, double originZ) {
+        if (parts == null || start < 0) return null;
+        if (start >= parts.length || "~~~".equals(parts[start])) {
+            return new Vec3(originX, originY, originZ);
+        }
+        if (start + 2 >= parts.length) return null;
+        Double x = parseRelativeCoordinate(parts[start], originX);
+        Double y = parseRelativeCoordinate(parts[start + 1], originY);
+        Double z = parseRelativeCoordinate(parts[start + 2], originZ);
+        if (x == null || y == null || z == null) return null;
+        return new Vec3(x, y, z);
+    }
+
+    static boolean isValidBedrockPlaySoundParameters(float volume, float pitch, float minimumVolume) {
+        return Float.isFinite(volume) && volume >= 0.0F && volume <= 1.0F
+            && Float.isFinite(pitch) && pitch >= 0.0F && pitch <= 256.0F
+            && Float.isFinite(minimumVolume) && minimumVolume >= 0.0F && minimumVolume <= 1.0F;
     }
 
     static ResourceLocation resolveBedrockSoundId(String soundName) {
