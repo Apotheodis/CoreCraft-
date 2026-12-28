@@ -94,7 +94,9 @@ class BedrockEntityStateTests(unittest.TestCase):
             "ByteTag.valueOf(primitive.getAsBoolean())",
         ):
             self.assertIn(token, source)
-        self.assertIn('case "conditional", "randomize", "literal"', source)
+        self.assertIn('case "randomize" -> executeRandomize(entity, object, counter, triggerDepth)', source)
+        self.assertIn('case "conditional", "literal" -> counter.unsupported++', source)
+        self.assertIn('case "queue_command" -> applyQueuedCommands(entity, payload, counter)', source)
         self.assertIn("Never run raw conditional actions without a filter evaluator", source)
 
 
