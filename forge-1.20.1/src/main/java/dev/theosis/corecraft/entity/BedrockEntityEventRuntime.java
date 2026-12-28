@@ -288,6 +288,11 @@ public final class BedrockEntityEventRuntime {
             return evaluateHasComponentGroup(subjectCore.getBedrockComponentGroups(), filter.get("value"), operator);
         }
 
+        if ("is_family".equals(test)) {
+            if (filter.has("domain") || subjectCore == null) return new FilterResult(false, false);
+            return evaluateIsFamily(subjectCore.getBedrockFamilies(), filter.get("value"), operator);
+        }
+
         if ("is_difficulty".equals(test)) {
             JsonElement expectedValue = filter.get("value");
             if (expectedValue == null || !expectedValue.isJsonPrimitive()
@@ -397,6 +402,11 @@ public final class BedrockEntityEventRuntime {
     static FilterResult evaluateHasComponent(Set<String> activeComponents,
                                                 JsonElement expectedValue, String operator) {
         return evaluateHasComponentGroup(activeComponents, expectedValue, operator);
+    }
+
+    static FilterResult evaluateIsFamily(Set<String> activeFamilies,
+                                             JsonElement expectedValue, String operator) {
+        return evaluateHasComponentGroup(activeFamilies, expectedValue, operator);
     }
 
     static FilterResult evaluateHasComponentGroup(Set<String> activeGroups,
