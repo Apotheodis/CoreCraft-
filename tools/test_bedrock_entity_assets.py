@@ -61,7 +61,7 @@ class BedrockEntityAssetExportTests(unittest.TestCase):
             textures.mkdir(parents=True)
             valid = textures / "adult.png"
             valid.write_bytes(
-                b"\\x89PNG\\r\\n\\x1a\\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", 64, 64)
+                b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", 64, 64)
             )
             invalid = textures / "baby.png"
             invalid.write_bytes(b"not a png file")
