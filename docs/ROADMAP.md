@@ -45,12 +45,12 @@
 - In-game parity validation of soldier ranged combat, projectile bounce/collision, and behavior across both loaders.
 - Source-mapped swordsman shield cycle: 1–2 second trigger delay, 1–3 second block duration, reduced movement speed, source-listed projectile reflection, and axe-triggered unblock.
 - Normal, Fire and Ice web projectiles use a shared dedicated runtime with source launch/gravity/angle settings, entity-hit removal and block-hit embedding with the configured shake interval; original per-variant textures and shared animations are retained.
-- Runtime Bedrock event adapters now persist component-group membership and typed entity properties, execute ordered sequences, and dispatch self-target `trigger` actions with a bounded recursion depth on both loaders. `randomize`, `filters`, `queue_command`, and trigger targets other than `self` remain explicitly unsupported; the dedicated `soul_spirit` hover-AI slice remains in progress.
+- Runtime Bedrock event adapters now persist component-group membership and typed entity properties, execute ordered sequences, dispatch bounded self-target `trigger` actions, and select exactly one `randomize` branch using source weights (including the documented default weight of 1.0) on both loaders. Filtered sequences fail closed. `filters`, `queue_command`, and trigger targets other than `self` remain explicitly unsupported; the dedicated `soul_spirit` hover-AI slice remains in progress.
 
 ## Remaining work
 
 1. **Entity AI and state transitions**
-   - Expand the Bedrock event runtime with evaluated filters, weighted randomization, safe command adapters, and non-self trigger targets. The current runtime already supports add/remove component groups, typed properties, ordered sequences, and bounded self-target triggers.
+   - Expand the Bedrock event runtime with evaluated filters, safe command adapters, and non-self trigger targets. The current runtime supports weighted randomization, add/remove component groups, typed properties, ordered sequences, and bounded self-target triggers.
    - Implement filter semantics only where the Java runtime adapter supports the source tests; preserve diagnostics for unsupported filters/actions.
    - Add dedicated AI for the remaining hostile, passive, utility and boss entities instead of relying on generic `PathfinderMob` fallback classes.
 2. **Projectile and vehicle parity**
