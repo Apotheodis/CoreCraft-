@@ -21,6 +21,48 @@ public final class CoreCraftBoatGameTests {
     }
 
     @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
+    public static void coreCraftBoatsCarryPassengersAndPersistChestInventory(GameTestHelper helper) {
+        Level level = helper.getLevel();
+        CoreCraftBoat boat = new CoreCraftBoat(EntityRegistry.CACTUS_BOAT.get(), level);
+        boat.setPos(1.5D, 2.0D, 1.5D);
+        helper.assertTrue(level.addFreshEntity(boat), "Core Craft boat must spawn in the GameTest world");
+
+        var passenger = net.minecraft.world.entity.EntityType.VILLAGER.create(level);
+        var secondPassenger = net.minecraft.world.entity.EntityType.COW.create(level);
+        helper.assertTrue(passenger != null && secondPassenger != null,
+            "both vanilla passenger entities must be created");
+        if (passenger != null && secondPassenger != null) {
+            passenger.setPos(1.5D, 2.0D, 1.5D);
+            secondPassenger.setPos(1.5D, 2.0D, 1.5D);
+            helper.assertTrue(level.addFreshEntity(passenger), "passenger must spawn in the GameTest world");
+            helper.assertTrue(level.addFreshEntity(secondPassenger), "second passenger must spawn in the GameTest world");
+            boolean mounted = passenger.startRiding(boat);
+            boolean secondMounted = secondPassenger.startRiding(boat);
+            helper.assertTrue(mounted && secondMounted && boat.getPassengers().contains(passenger)
+                    && boat.getPassengers().contains(secondPassenger) && boat.getPassengers().size() == 2,
+                "Core Craft boats must retain vanilla two-passenger capacity");
+            passenger.stopRiding();
+            secondPassenger.stopRiding();
+        }
+
+        CoreCraftChestBoat chestBoat = new CoreCraftChestBoat(EntityRegistry.CACTUS_CHEST_BOAT.get(), level);
+        chestBoat.setPos(4.5D, 2.0D, 1.5D);
+        helper.assertTrue(level.addFreshEntity(chestBoat), "Core Craft chest boat must spawn in the GameTest world");
+        chestBoat.setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND, 3));
+
+        net.minecraft.nbt.CompoundTag saved = chestBoat.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+        CoreCraftChestBoat restored = new CoreCraftChestBoat(EntityRegistry.CACTUS_CHEST_BOAT.get(), level);
+        restored.load(saved);
+        helper.assertTrue(restored.getContainerSize() == 27,
+            "restored Core Craft chest boat must retain its 27-slot container");
+        helper.assertTrue(restored.getItem(0).is(net.minecraft.world.item.Items.DIAMOND)
+                && restored.getItem(0).getCount() == 3,
+            "chest boat inventory contents must survive entity NBT save and load");
+        helper.succeed();
+    }
+
+    @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void coreCraftBoatsKeepItemIdentityAndChestInventory(GameTestHelper helper) {
         Level level = helper.getLevel();
