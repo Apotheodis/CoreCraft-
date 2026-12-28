@@ -101,9 +101,15 @@ class BedrockEntityStateTests(unittest.TestCase):
         ):
             self.assertIn(token, source)
         self.assertIn('case "randomize" -> executeRandomize(entity, object, counter, triggerDepth)', source)
-        self.assertIn('case "conditional", "literal" -> counter.unsupported++', source)
+        self.assertIn('case "conditional" -> executeConditional(', source)
+        self.assertIn('case "literal" -> counter.unsupported++', source)
         self.assertIn('case "queue_command" -> applyQueuedCommands(entity, payload, counter)', source)
-        self.assertIn("Never run raw conditional actions without a filter evaluator", source)
+        self.assertIn('if ("int_property".equals(test))', source)
+        self.assertIn('if ("enum_property".equals(test))', source)
+        self.assertIn('if ("bool_property".equals(test))', source)
+        self.assertIn('if ("is_difficulty".equals(test))', source)
+        self.assertIn("evaluateFilterGroup", source)
+        self.assertIn("non-self property subjects", source)
 
 
     def test_event_registry_is_identical_and_reads_generated_resource(self):
