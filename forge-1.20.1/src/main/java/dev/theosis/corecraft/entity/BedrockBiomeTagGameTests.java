@@ -49,6 +49,33 @@ public final class BedrockBiomeTagGameTests {
 
     @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockVariantReadsRootThenActiveGroupOverrides(GameTestHelper helper) {
+        var root = JsonParser.parseString("{\"value\":4}");
+        var rootOnly = CoreCraftEntity.resolveBedrockVariant(root, java.util.List.of());
+        helper.assertTrue(rootOnly != null && rootOnly == 4,
+            "root minecraft:variant is used when no active group overrides it");
+
+        var override = JsonParser.parseString("{\"minecraft:variant\":{\"value\":7}}");
+        var rootAndGroup = CoreCraftEntity.resolveBedrockVariant(
+            root, java.util.List.of(override)
+        );
+        helper.assertTrue(rootAndGroup != null && rootAndGroup == 7,
+            "active group minecraft:variant overrides the root variant");
+
+        var implicitZero = CoreCraftEntity.resolveBedrockVariant(null, java.util.List.of());
+        helper.assertTrue(implicitZero != null && implicitZero == 0,
+            "entities without a root or active-group variant keep implicit variant zero");
+
+        var malformedRoot = CoreCraftEntity.resolveBedrockVariant(
+            JsonParser.parseString("{\"value\":\"four\"}"), java.util.List.of()
+        );
+        helper.assertTrue(malformedRoot == null,
+            "malformed root variant values fail closed");
+        helper.succeed();
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockIsFamilyReadsRootAndActiveGroupFamilies(GameTestHelper helper) {
         java.util.Set<String> families = new java.util.LinkedHashSet<>();
         CoreCraftEntity.collectBedrockFamilies(families,
