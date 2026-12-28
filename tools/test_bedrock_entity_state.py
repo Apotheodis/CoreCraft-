@@ -82,6 +82,29 @@ class BedrockEntityStateTests(unittest.TestCase):
         ):
             self.assertIn(token, source)
 
+    def test_other_subject_game_tests_cover_context_and_fail_closed_cases(self):
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        for loader in LOADERS:
+            source = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            self.assertIn("bedrockOtherSubjectUsesCallerEntityAndFailsClosedWhenMissing", source)
+            self.assertIn('subject other evaluates the supplied Mob', source)
+            self.assertIn('subject other without a caller-supplied entity fails closed', source)
+            self.assertIn('unresolved Bedrock subjects fail closed', source)
+
+    def test_event_runtime_threads_other_subject_without_implicit_fallback(self):
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        entity_path = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
+        for loader in LOADERS:
+            runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            entity = (ROOT / loader / entity_path).read_text(encoding="utf-8")
+            self.assertIn('execute(CoreCraftEntity entity, Entity other, JsonElement action)', runtime)
+            self.assertIn('Entity filterSubject = "other".equals(subjectName) ? other : entity;', runtime)
+            self.assertIn('if (filterSubject == null) return new FilterResult(false, false);', runtime)
+            self.assertIn('private static FilterResult evaluateHasBiomeTag(Entity entity,', runtime)
+            self.assertIn('private static FilterResult evaluateHasEquipment(LivingEntity entity,', runtime)
+            self.assertIn('triggerBedrockEvent(String eventName, Entity other)', entity)
+            self.assertIn('BedrockEntityEventRuntime.execute(this, other, action)', entity)
+
     def test_target_distance_game_tests_cover_comparisons_and_missing_target(self):
         test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
         for loader in LOADERS:
