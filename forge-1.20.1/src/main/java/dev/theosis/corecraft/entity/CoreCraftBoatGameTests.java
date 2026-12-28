@@ -29,24 +29,20 @@ public final class CoreCraftBoatGameTests {
         helper.assertTrue(level.addFreshEntity(boat), "Core Craft boat must spawn in the GameTest world");
 
         var passenger = net.minecraft.world.entity.EntityType.VILLAGER.create(level);
-        helper.assertTrue(passenger != null, "a vanilla passenger entity must be created");
-        if (passenger != null) {
-            passenger.setPos(1.5D, 2.0D, 1.5D);
-            helper.assertTrue(level.addFreshEntity(passenger), "passenger must spawn in the GameTest world");
-            boolean mounted = passenger.startRiding(boat);
-            helper.assertTrue(mounted && boat.getPassengers().contains(passenger),
-                "Core Craft boats must accept a passenger through vanilla riding behavior");
-            passenger.stopRiding();
-        }
-
         var secondPassenger = net.minecraft.world.entity.EntityType.COW.create(level);
-        helper.assertTrue(secondPassenger != null, "a second vanilla passenger entity must be created");
-        if (secondPassenger != null) {
+        helper.assertTrue(passenger != null && secondPassenger != null,
+            "both vanilla passenger entities must be created");
+        if (passenger != null && secondPassenger != null) {
+            passenger.setPos(1.5D, 2.0D, 1.5D);
             secondPassenger.setPos(1.5D, 2.0D, 1.5D);
+            helper.assertTrue(level.addFreshEntity(passenger), "passenger must spawn in the GameTest world");
             helper.assertTrue(level.addFreshEntity(secondPassenger), "second passenger must spawn in the GameTest world");
+            boolean mounted = passenger.startRiding(boat);
             boolean secondMounted = secondPassenger.startRiding(boat);
-            helper.assertTrue(secondMounted && boat.getPassengers().size() == 2,
+            helper.assertTrue(mounted && secondMounted && boat.getPassengers().contains(passenger)
+                    && boat.getPassengers().contains(secondPassenger) && boat.getPassengers().size() == 2,
                 "Core Craft boats must retain vanilla two-passenger capacity");
+            passenger.stopRiding();
             secondPassenger.stopRiding();
         }
 
