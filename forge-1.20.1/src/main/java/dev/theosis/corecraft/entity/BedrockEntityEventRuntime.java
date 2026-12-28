@@ -275,6 +275,14 @@ public final class BedrockEntityEventRuntime {
             return evaluateBooleanFilter(readBooleanEntityState(test, filterSubject), filter.get("value"), operator);
         }
 
+        if ("has_target".equals(test)) {
+            if (filter.has("domain") || subjectMob == null) return new FilterResult(false, false);
+            JsonElement expectedTarget = filter.get("value");
+            // Bedrock's has_target predicate defaults to true when value is omitted.
+            if (expectedTarget == null) expectedTarget = new JsonPrimitive(true);
+            return evaluateBooleanFilter(subjectMob.getTarget() != null, expectedTarget, operator);
+        }
+
         if ("target_distance".equals(test)) {
             if (filter.has("domain")) return new FilterResult(false, false);
             if (subjectMob == null) return new FilterResult(false, false);
