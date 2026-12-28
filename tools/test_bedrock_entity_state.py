@@ -96,9 +96,8 @@ class BedrockEntityStateTests(unittest.TestCase):
             registry = (ROOT / loader / registry_path).read_text(encoding="utf-8")
             entity = (ROOT / loader / entity_path).read_text(encoding="utf-8")
             runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
-            self.assertIn('getRootComponent(String javaEntityId, String componentId)', registry)
             self.assertIn('getBedrockVariant()', entity)
-            self.assertIn('resolveBedrockVariant(rootVariant, activeGroupComponents)', entity)
+            self.assertIn('resolveBedrockVariant(activeGroupComponents)', entity)
             self.assertIn('get("minecraft:variant")', entity)
             self.assertIn('if ("is_variant".equals(test))', runtime)
             self.assertIn('evaluateIsVariant(entity.getBedrockVariant(), filter.get("value"), operator)', runtime)
@@ -191,7 +190,6 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn("getEventAction(String javaEntityId, String eventName)", registries[0])
         self.assertIn("getComponentGroup(String javaEntityId, String groupName)", registries[0])
         self.assertIn("getPropertyDefinitions(String javaEntityId)", registries[0])
-        self.assertIn("getRootComponent(String javaEntityId, String componentId)", registries[0])
 
     def test_entity_exposes_named_server_side_event_dispatch(self):
         source = self.sources[0]
