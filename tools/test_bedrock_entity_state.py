@@ -120,8 +120,8 @@ class BedrockEntityStateTests(unittest.TestCase):
         for loader in LOADERS:
             source = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
             self.assertIn('if ("target_distance".equals(test))', source)
-            self.assertIn('var target = entity.getTarget();', source)
-            self.assertIn('entity.distanceTo(target)', source)
+            self.assertIn('var target = subjectMob.getTarget();', source)
+            self.assertIn('subjectMob.distanceTo(target)', source)
             self.assertIn('evaluateTargetDistance(actualDistance, filter.get("value"), operator)', source)
             self.assertIn('if (actualDistance == null) return new FilterResult(true, false);', source)
 
@@ -143,7 +143,7 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn('resolveBedrockVariant(activeGroupComponents)', entity)
             self.assertIn('get("minecraft:variant")', entity)
             self.assertIn('if ("is_variant".equals(test))', runtime)
-            self.assertIn('evaluateIsVariant(entity.getBedrockVariant(), filter.get("value"), operator)', runtime)
+            self.assertIn('evaluateIsVariant(subjectCore.getBedrockVariant(), filter.get("value"), operator)', runtime)
 
 
     def test_event_runtime_is_identical_across_loaders(self):
@@ -168,7 +168,7 @@ class BedrockEntityStateTests(unittest.TestCase):
             "ByteTag.valueOf(primitive.getAsBoolean())",
         ):
             self.assertIn(token, source)
-        self.assertIn('case "randomize" -> executeRandomize(entity, object, counter, triggerDepth)', source)
+        self.assertIn('case "randomize" -> executeRandomize(entity, object, counter, triggerDepth, other)', source)
         self.assertIn('case "conditional" -> executeConditional(', source)
         self.assertIn('case "literal" -> counter.unsupported++', source)
         self.assertIn('case "queue_command" -> applyQueuedCommands(entity, payload, counter)', source)
@@ -178,11 +178,11 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn('if ("bool_property".equals(test))', source)
         self.assertIn('if ("is_difficulty".equals(test))', source)
         self.assertIn('if ("has_biome_tag".equals(test))', source)
-        self.assertIn('evaluateHasBiomeTag(entity, filter.get("value"), operator)', source)
+        self.assertIn('evaluateHasBiomeTag(filterSubject, filter.get("value"), operator)', source)
         self.assertIn('TagKey.create(Registries.BIOME, tagId)', source)
         self.assertIn('actualBiome.is(biomeTag)', source)
         self.assertIn('if ("has_equipment".equals(test))', source)
-        self.assertIn('evaluateHasEquipment(entity, domain, filter.get("value"), operator)', source)
+        self.assertIn('evaluateHasEquipment(subjectLiving, domain, filter.get("value"), operator)', source)
         self.assertIn('"cc".equals(itemId.getNamespace())', source)
         self.assertIn('ResourceLocation.tryParse("corecraft:" + itemId.getPath())', source)
         self.assertIn('entity.getItemBySlot(EquipmentSlot.MAINHAND)', source)
@@ -192,10 +192,10 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn('!"self".equals(subjectName)', source)
         self.assertIn('if ("has_component_group".equals(test))', source)
         self.assertIn('if ("is_variant".equals(test))', source)
-        self.assertIn('evaluateIsVariant(entity.getBedrockVariant(), filter.get("value"), operator)', source)
+        self.assertIn('evaluateIsVariant(subjectCore.getBedrockVariant(), filter.get("value"), operator)', source)
         self.assertIn('if ("has_component".equals(test))', source)
-        self.assertIn('evaluateHasComponent(entity.getBedrockComponentIds(), filter.get("value"), operator)', source)
-        self.assertIn('evaluateHasComponentGroup(entity.getBedrockComponentGroups(), filter.get("value"), operator)', source)
+        self.assertIn('evaluateHasComponent(subjectCore.getBedrockComponentIds(), filter.get("value"), operator)', source)
+        self.assertIn('evaluateHasComponentGroup(subjectCore.getBedrockComponentGroups(), filter.get("value"), operator)', source)
         self.assertIn('activeGroups.contains(expectedValue.getAsString())', source)
         self.assertIn('case "!="', source)
 
