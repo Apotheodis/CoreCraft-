@@ -121,6 +121,8 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn('if ("is_difficulty".equals(test))', source)
         self.assertIn('if ("has_equipment".equals(test))', source)
         self.assertIn('evaluateHasEquipment(entity, domain, filter.get("value"), operator)', source)
+        self.assertIn('"cc".equals(itemId.getNamespace())', source)
+        self.assertIn('ResourceLocation.tryParse("corecraft:" + itemId.getPath())', source)
         self.assertIn('entity.getItemBySlot(EquipmentSlot.MAINHAND)', source)
         self.assertIn('entity.getItemBySlot(EquipmentSlot.OFFHAND)', source)
         self.assertIn("evaluateFilterGroup", source)
