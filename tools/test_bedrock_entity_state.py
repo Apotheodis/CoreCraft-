@@ -384,7 +384,7 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn('bedrockTriggerRejectsUnmappedRecipientsAndKeepsStringSelfShorthand', tests)
             self.assertIn('trigger target other dispatches cc:block', tests)
             self.assertIn('trigger target target dispatches cc:block', tests)
-        self.assertEqual(runtimes[0], runtimes
+        self.assertEqual(runtimes[0], runtimes[1])
 
     def test_bedrock_variant_game_tests_cover_root_and_active_group_overrides(self):
         test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
@@ -406,7 +406,6 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn('if (rootVariant == null) variant = Integer.valueOf(0);', source)
             self.assertIn('if (variant == null) return null;', source)
 
-[1])
 
 if __name__ == "__main__":
     unittest.main()
