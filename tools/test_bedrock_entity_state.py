@@ -70,8 +70,32 @@ class BedrockEntityStateTests(unittest.TestCase):
             "ByteTag.valueOf(primitive.getAsBoolean())",
         ):
             self.assertIn(token, source)
-        self.assertIn("Molang expressions, randomize, trigger dispatch", source)
+        self.assertIn('case "conditional", "randomize", "literal"', source)
+        self.assertIn("Never run raw conditional actions without a filter evaluator", source)
 
+
+    def test_event_registry_is_identical_and_reads_generated_resource(self):
+        registry_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRegistry.java")
+        registries = [
+            (ROOT / loader / registry_path).read_text(encoding='utf-8')
+            for loader in LOADERS
+        ]
+        self.assertEqual(registries[0], registries[1])
+        self.assertIn("/data/corecraft/bedrock_entity_event_plans.json", registries[0])
+        self.assertIn("getEventAction(String javaEntityId, String eventName)", registries[0])
+        self.assertIn("getComponentGroup(String javaEntityId, String groupName)", registries[0])
+
+    def test_entity_exposes_named_server_side_event_dispatch(self):
+        source = self.sources[0]
+        self.assertIn("triggerBedrockEvent(String eventName)", source)
+        self.assertIn("BedrockEntityEventRegistry.getEventAction(javaEntityId, eventName)", source)
+        self.assertIn("BuiltInRegistries.ENTITY_TYPE.getKey(this.getType())", source)
+
+    def test_both_gradle_builds_generate_and_package_event_plan_resource(self):
+        for loader in LOADERS:
+            gradle = (ROOT / loader / "build.gradle").read_text(encoding="utf-8")
+            self.assertIn("generateBedrockEventPlans", gradle)
+            self.assertIn("generate_bedrock_event_plans.py", gradle)
 
 if __name__ == "__main__":
     unittest.main()
