@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Bedrock `playsound` now supports source-pack `@a` and `@a[r=15]` recipients, compact `~~~` and standard relative coordinates, and documented volume/pitch/minimum-volume ranges. It sends targeted server sound packets, including cross-dimension `@a` broadcasts and dimension-local radius selection.
 - Bedrock `in_water` and `in_lava` filters now evaluate the selected entity's live fluid contact on both loaders; omitted `in_lava` values default to true, and `other` subject selection is covered by GameTests.
 
 ### Fixed
