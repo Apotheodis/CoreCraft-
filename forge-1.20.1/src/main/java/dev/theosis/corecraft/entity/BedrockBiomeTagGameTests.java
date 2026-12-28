@@ -8,13 +8,15 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /** Deterministic tests for Bedrock biome-tag to Java biome-tag mappings. */
 @GameTestHolder("corecraft")
 public final class BedrockBiomeTagGameTests {
     private BedrockBiomeTagGameTests() {}
 
-    @GameTest(template = "empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockBiomeTagEvaluatorMapsDesertAndOperators(GameTestHelper helper) {
         Holder<Biome> desert = helper.getLevel().registryAccess()
             .registryOrThrow(Registries.BIOME).getHolderOrThrow(Biomes.DESERT);
