@@ -1,5 +1,6 @@
 {
-  size: [I; 3, 8, 8],
+  DataVersion: 3955,
+  size: [I; 8, 8, 8],
   palette: [
     {Name: "minecraft:air"}
   ],
