@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -243,6 +244,11 @@ public final class BedrockEntityEventRuntime {
             return evaluateHasBiomeTag(entity, filter.get("value"), operator);
         }
 
+        if ("has_component_group".equals(test)) {
+            if (filter.has("domain")) return new FilterResult(false, false);
+            return evaluateHasComponentGroup(entity.getBedrockComponentGroups(), filter.get("value"), operator);
+        }
+
         if ("is_difficulty".equals(test)) {
             JsonElement expectedValue = filter.get("value");
             if (expectedValue == null || !expectedValue.isJsonPrimitive()
@@ -311,6 +317,22 @@ public final class BedrockEntityEventRuntime {
         }
 
         return new FilterResult(false, false);
+    }
+
+    static FilterResult evaluateHasComponentGroup(Set<String> activeGroups,
+                                                       JsonElement expectedValue, String operator) {
+        if (activeGroups == null || expectedValue == null || !expectedValue.isJsonPrimitive()
+            || !expectedValue.getAsJsonPrimitive().isString()
+            || expectedValue.getAsString().isBlank()) {
+            return new FilterResult(false, false);
+        }
+
+        boolean active = activeGroups.contains(expectedValue.getAsString());
+        return switch (operator) {
+            case "==", "=", "equals" -> new FilterResult(true, active);
+            case "!=", "<>", "not" -> new FilterResult(true, !active);
+            default -> new FilterResult(false, false);
+        };
     }
 
     /**
