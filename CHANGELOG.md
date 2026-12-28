@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Core Craft chest boats now select the source-exported chest geometry variant instead of rendering with the ordinary boat hull model.
+
 ### Added
 - Bedrock `is_family` event filters now read `minecraft:type_family` from entity root components and active component groups, combining declared family identifiers without guessing from Java entity types. Equality and negation are supported; malformed predicates fail closed on both loaders.
 
