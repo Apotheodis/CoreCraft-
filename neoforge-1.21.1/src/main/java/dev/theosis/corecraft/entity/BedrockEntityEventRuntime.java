@@ -347,7 +347,7 @@ public final class BedrockEntityEventRuntime {
         );
         if (tagId == null) return new FilterResult(false, false);
         TagKey<Biome> biomeTag = TagKey.create(Registries.BIOME, tagId);
-        boolean matches = entity.level().getBiome(entity.blockPosition()).is(biomeTag);
+        boolean matches = actualBiome.is(biomeTag);
 
         return switch (operator) {
             case "==", "=", "equals" -> new FilterResult(true, matches);
