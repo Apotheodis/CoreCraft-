@@ -331,3 +331,23 @@ class BedrockEntityStateTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_has_equipment_domains_and_other_subject_biome_filters(self):
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        runtimes = []
+        for loader in LOADERS:
+            runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            tests = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            runtimes.append(runtime)
+            self.assertIn('String domain = "any";', runtime)
+            self.assertIn('if (domainValue == null) return new FilterResult(false, false);', runtime)
+            for domain in ("any", "armor", "feet", "hand", "head", "leg", "main_hand", "torso"):
+                self.assertIn(f'case "{domain}"', runtime)
+            self.assertIn('evaluateHasEquipment(subjectLiving, domain, filter.get("value"), operator)', runtime)
+            self.assertIn('evaluateHasBiomeTag(filterSubject, filter.get("value"), operator)', runtime)
+            self.assertIn("bedrockOtherSubjectEquipmentAndBiomeFiltersUseOtherEntity", tests)
+            self.assertIn("omitted has_equipment domain defaults to any", tests)
+            self.assertIn("has_biome_tag subject other resolves the supplied entity's actual biome", tests)
+        self.assertEqual(runtimes[0], runtimes[1])
+
