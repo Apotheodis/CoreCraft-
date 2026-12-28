@@ -200,7 +200,7 @@ class BedrockEntityStateTests(unittest.TestCase):
             entity = (ROOT / loader / entity_path).read_text(encoding="utf-8")
             runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
             self.assertIn('getBedrockVariant()', entity)
-            self.assertIn('resolveBedrockVariant(activeGroupComponents)', entity)
+            self.assertIn('resolveBedrockVariant(null, activeGroupComponents)', entity)
             self.assertIn('get("minecraft:variant")', entity)
             self.assertIn('if ("is_variant".equals(test))', runtime)
             self.assertIn('evaluateIsVariant(subjectCore.getBedrockVariant(), filter.get("value"), operator)', runtime)
@@ -385,6 +385,27 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn('trigger target other dispatches cc:block', tests)
             self.assertIn('trigger target target dispatches cc:block', tests)
         self.assertEqual(runtimes[0], runtimes[1])
+
+    def test_bedrock_variant_game_tests_cover_root_and_active_group_overrides(self):
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        for loader in LOADERS:
+            source = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            self.assertIn("bedrockVariantReadsRootThenActiveGroupOverrides", source)
+            self.assertIn("root minecraft:variant is used", source)
+            self.assertIn("active group minecraft:variant overrides the root variant", source)
+            self.assertIn("malformed root variant values fail closed", source)
+
+    def test_bedrock_variant_runtime_reads_root_component_and_preserves_null(self):
+        entity_path = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
+        for loader in LOADERS:
+            source = (ROOT / loader / entity_path).read_text(encoding="utf-8")
+            self.assertIn('getRootComponent(entityId, "minecraft:variant")', source)
+            self.assertIn('resolveBedrockVariant(rootVariant, activeGroupComponents)', source)
+            self.assertIn('return resolveBedrockVariant(null, activeGroupComponents);', source)
+            self.assertIn('Integer variant = readBedrockVariant(rootVariant);', source)
+            self.assertIn('if (rootVariant == null) variant = Integer.valueOf(0);', source)
+            self.assertIn('if (variant == null) return null;', source)
+
 
 if __name__ == "__main__":
     unittest.main()
