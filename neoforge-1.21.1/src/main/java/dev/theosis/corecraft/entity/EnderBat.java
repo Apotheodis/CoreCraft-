@@ -2,7 +2,8 @@ package dev.theosis.corecraft.entity;
 
 import dev.theosis.corecraft.registry.EntityRegistry;
 import dev.theosis.corecraft.systems.EnderBatRules;
-import mod.azure.azurelib.common.simple.AzSimple;
+import mod.azure.azurelib.common.animation.dispatch.command.AzCommand;
+import mod.azure.azurelib.common.animation.play_behavior.AzPlayBehaviors;
 import java.util.EnumSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.DamageTypeTags;
@@ -91,7 +92,8 @@ public final class EnderBat extends PathfinderMob implements RangedAttackMob {
         // exact Bedrock clip and release the matching orb at that cue, not at wind-up.
         this.pendingShotTarget = target;
         this.pendingShotTicks = EnderBatRules.ATTACK_CHARGE_TICKS;
-        AzSimple.play(this, EnderBatRules.SHOOT_ANIMATION);
+        AzCommand.create("base_controller", EnderBatRules.SHOOT_ANIMATION, AzPlayBehaviors.PLAY_ONCE)
+            .sendForEntity(this);
     }
 
     private void releaseChargedShot() {
@@ -151,7 +153,8 @@ public final class EnderBat extends PathfinderMob implements RangedAttackMob {
         this.pendingShotTarget = null;
         this.setHealth(EnderBatRules.DEATH_HEALTH_THRESHOLD);
         // Play the source's one-second, hold-on-last-frame death clip without invoking vanilla death/loot.
-        AzSimple.play(this, EnderBatRules.DEATH_ANIMATION);
+        AzCommand.create("base_controller", EnderBatRules.DEATH_ANIMATION, AzPlayBehaviors.HOLD_ON_LAST_FRAME)
+            .sendForEntity(this);
     }
 
     @Override
