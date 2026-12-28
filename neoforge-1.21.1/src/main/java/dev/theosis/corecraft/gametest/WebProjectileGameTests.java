@@ -19,7 +19,8 @@ public final class WebProjectileGameTests {
         var owner = helper.spawn(EntityType.ZOMBIE, new Vec3(1.5D, 2.5D, 1.5D));
         owner.setNoAi(true);
         owner.setNoGravity(true);
-        Zombie target = helper.spawn(EntityType.ZOMBIE, new Vec3(4.5D, 2.5D, 1.5D));
+        // Use a passive, non-burning target so daylight fire cannot masquerade as projectile damage.
+        var target = helper.spawn(EntityType.COW, new Vec3(4.5D, 2.5D, 1.5D));
         target.setNoAi(true);
         target.setNoGravity(true);
 
