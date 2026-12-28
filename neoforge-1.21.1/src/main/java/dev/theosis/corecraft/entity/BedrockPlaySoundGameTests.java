@@ -24,13 +24,16 @@ public final class BedrockPlaySoundGameTests {
             "self-only selectors remain unsupported for source playsound commands");
 
         helper.assertTrue(BedrockEntityEventRuntime.isBedrockPlaySoundRecipient(
-            "@a", 0, 0, 0, 100, 64, -100
-        ), "@a selects distant players in the same dimension");
+            "@a", false, 0, 0, 0, 100, 64, -100
+        ), "@a selects distant players across dimensions");
+        helper.assertTrue(!BedrockEntityEventRuntime.isBedrockPlaySoundRecipient(
+            "@a[r=15]", false, 0, 0, 0, 1, 0, 0
+        ), "radius selectors do not match players in other dimensions");
         helper.assertTrue(BedrockEntityEventRuntime.isBedrockPlaySoundRecipient(
-            "@a[r=15]", 0, 0, 0, 15, 0, 0
+            "@a[r=15]", true, 0, 0, 0, 15, 0, 0
         ), "radius 15 includes a player exactly on the boundary");
         helper.assertTrue(!BedrockEntityEventRuntime.isBedrockPlaySoundRecipient(
-            "@a[r=15]", 0, 0, 0, 15.001, 0, 0
+            "@a[r=15]", true, 0, 0, 0, 15.001, 0, 0
         ), "radius 15 excludes players outside the boundary");
         helper.succeed();
     }
