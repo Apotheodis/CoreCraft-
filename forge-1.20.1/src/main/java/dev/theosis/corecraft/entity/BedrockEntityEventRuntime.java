@@ -244,6 +244,11 @@ public final class BedrockEntityEventRuntime {
             return evaluateHasBiomeTag(entity, filter.get("value"), operator);
         }
 
+        if ("is_family".equals(test)) {
+            if (filter.has("domain")) return new FilterResult(false, false);
+            return evaluateIsFamily(entity.getBedrockTypeFamilies(), filter.get("value"), operator);
+        }
+
         if ("has_component_group".equals(test)) {
             if (filter.has("domain")) return new FilterResult(false, false);
             return evaluateHasComponentGroup(entity.getBedrockComponentGroups(), filter.get("value"), operator);
@@ -317,6 +322,21 @@ public final class BedrockEntityEventRuntime {
         }
 
         return new FilterResult(false, false);
+    }
+
+    static FilterResult evaluateIsFamily(Set<String> actualFamilies,
+                                               JsonElement expectedValue, String operator) {
+        if (actualFamilies == null || expectedValue == null || !expectedValue.isJsonPrimitive()
+            || !expectedValue.getAsJsonPrimitive().isString()
+            || expectedValue.getAsString().isBlank()) {
+            return new FilterResult(false, false);
+        }
+        boolean matches = actualFamilies.contains(expectedValue.getAsString());
+        return switch (operator) {
+            case "==", "=", "equals" -> new FilterResult(true, matches);
+            case "!=", "<>", "not" -> new FilterResult(true, !matches);
+            default -> new FilterResult(false, false);
+        };
     }
 
     static FilterResult evaluateHasComponentGroup(Set<String> activeGroups,
