@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -16,6 +17,7 @@ import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.LongTag;
 import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 
 /** Executes the safe, state-only subset of Bedrock entity event actions and compiled plans. */
 public final class BedrockEntityEventRuntime {
@@ -30,6 +32,7 @@ public final class BedrockEntityEventRuntime {
     }
 
     private record WeightedAction(double weight, JsonElement action) {}
+    private record FilterResult(boolean supported, boolean matches) {}
 
     private static final class Counter {
         private int applied;
@@ -82,15 +85,25 @@ public final class BedrockEntityEventRuntime {
                 }
                 // A filtered or randomized action must never execute without its evaluator.
                 case "randomize" -> executeRandomize(entity, object, counter, triggerDepth);
-                case "conditional", "literal" -> counter.unsupported++;
+                case "conditional" -> executeConditional(
+                    entity, object.get("filters"), object.get("action"), counter, triggerDepth
+                );
+                case "literal" -> counter.unsupported++;
                 default -> counter.unsupported++;
             }
             return;
         }
 
-        // Never run raw conditional actions without a filter evaluator.
+        // Direct raw event JSON follows the same conditional semantics as the
+        // compiled plan representation, keeping filters attached to sibling actions.
         if (object.has("filters")) {
-            counter.unsupported++;
+            JsonObject guardedAction = new JsonObject();
+            for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
+                if (!"filters".equals(entry.getKey())) {
+                    guardedAction.add(entry.getKey(), entry.getValue().deepCopy());
+                }
+            }
+            executeConditional(entity, object.get("filters"), guardedAction, counter, triggerDepth);
             return;
         }
         // Backward compatibility for direct execution of uncompiled Bedrock action JSON.
@@ -110,8 +123,10 @@ public final class BedrockEntityEventRuntime {
         if (!node.isJsonObject()) return false;
 
         JsonObject object = node.getAsJsonObject();
-        if (object.has("filters")) return true;
         JsonElement kind = object.get("kind");
+        if (kind != null && kind.isJsonPrimitive()
+            && "conditional".equals(kind.getAsString())) return false;
+        if (object.has("filters")) return true;
         if (kind != null && kind.isJsonPrimitive()
             && "operation".equals(kind.getAsString())) {
             JsonElement operation = object.get("operation");
@@ -120,6 +135,188 @@ public final class BedrockEntityEventRuntime {
         }
         JsonElement children = object.get("children");
         return children != null && containsFilterGuard(children);
+    }
+
+    private static void executeConditional(CoreCraftEntity entity, JsonElement filters,
+                                            JsonElement action, Counter counter, int triggerDepth) {
+        if (filters == null || action == null) {
+            counter.unsupported++;
+            return;
+        }
+        FilterResult result = evaluateFilters(entity, filters);
+        if (!result.supported()) {
+            counter.unsupported++;
+            return;
+        }
+        counter.applied++;
+        if (result.matches()) {
+            executeNode(entity, action, counter, triggerDepth);
+        }
+    }
+
+    /**
+     * Bedrock filter arrays are conjunctive. Filter groups may recursively
+     * combine all_of, any_of and none_of clauses. Unknown predicates fail closed.
+     */
+    private static FilterResult evaluateFilters(CoreCraftEntity entity, JsonElement filters) {
+        if (filters == null || filters.isJsonNull()) return new FilterResult(false, false);
+        if (filters.isJsonArray()) {
+            return evaluateFilterGroup(entity, filters.getAsJsonArray(), "all_of");
+        }
+        if (!filters.isJsonObject()) return new FilterResult(false, false);
+
+        JsonObject object = filters.getAsJsonObject();
+        boolean hasGroup = object.has("all_of") || object.has("any_of") || object.has("none_of");
+        if (!hasGroup) return evaluateFilterLeaf(entity, object);
+
+        boolean matches = true;
+        for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
+            String groupName = entry.getKey();
+            if (!"all_of".equals(groupName) && !"any_of".equals(groupName)
+                && !"none_of".equals(groupName)) {
+                return new FilterResult(false, false);
+            }
+            if (!entry.getValue().isJsonArray()) return new FilterResult(false, false);
+            FilterResult group = evaluateFilterGroup(entity, entry.getValue().getAsJsonArray(), groupName);
+            if (!group.supported()) return group;
+            matches &= group.matches();
+        }
+        return new FilterResult(true, matches);
+    }
+
+    private static FilterResult evaluateFilterGroup(CoreCraftEntity entity, JsonArray filters,
+                                                    String groupName) {
+        boolean any = false;
+        boolean all = true;
+        for (JsonElement child : filters) {
+            FilterResult result = evaluateFilters(entity, child);
+            if (!result.supported()) return result;
+            any |= result.matches();
+            all &= result.matches();
+        }
+        if ("all_of".equals(groupName)) return new FilterResult(true, all);
+        if ("any_of".equals(groupName)) return new FilterResult(true, any);
+        if ("none_of".equals(groupName)) return new FilterResult(true, !any);
+        return new FilterResult(false, false);
+    }
+
+    private static FilterResult evaluateFilterLeaf(CoreCraftEntity entity, JsonObject filter) {
+        for (String key : filter.keySet()) {
+            if (!"test".equals(key) && !"subject".equals(key) && !"domain".equals(key)
+                && !"operator".equals(key) && !"value".equals(key)) {
+                return new FilterResult(false, false);
+            }
+        }
+
+        JsonElement subject = filter.get("subject");
+        if (subject != null && (!subject.isJsonPrimitive()
+            || !subject.getAsJsonPrimitive().isString()
+            || !"self".equals(subject.getAsString()))) {
+            return new FilterResult(false, false);
+        }
+
+        JsonElement testValue = filter.get("test");
+        if (testValue == null || !testValue.isJsonPrimitive()
+            || !testValue.getAsJsonPrimitive().isString()) {
+            return new FilterResult(false, false);
+        }
+        String test = testValue.getAsString();
+
+        String operator = "==";
+        JsonElement operatorValue = filter.get("operator");
+        if (operatorValue != null) {
+            if (!operatorValue.isJsonPrimitive()
+                || !operatorValue.getAsJsonPrimitive().isString()) {
+                return new FilterResult(false, false);
+            }
+            operator = operatorValue.getAsString();
+        }
+
+        if ("is_difficulty".equals(test)) {
+            JsonElement expectedValue = filter.get("value");
+            if (expectedValue == null || !expectedValue.isJsonPrimitive()
+                || !expectedValue.getAsJsonPrimitive().isString()) {
+                return new FilterResult(false, false);
+            }
+            String actual = entity.level().getDifficulty().name().toLowerCase(Locale.ROOT);
+            return compareStrings(actual, expectedValue.getAsString(), operator);
+        }
+
+        JsonElement domainValue = filter.get("domain");
+        if (domainValue == null || !domainValue.isJsonPrimitive()
+            || !domainValue.getAsJsonPrimitive().isString()
+            || domainValue.getAsString().isBlank()) {
+            return new FilterResult(false, false);
+        }
+        String domain = domainValue.getAsString();
+        Tag property = entity.getBedrockProperty(domain);
+        // A missing runtime value is a supported predicate with a false result,
+        // not an unknown filter operation. This keeps the guarded action closed.
+        if (property == null) return new FilterResult(true, false);
+
+        if ("int_property".equals(test)) {
+            JsonElement expectedValue = filter.get("value");
+            if (!(property instanceof IntTag numeric) || expectedValue == null
+                || !expectedValue.isJsonPrimitive()
+                || !expectedValue.getAsJsonPrimitive().isNumber()) {
+                return new FilterResult(false, false);
+            }
+            double actual = numeric.getAsInt();
+            double expected = expectedValue.getAsDouble();
+            if (!Double.isFinite(expected) || expected != Math.rint(expected)) {
+                return new FilterResult(false, false);
+            }
+            return compareNumbers(actual, expected, operator);
+        }
+
+        if ("enum_property".equals(test)) {
+            JsonElement expectedValue = filter.get("value");
+            if (!(property instanceof StringTag actual) || expectedValue == null
+                || !expectedValue.isJsonPrimitive()
+                || !expectedValue.getAsJsonPrimitive().isString()) {
+                return new FilterResult(false, false);
+            }
+            return compareStrings(actual.getAsString(), expectedValue.getAsString(), operator);
+        }
+
+        if ("bool_property".equals(test)) {
+            boolean expected = true; // Bedrock's bool_property filter defaults value to true.
+            JsonElement expectedValue = filter.get("value");
+            if (expectedValue != null) {
+                if (!expectedValue.isJsonPrimitive()
+                    || !expectedValue.getAsJsonPrimitive().isBoolean()) {
+                    return new FilterResult(false, false);
+                }
+                expected = expectedValue.getAsBoolean();
+            }
+            if (!(property instanceof ByteTag actual)) return new FilterResult(false, false);
+            boolean actualValue = actual.getAsByte() != 0;
+            if ("==".equals(operator)) return new FilterResult(true, actualValue == expected);
+            if ("!=".equals(operator)) return new FilterResult(true, actualValue != expected);
+            return new FilterResult(false, false);
+        }
+
+        return new FilterResult(false, false);
+    }
+
+    private static FilterResult compareNumbers(double actual, double expected, String operator) {
+        return switch (operator) {
+            case "==" -> new FilterResult(true, actual == expected);
+            case "!=" -> new FilterResult(true, actual != expected);
+            case "<" -> new FilterResult(true, actual < expected);
+            case "<=" -> new FilterResult(true, actual <= expected);
+            case ">" -> new FilterResult(true, actual > expected);
+            case ">=" -> new FilterResult(true, actual >= expected);
+            default -> new FilterResult(false, false);
+        };
+    }
+
+    private static FilterResult compareStrings(String actual, String expected, String operator) {
+        return switch (operator) {
+            case "==" -> new FilterResult(true, actual.equals(expected));
+            case "!=" -> new FilterResult(true, !actual.equals(expected));
+            default -> new FilterResult(false, false);
+        };
     }
 
     private static void executeOperation(CoreCraftEntity entity, String operation,

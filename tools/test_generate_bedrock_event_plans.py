@@ -18,6 +18,10 @@ class BedrockEventPlanTests(unittest.TestCase):
                 "bedrock_identifier": "cc:guard",
                 "java_id": "guard",
                 "behavior_file": "entities/guard.json",
+                "entity_property_definitions": {
+                    "cc:anger": {"type": "int", "default": 0, "range": [0, 3]},
+                    "cc:mode": {"type": "enum", "default": "calm", "values": ["calm", "angry"]},
+                },
                 "component_group_data": {"cc:angry": {"minecraft:damage": {"value": 4}}},
                 "event_data": {
                     "on_angry": {
@@ -35,6 +39,7 @@ class BedrockEventPlanTests(unittest.TestCase):
         self.assertEqual(plan["event_count"], 1)
         self.assertEqual(plan["entities_with_events"], 1)
         entity = plan["entities"][0]
+        self.assertEqual(entity["properties"], source["entities"][0]["entity_property_definitions"])
         self.assertEqual(entity["component_groups"][0]["name"], "cc:angry")
         event = entity["events"][0]
         self.assertEqual(event["name"], "on_angry")
@@ -57,7 +62,42 @@ class BedrockEventPlanTests(unittest.TestCase):
         self.assertEqual([branch["weight"] for branch in branches], [2, 5])
         self.assertEqual(branches[0]["source"]["weight"], 2)
         self.assertEqual(branches[1]["action"]["operation"], "trigger")
-        self.assertEqual(branches[1]["action"]["support"], "adapter_required")
+        self.assertEqual(branches[1]["action"]["support"], "runtime_candidate")
+
+    def test_compiles_filters_as_guards_around_their_sibling_actions(self):
+        source = {
+            "filters": [
+                {"test": "int_property", "domain": "cc:charge", "operator": ">=", "value": 2}
+            ],
+            "add": {"component_groups": ["cc:charged"]},
+            "trigger": "cc:on_charged",
+        }
+        action = plans.compile_action(source)
+        self.assertEqual(action["kind"], "conditional")
+        self.assertEqual(action["filters"], source["filters"])
+        self.assertEqual(action["source"], source)
+        self.assertEqual(action["action"]["kind"], "sequence")
+        children = action["action"]["children"]
+        self.assertEqual([node["operation"] for node in children], ["add", "trigger"])
+        self.assertEqual(children[1]["support"], "runtime_candidate")
+
+    def test_filter_guards_wrap_sequence_and_randomize_branch_actions(self):
+        sequence = plans.compile_action([
+            {"filters": [{"test": "bool_property", "domain": "cc:enabled"}],
+             "add": {"component_groups": ["cc:enabled"]}}
+        ])
+        self.assertEqual(sequence["kind"], "sequence")
+        self.assertEqual(sequence["children"][0]["kind"], "conditional")
+        self.assertEqual(sequence["children"][0]["action"]["operation"], "add")
+
+        randomize = plans.compile_action({
+            "randomize": [
+                {"weight": 1, "filters": [{"test": "enum_property", "domain": "cc:mode", "value": "ranged"}],
+                 "trigger": "cc:shoot"}
+            ]
+        })
+        self.assertEqual(randomize["branches"][0]["action"]["kind"], "conditional")
+        self.assertEqual(randomize["branches"][0]["action"]["action"]["operation"], "trigger")
 
     def test_sorts_entity_and_event_names_deterministically(self):
         plan = plans.build_plan({"schema_version": 2, "entities": [
@@ -66,6 +106,13 @@ class BedrockEventPlanTests(unittest.TestCase):
         ]})
         self.assertEqual([item["bedrock_identifier"] for item in plan["entities"]], ["cc:a", "cc:z"])
         self.assertEqual([item["name"] for item in plan["entities"][1]["events"]], ["a", "z"])
+
+    def test_missing_property_definitions_compile_to_empty_map(self):
+        plan = plans.build_plan({
+            "schema_version": 2,
+            "entities": [{"bedrock_identifier": "cc:empty", "java_id": "corecraft:empty"}],
+        })
+        self.assertEqual(plan["entities"][0]["properties"], {})
 
     def test_rejects_wrong_index_schema_and_shape(self):
         with self.assertRaises(ValueError):

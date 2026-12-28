@@ -6,7 +6,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.Set;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
+import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
@@ -34,6 +37,7 @@ public class CoreCraftEntity extends PathfinderMob {
 
     public CoreCraftEntity(EntityType<? extends CoreCraftEntity> type, Level level) {
         super(type, level);
+        initializeBedrockPropertyDefaults();
     }
 
     /**
@@ -104,6 +108,67 @@ public class CoreCraftEntity extends PathfinderMob {
         return true;
     }
 
+    /**
+     * Loads source-declared Bedrock property defaults before event filters or
+     * event actions run. Runtime event values override these defaults.
+     */
+    private void initializeBedrockPropertyDefaults() {
+        // CompoundTag#getAllKeys is a live view; snapshot it before removing
+        // previous runtime values during NBT restoration.
+        for (String key : Set.copyOf(this.bedrockProperties.getAllKeys())) {
+            this.bedrockProperties.remove(key);
+        }
+
+        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
+        JsonObject definitions = BedrockEntityEventRegistry.getPropertyDefinitions(entityId);
+        for (var entry : definitions.entrySet()) {
+            Tag defaultValue = readBedrockPropertyDefault(entry.getValue());
+            if (defaultValue != null) {
+                this.bedrockProperties.put(entry.getKey(), defaultValue);
+            }
+        }
+    }
+
+    private static Tag readBedrockPropertyDefault(JsonElement definition) {
+        if (definition == null || !definition.isJsonObject()) return null;
+        JsonObject object = definition.getAsJsonObject();
+        JsonElement typeValue = object.get("type");
+        JsonElement defaultValue = object.get("default");
+        if (typeValue == null || !typeValue.isJsonPrimitive()
+            || !typeValue.getAsJsonPrimitive().isString()
+            || defaultValue == null || !defaultValue.isJsonPrimitive()) {
+            return null;
+        }
+
+        String type = typeValue.getAsString();
+        switch (type) {
+            case "bool" -> {
+                if (!defaultValue.getAsJsonPrimitive().isBoolean()) return null;
+                return ByteTag.valueOf((byte) (defaultValue.getAsBoolean() ? 1 : 0));
+            }
+            case "int" -> {
+                if (!defaultValue.getAsJsonPrimitive().isNumber()) return null;
+                double value = defaultValue.getAsDouble();
+                if (!Double.isFinite(value) || value != Math.rint(value)
+                    || value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) return null;
+                return IntTag.valueOf((int) value);
+            }
+            case "float" -> {
+                if (!defaultValue.getAsJsonPrimitive().isNumber()) return null;
+                double value = defaultValue.getAsDouble();
+                if (!Double.isFinite(value)) return null;
+                return DoubleTag.valueOf(value);
+            }
+            case "enum" -> {
+                if (!defaultValue.getAsJsonPrimitive().isString()) return null;
+                return StringTag.valueOf(defaultValue.getAsString());
+            }
+            default -> {
+                return null;
+            }
+        }
+    }
+
     private static String requireBedrockKey(String value) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException("Bedrock group/property identifiers must not be blank");
@@ -136,10 +201,9 @@ public class CoreCraftEntity extends PathfinderMob {
             }
         }
 
-        for (String key : this.bedrockProperties.getAllKeys()) {
-            this.bedrockProperties.remove(key);
-        }
+        initializeBedrockPropertyDefaults();
         if (tag.contains(BEDROCK_PROPERTIES_TAG, Tag.TAG_COMPOUND)) {
+            // Saved runtime values override source-declared defaults.
             this.bedrockProperties.merge(tag.getCompound(BEDROCK_PROPERTIES_TAG).copy());
         }
         refreshBedrockComponentAttributes();

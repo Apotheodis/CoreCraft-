@@ -177,21 +177,56 @@ public final class WebProjectileGameTests {
         CoreCraftEntity skeleton = helper.spawn(
             skeletonRegistration.get(), new Vec3(3.5D, 1.0D, 1.5D)
         );
-        JsonElement guardedSourceEvent = BedrockEntityEventRegistry.getEventAction(
-            "corecraft:end_skeleton", "cc:try_block"
+        CoreCraftEntity defaultedSkeleton = helper.spawn(
+            skeletonRegistration.get(), new Vec3(2.5D, 1.0D, 1.5D)
         );
+        helper.assertTrue(defaultedSkeleton.getBedrockProperty("cc:shield") instanceof IntTag,
+            "End Skeleton source-declared integer property defaults must initialize on spawn");
+        int sourceShieldDefault =
+            ((IntTag) defaultedSkeleton.getBedrockProperty("cc:shield")).getAsInt();
+        BedrockEntityEventRuntime.ExecutionResult defaultTryBlock =
+            defaultedSkeleton.triggerBedrockEvent("cc:try_block");
+        if (sourceShieldDefault != 0) {
+            helper.assertTrue(defaultTryBlock.appliedOperations() == 4
+                    && defaultTryBlock.unsupportedOperations() == 1,
+                "nonzero source shield default must pass the int_property filter and dispatch cc:block");
+            helper.assertTrue(defaultedSkeleton.hasBedrockComponentGroup("cc:blocking"),
+                "nonzero source shield default must activate the blocking component group");
+        } else {
+            helper.assertTrue(defaultTryBlock.appliedOperations() == 1
+                    && defaultTryBlock.unsupportedOperations() == 0,
+                "zero source shield default must fail the int_property filter without unsupported actions");
+            helper.assertTrue(!defaultedSkeleton.hasBedrockComponentGroup("cc:blocking"),
+                "zero source shield default must not activate the blocking component group");
+        }
+
+        skeleton.setBedrockProperty("cc:shield", IntTag.valueOf(1));
         BedrockEntityEventRuntime.ExecutionResult guarded =
-            BedrockEntityEventRuntime.execute(skeleton, guardedSourceEvent);
-        helper.assertTrue(guarded.appliedOperations() == 0 && guarded.unsupportedOperations() == 1,
-            "a compiled source filter must block later sibling trigger actions");
-        helper.assertTrue(!skeleton.hasBedrockComponentGroup("cc:blocking"),
-            "unsupported source filters must not leak through to the block transition");
+            skeleton.triggerBedrockEvent("cc:try_block");
+        helper.assertTrue(guarded.appliedOperations() == 4 && guarded.unsupportedOperations() == 1,
+            "the source int_property guard must pass before the self-triggered block transition");
+        helper.assertTrue(skeleton.hasBedrockComponentGroup("cc:blocking"),
+            "a nonzero source shield property must activate the block component group");
+        helper.assertTrue(skeleton.getBedrockProperty("cc:is_blocking") instanceof ByteTag guardedBlocking
+                && guardedBlocking.getAsByte() == 1,
+            "the guarded nested event must apply its boolean property");
+
+        CoreCraftEntity unshielded = helper.spawn(
+            skeletonRegistration.get(), new Vec3(5.5D, 1.0D, 1.5D)
+        );
+        unshielded.setBedrockProperty("cc:shield", IntTag.valueOf(0));
+        BedrockEntityEventRuntime.ExecutionResult rejected =
+            unshielded.triggerBedrockEvent("cc:try_block");
+        helper.assertTrue(rejected.appliedOperations() == 1 && rejected.unsupportedOperations() == 0,
+            "the source int_property guard must evaluate false without reporting an unsupported operation");
+        helper.assertTrue(!unshielded.hasBedrockComponentGroup("cc:blocking"),
+            "a zero shield property must suppress the nested block transition");
 
         JsonElement objectTrigger = JsonParser.parseString("""
             { "trigger": { "event": "cc:block", "target": "self" } }
             """);
         BedrockEntityEventRuntime.ExecutionResult selfTarget =
-            BedrockEntityEventRuntime.execute(skeleton, objectTrigger);
+            BedrockEntityEventRuntime.execute(unshielded, objectTrigger);
         helper.assertTrue(selfTarget.appliedOperations() == 3
                 && selfTarget.unsupportedOperations() == 1,
             "object self-trigger must dispatch cc:block and retain its unsupported command diagnostic");
@@ -200,6 +235,126 @@ public final class WebProjectileGameTests {
         helper.assertTrue(skeleton.getBedrockProperty("cc:is_blocking") instanceof ByteTag blocking
                 && blocking.getAsByte() == 1,
             "nested self-trigger must apply the source boolean property");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockTypedPropertyFiltersEvaluateSafely(GameTestHelper helper) {
+        CoreCraftEntity entity = helper.spawn(
+            EntityRegistry.GENERATED_BULK.get(0).get(), new Vec3(1.5D, 1.0D, 1.5D)
+        );
+        entity.setBedrockProperty("corecraft:charge", IntTag.valueOf(7));
+        entity.setBedrockProperty("corecraft:mode", StringTag.valueOf("ranged"));
+        entity.setBedrockProperty("corecraft:enabled", ByteTag.valueOf((byte) 1));
+
+        JsonElement matching = JsonParser.parseString("""
+            {
+              "filters": [
+                {
+                  "all_of": [
+                    {
+                      "test": "int_property",
+                      "domain": "corecraft:charge",
+                      "operator": ">=",
+                      "value": 7
+                    },
+                    {
+                      "any_of": [
+                        {
+                          "test": "enum_property",
+                          "domain": "corecraft:mode",
+                          "operator": "!=",
+                          "value": "melee"
+                        },
+                        {
+                          "test": "bool_property",
+                          "domain": "corecraft:enabled"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "add": { "component_groups": ["corecraft:typed_filters_match"] }
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult matched =
+            BedrockEntityEventRuntime.execute(entity, matching);
+        helper.assertTrue(matched.appliedOperations() == 2 && matched.unsupportedOperations() == 0,
+            "nested all_of/any_of integer, enum and default-true boolean filters must evaluate");
+        helper.assertTrue(entity.hasBedrockComponentGroup("corecraft:typed_filters_match"),
+            "matching typed property filters must execute their guarded action");
+
+        JsonElement noneOf = JsonParser.parseString("""
+            {
+              "filters": {
+                "none_of": [
+                  {
+                    "test": "enum_property",
+                    "domain": "corecraft:mode",
+                    "value": "ranged"
+                  }
+                ]
+              },
+              "add": { "component_groups": ["corecraft:none_of_must_not_match"] }
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult none =
+            BedrockEntityEventRuntime.execute(entity, noneOf);
+        helper.assertTrue(none.appliedOperations() == 1 && none.unsupportedOperations() == 0,
+            "none_of must invert a fully supported matching predicate");
+        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:none_of_must_not_match"),
+            "none_of matching child must suppress the guarded action");
+
+        JsonElement difficulty = JsonParser.parseString(
+            "{\"filters\":{\"test\":\"is_difficulty\",\"value\":\""
+                + entity.level().getDifficulty().name().toLowerCase(java.util.Locale.ROOT)
+                + "\"},\"add\":{\"component_groups\":[\"corecraft:difficulty_filter_match\"]}}"
+        );
+        BedrockEntityEventRuntime.ExecutionResult difficultyResult =
+            BedrockEntityEventRuntime.execute(entity, difficulty);
+        helper.assertTrue(difficultyResult.appliedOperations() == 2
+                && difficultyResult.unsupportedOperations() == 0,
+            "is_difficulty must compare against the active Java world difficulty");
+        helper.assertTrue(entity.hasBedrockComponentGroup("corecraft:difficulty_filter_match"),
+            "matching difficulty filter must execute the guarded action");
+
+        JsonElement unsetProperty = JsonParser.parseString("""
+            {
+              "filters": {
+                "test": "int_property",
+                "domain": "corecraft:not_initialized",
+                "operator": ">",
+                "value": 0
+              },
+              "add": { "component_groups": ["corecraft:unset_property_must_not_match"] }
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult unset =
+            BedrockEntityEventRuntime.execute(entity, unsetProperty);
+        helper.assertTrue(unset.appliedOperations() == 1 && unset.unsupportedOperations() == 0,
+            "an unset but valid property must evaluate false rather than become an unsupported filter");
+        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:unset_property_must_not_match"),
+            "an unset property must suppress its guarded action");
+
+        JsonElement unsupportedSubject = JsonParser.parseString("""
+            {
+              "filters": {
+                "test": "int_property",
+                "domain": "corecraft:charge",
+                "subject": "other",
+                "value": 7
+              },
+              "add": { "component_groups": ["corecraft:unsupported_subject_must_not_match"] }
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult unsupported =
+            BedrockEntityEventRuntime.execute(entity, unsupportedSubject);
+        helper.assertTrue(unsupported.appliedOperations() == 0
+                && unsupported.unsupportedOperations() == 1,
+            "non-self property subjects must fail closed");
+        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:unsupported_subject_must_not_match"),
+            "unsupported filter subjects must not execute guarded actions");
         helper.succeed();
     }
 

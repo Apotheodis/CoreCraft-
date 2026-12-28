@@ -47,6 +47,16 @@ class BedrockEntityStateTests(unittest.TestCase):
     def test_blank_identifiers_are_rejected(self):
         self.assertIn('value == null || value.isBlank()', self.sources[0])
 
+    def test_source_declared_property_defaults_are_initialized_and_restored(self):
+        source = self.sources[0]
+        self.assertIn("initializeBedrockPropertyDefaults();", source)
+        self.assertIn('BedrockEntityEventRegistry.getPropertyDefinitions(entityId)', source)
+        self.assertIn('case "bool"', source)
+        self.assertIn('case "int"', source)
+        self.assertIn('case "float"', source)
+        self.assertIn('case "enum"', source)
+        self.assertIn('this.bedrockProperties.merge(tag.getCompound(BEDROCK_PROPERTIES_TAG).copy())', source)
+
     def test_profile_lookup_uses_unqualified_path_and_event_registry_keeps_namespace(self):
         source = self.sources[0]
         self.assertIn("String entityId = entityKey.toString()", source)
@@ -101,9 +111,16 @@ class BedrockEntityStateTests(unittest.TestCase):
         ):
             self.assertIn(token, source)
         self.assertIn('case "randomize" -> executeRandomize(entity, object, counter, triggerDepth)', source)
-        self.assertIn('case "conditional", "literal" -> counter.unsupported++', source)
+        self.assertIn('case "conditional" -> executeConditional(', source)
+        self.assertIn('case "literal" -> counter.unsupported++', source)
         self.assertIn('case "queue_command" -> applyQueuedCommands(entity, payload, counter)', source)
-        self.assertIn("Never run raw conditional actions without a filter evaluator", source)
+        self.assertIn('if ("int_property".equals(test))', source)
+        self.assertIn("property instanceof IntTag", source)
+        self.assertIn('if ("enum_property".equals(test))', source)
+        self.assertIn('if ("bool_property".equals(test))', source)
+        self.assertIn('if ("is_difficulty".equals(test))', source)
+        self.assertIn("evaluateFilterGroup", source)
+        self.assertIn('!"self".equals(subject.getAsString())', source)
 
 
     def test_event_registry_is_identical_and_reads_generated_resource(self):
@@ -116,6 +133,7 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn("/data/corecraft/bedrock_entity_event_plans.json", registries[0])
         self.assertIn("getEventAction(String javaEntityId, String eventName)", registries[0])
         self.assertIn("getComponentGroup(String javaEntityId, String groupName)", registries[0])
+        self.assertIn("getPropertyDefinitions(String javaEntityId)", registries[0])
 
     def test_entity_exposes_named_server_side_event_dispatch(self):
         source = self.sources[0]

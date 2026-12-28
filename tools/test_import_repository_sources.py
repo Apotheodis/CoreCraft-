@@ -13,7 +13,14 @@ import import_repository_sources as source_audit  # noqa: E402
 class EntityBehaviorAuditTests(unittest.TestCase):
     def test_behavior_payloads_preserve_root_components_groups_and_events(self):
         source = {
-            "description": {"identifier": "cc:guard"},
+            "description": {
+                "identifier": "cc:guard",
+                "properties": {
+                    "cc:shield": {"type": "int", "default": 3, "range": [0, 3]},
+                    "cc:blocking": {"type": "bool", "default": False},
+                    "cc:mode": {"type": "enum", "default": "melee", "values": ["melee", "ranged"]},
+                },
+            },
             "components": {
                 "minecraft:behavior.melee_attack": {"priority": 3, "speed_multiplier": 1.1},
                 "minecraft:health": {"value": 30, "max": 30},
@@ -48,6 +55,11 @@ class EntityBehaviorAuditTests(unittest.TestCase):
             "root component values must be retained exactly",
         )
         self.assertEqual(
+            result["entity_property_definitions"],
+            source["description"]["properties"],
+            "entity property declarations and typed defaults must be retained exactly",
+        )
+        self.assertEqual(
             result["component_group_keys"],
             {
                 "archer": ["cc:shield_state", "minecraft:behavior.ranged_attack", "minecraft:shooter"],
@@ -68,11 +80,13 @@ class EntityBehaviorAuditTests(unittest.TestCase):
 
     def test_behavior_payloads_handles_absent_or_malformed_sections(self):
         result = source_audit.behavior_payloads({
+            "description": {"properties": ["not-an-object"]},
             "components": [],
             "component_groups": None,
             "events": "not-an-object",
         })
         self.assertEqual(result["root_components"], {})
+        self.assertEqual(result["entity_property_definitions"], {})
         self.assertEqual(result["component_group_keys"], {})
         self.assertEqual(result["component_group_components"], {})
         self.assertEqual(result["events"], {})
