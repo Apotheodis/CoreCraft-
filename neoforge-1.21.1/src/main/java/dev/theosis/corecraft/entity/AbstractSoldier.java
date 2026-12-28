@@ -4,6 +4,8 @@ import dev.theosis.corecraft.config.CoreCraftConfig;
 import dev.theosis.corecraft.registry.EntityRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
@@ -26,9 +28,12 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Arrow;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ShieldItem;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import dev.theosis.corecraft.systems.SoldierRules;
@@ -58,6 +63,17 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
     private UUID rallyOwner;
     private int rallyTicks;
     private int armorScanCooldown;
+    private boolean shieldBlocking;
+    private int shieldTimerTicks;
+    private int shieldNextBlockTicks = -1;
+    private int shieldBlockTicks;
+    private int shieldBlockDurationTicks;
+    private double shieldOriginalMovementSpeed = Double.NaN;
+
+    /** Observable combat state used by runtime GameTests and debugging. */
+    public final boolean isShieldBlocking() {
+        return this.shieldBlocking;
+    }
 
     protected AbstractSoldier(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -203,6 +219,7 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
         if (this.level().isClientSide) {
             return;
         }
+        tickShieldBehavior();
         if (home == null) {
             setHome(this.blockPosition());
         }
@@ -213,6 +230,101 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
             armorScanCooldown = ARMOR_SCAN_INTERVAL;
             scanForArmor();
         }
+    }
+
+    /**
+     * Mirrors the source swordsman timer/block cycle: wait 1–2 seconds, then
+     * block for 1–3 seconds. An active block completes its interval if the
+     * target disappears, matching the source component-group timer.
+     */
+    private void tickShieldBehavior() {
+        boolean shieldEquipped = this.getOffhandItem().getItem() instanceof ShieldItem;
+        if (!shieldEquipped || isRangedWeaponEquipped()) {
+            setShieldBlocking(false);
+            shieldTimerTicks = 0;
+            shieldNextBlockTicks = -1;
+            shieldBlockTicks = 0;
+            return;
+        }
+        if (shieldBlocking) {
+            if (++shieldBlockTicks >= shieldBlockDurationTicks) {
+                setShieldBlocking(false);
+                shieldTimerTicks = 0;
+                shieldNextBlockTicks = 20 + this.getRandom().nextInt(21);
+            }
+            return;
+        }
+        if (!SoldierRules.shouldShieldBlock(shieldEquipped, false, this.getTarget() != null)) {
+            shieldTimerTicks = 0;
+            shieldNextBlockTicks = -1;
+            return;
+        }
+        if (shieldNextBlockTicks < 0) {
+            shieldNextBlockTicks = 20 + this.getRandom().nextInt(21);
+        }
+        if (++shieldTimerTicks >= shieldNextBlockTicks) {
+            setShieldBlocking(true);
+            shieldBlockTicks = 0;
+            shieldBlockDurationTicks = 20 + this.getRandom().nextInt(41);
+        }
+    }
+
+    private void setShieldBlocking(boolean blocking) {
+        if (shieldBlocking == blocking) {
+            return;
+        }
+        shieldBlocking = blocking;
+        AttributeInstance movement = this.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (movement == null) {
+            return;
+        }
+        if (blocking) {
+            shieldOriginalMovementSpeed = movement.getBaseValue();
+            movement.setBaseValue(0.115D);
+        } else if (Double.isFinite(shieldOriginalMovementSpeed)) {
+            movement.setBaseValue(shieldOriginalMovementSpeed);
+            shieldOriginalMovementSpeed = Double.NaN;
+        }
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (!this.level().isClientSide
+            && shieldBlocking
+            && this.getOffhandItem().getItem() instanceof ShieldItem) {
+            Entity direct = source.getDirectEntity();
+            if (direct instanceof Projectile projectile) {
+                var projectileId = BuiltInRegistries.ENTITY_TYPE.getKey(projectile.getType());
+                if (projectileId != null
+                    && SoldierRules.isReflectableProjectileId(projectileId.toString())) {
+                    reflectProjectile(projectile);
+                    return false;
+                }
+                // Bedrock's blocking damage sensor suppresses every projectile cause;
+                // only the reflect_projectiles allowlist is redirected back at its source.
+                return false;
+            }
+            if (source.getEntity() instanceof LivingEntity attacker) {
+                String weaponId = BuiltInRegistries.ITEM.getKey(attacker.getMainHandItem().getItem()).toString();
+                if (SoldierRules.isShieldBreakingWeaponId(weaponId)) {
+                    setShieldBlocking(false);
+                    shieldTimerTicks = 0;
+                    shieldNextBlockTicks = 20 + this.getRandom().nextInt(21);
+                }
+                return false;
+            }
+        }
+        return super.hurt(source, amount);
+    }
+
+    private void reflectProjectile(Projectile projectile) {
+        Vec3 velocity = projectile.getDeltaMovement();
+        if (velocity.lengthSqr() < 1.0E-6D) {
+            return;
+        }
+        projectile.setOwner(this);
+        projectile.setDeltaMovement(velocity.scale(-0.15D));
+        projectile.setPos(this.getX(), this.getEyeY() - 0.1D, this.getZ());
     }
 
     /** Goat horn rally: guard anchor moves to the player's position and the soldier follows briefly. */
@@ -316,6 +428,14 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
             tag.putUUID(RALLY_OWNER_TAG, rallyOwner);
             tag.putInt("CoreCraftRallyTicks", rallyTicks);
         }
+        tag.putBoolean("CoreCraftShieldBlocking", shieldBlocking);
+        tag.putInt("CoreCraftShieldTimerTicks", shieldTimerTicks);
+        tag.putInt("CoreCraftShieldNextBlockTicks", shieldNextBlockTicks);
+        tag.putInt("CoreCraftShieldBlockTicks", shieldBlockTicks);
+        tag.putInt("CoreCraftShieldBlockDurationTicks", shieldBlockDurationTicks);
+        if (Double.isFinite(shieldOriginalMovementSpeed)) {
+            tag.putDouble("CoreCraftShieldOriginalMovementSpeed", shieldOriginalMovementSpeed);
+        }
     }
 
     @Override
@@ -329,6 +449,23 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
             this.rallyOwner = tag.getUUID(RALLY_OWNER_TAG);
             this.rallyTicks = Math.max(0, tag.getInt("CoreCraftRallyTicks"));
         }
+        this.shieldBlocking = tag.getBoolean("CoreCraftShieldBlocking");
+        this.shieldTimerTicks = Math.max(0, tag.getInt("CoreCraftShieldTimerTicks"));
+        this.shieldNextBlockTicks = tag.getInt("CoreCraftShieldNextBlockTicks");
+        this.shieldBlockTicks = Math.max(0, tag.getInt("CoreCraftShieldBlockTicks"));
+        this.shieldBlockDurationTicks = Math.max(0, tag.getInt("CoreCraftShieldBlockDurationTicks"));
+        this.shieldOriginalMovementSpeed = tag.contains("CoreCraftShieldOriginalMovementSpeed")
+            ? tag.getDouble("CoreCraftShieldOriginalMovementSpeed") : Double.NaN;
+        // Re-apply configured baseline attributes before restoring the saved shield slowdown.
         applyConfiguredStats();
+        if (this.shieldBlocking) {
+            AttributeInstance movement = this.getAttribute(Attributes.MOVEMENT_SPEED);
+            if (Double.isFinite(this.shieldOriginalMovementSpeed) && movement != null) {
+                movement.setBaseValue(0.115D);
+            } else {
+                this.shieldBlocking = false;
+                this.shieldOriginalMovementSpeed = Double.NaN;
+            }
+        }
     }
 }

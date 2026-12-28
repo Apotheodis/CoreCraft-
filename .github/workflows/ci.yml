@@ -20,6 +20,10 @@ concurrency:
 permissions:
   contents: read
 
+concurrency:
+  group: corecraft-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   importer-tests:
     name: Bedrock importer tests
@@ -95,11 +99,26 @@ jobs:
       - name: Build and verify
         working-directory: forge-1.20.1
         run: bash ./gradlew clean build --no-daemon --no-configuration-cache --stacktrace
+      - name: Verify packaged GameTest structures
+        working-directory: forge-1.20.1
+        run: |
+          JAR="$(find build/libs -type f -name '*.jar' ! -name '*-sources.jar' | head -n 1)"
+          test -n "$JAR"
+          jar tf "$JAR" | grep -F 'data/corecraft/structures/soldiershieldgametests.empty.nbt'
+      - name: Verify Forge GameTest template is packaged
+        run: |
+          jar_file=$(find forge-1.20.1/build/libs -maxdepth 1 -name 'corecraft-forge-1.20.1-*.jar' ! -name '*sources*' | head -n1)
+          test -n "$jar_file"
+          jar tf "$jar_file" | grep -Fx 'data/corecraft/structures/soldiershieldgametests.empty.nbt'
       - name: Stage Forge mod and runtime dependencies
         run: |
           mkdir -p run/mods
           cp forge-1.20.1/build/libs/corecraft-forge-1.20.1-*.jar run/mods/corecraft-forge.jar
           cp forge-1.20.1/libs/*.jar run/mods/
+      - name: Stage Forge GameTest SNBT templates
+        run: |
+          mkdir -p run/gameteststructures
+          cp forge-1.20.1/src/main/resources/data/corecraft/gameteststructures/*.snbt run/gameteststructures/
       - name: Boot Forge client and load a single-player world
         uses: headlesshq/mc-runtime-test@5.1.0
         timeout-minutes: 30
@@ -111,6 +130,12 @@ jobs:
           java: "17"
           dummy-assets: "false"
           xvfb: "true"
+          headlessmc-command: >-
+            --jvm "-Djava.awt.headless=true
+            -Dforge.enableGameTest=true
+            -Dforge.enabledGameTestNamespaces=corecraft
+            -DMcRuntimeGameTest=true
+            -DMcRuntimeGameTestMinExpectedGameTests=1"
 
   neoforge-build:
     name: NeoForge 1.21.1 build and self-tests
@@ -132,11 +157,26 @@ jobs:
       - name: Build and verify
         working-directory: neoforge-1.21.1
         run: bash ./gradlew clean build --no-daemon --stacktrace
+      - name: Verify packaged GameTest structures
+        working-directory: neoforge-1.21.1
+        run: |
+          JAR="$(find build/libs -type f -name '*.jar' ! -name '*-sources.jar' | head -n 1)"
+          test -n "$JAR"
+          jar tf "$JAR" | grep -F 'data/corecraft/structure/soldiershieldgametests.empty.nbt'
+      - name: Verify NeoForge GameTest template is packaged
+        run: |
+          jar_file=$(find neoforge-1.21.1/build/libs -maxdepth 1 -name 'corecraft-*.jar' ! -name '*sources*' | head -n1)
+          test -n "$jar_file"
+          jar tf "$jar_file" | grep -Fx 'data/corecraft/structure/soldiershieldgametests.empty.nbt'
       - name: Stage NeoForge mod and runtime dependencies
         run: |
           mkdir -p run/mods
           cp neoforge-1.21.1/build/libs/corecraft-*.jar run/mods/corecraft-neoforge.jar
           cp neoforge-1.21.1/libs/*.jar run/mods/
+      - name: Stage NeoForge GameTest SNBT templates
+        run: |
+          mkdir -p run/gameteststructures
+          cp neoforge-1.21.1/src/main/resources/data/corecraft/gameteststructures/*.snbt run/gameteststructures/
       - name: Boot NeoForge client and load a single-player world
         uses: headlesshq/mc-runtime-test@5.1.0
         timeout-minutes: 30
@@ -148,3 +188,9 @@ jobs:
           java: "21"
           dummy-assets: "false"
           xvfb: "true"
+          headlessmc-command: >-
+            --jvm "-Djava.awt.headless=true
+            -Dneoforge.enableGameTest=true
+            -Dneoforge.enabledGameTestNamespaces=corecraft
+            -DMcRuntimeGameTest=true
+            -DMcRuntimeGameTestMinExpectedGameTests=1"

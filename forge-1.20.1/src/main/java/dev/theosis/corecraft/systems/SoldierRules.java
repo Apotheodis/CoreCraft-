@@ -107,6 +107,50 @@ public final class SoldierRules {
         return rangedWeaponEquipped ? Math.max(baseFollowRange, 30.0D) : baseFollowRange;
     }
 
+    /** Swordsmen enter the timed shield cycle only with an offhand shield, a target, and a melee weapon. */
+    public static boolean shouldShieldBlock(boolean shieldEquipped, boolean rangedWeaponEquipped, boolean hasTarget) {
+        return shieldEquipped && !rangedWeaponEquipped && hasTarget;
+    }
+
+    /** Source cc:hit_shield filters vanilla axes and Core Craft battle axes, but not pickaxes. */
+    public static boolean isShieldBreakingWeaponId(String itemId) {
+        if (itemId == null || itemId.isEmpty()) {
+            return false;
+        }
+        String id = itemId.toLowerCase(Locale.ROOT);
+        return switch (id) {
+            case "minecraft:wooden_axe", "minecraft:golden_axe", "minecraft:stone_axe",
+                "minecraft:copper_axe", "minecraft:iron_axe", "minecraft:diamond_axe",
+                "minecraft:netherite_axe", "cc:wooden_battle_axe", "cc:golden_battle_axe",
+                "cc:stone_battle_axe", "cc:copper_battle_axe", "cc:iron_battle_axe",
+                "cc:diamond_battle_axe", "cc:netherite_battle_axe" -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Exact Bedrock reflection allowlist, plus Java registry aliases for equivalent
+     * vanilla projectiles. Namespaced matching prevents another mod's same-named
+     * projectile from inheriting vanilla shield behavior accidentally.
+     */
+    public static boolean isReflectableProjectileId(String entityId) {
+        if (entityId == null || entityId.isEmpty()) {
+            return false;
+        }
+        String id = entityId.toLowerCase(Locale.ROOT);
+        return switch (id) {
+            case "minecraft:xp_bottle", "minecraft:experience_bottle",
+                "minecraft:thrown_trident", "minecraft:trident", "minecraft:shulker_bullet",
+                "minecraft:dragon_fireball", "minecraft:arrow", "minecraft:snowball",
+                "minecraft:egg", "minecraft:fireball", "minecraft:ender_pearl",
+                "minecraft:wither_skull", "minecraft:wither_skull_dangerous",
+                "minecraft:small_fireball", "minecraft:splash_potion", "minecraft:lingering_potion",
+                "minecraft:llama_spit", "minecraft:fireworks_rocket", "minecraft:firework_rocket",
+                "minecraft:fishing_hook", "minecraft:fishing_bobber" -> true;
+            default -> false;
+        };
+    }
+
     /** Armor quality score: defense plus toughness. Empty slots score 0. */
     public static double armorScore(double defense, double toughness) {
         if (defense < 0.0D) {
