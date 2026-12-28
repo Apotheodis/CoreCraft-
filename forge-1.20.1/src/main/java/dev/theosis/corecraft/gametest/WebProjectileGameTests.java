@@ -488,6 +488,26 @@ public final class WebProjectileGameTests {
             "equipment domains other than the source-used hand domain must fail closed");
         helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:unsupported_equipment_domain"),
             "unsupported equipment domains must not execute guarded actions");
+
+        JsonElement sourceOtherTorso = JsonParser.parseString("""
+            {
+              "filters": {
+                "test": "has_equipment",
+                "subject": "other",
+                "domain": "torso",
+                "operator": "not",
+                "value": "cc:shark_tooth_chestplate"
+              },
+              "add": { "component_groups": ["corecraft:other_torso_must_not_match"] }
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult torsoResult =
+            BedrockEntityEventRuntime.execute(entity, sourceOtherTorso);
+        helper.assertTrue(torsoResult.appliedOperations() == 0
+                && torsoResult.unsupportedOperations() == 1,
+            "the source-used other-entity torso equipment predicate must fail closed");
+        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:other_torso_must_not_match"),
+            "unsupported other-entity torso predicates must not execute guarded actions");
         helper.succeed();
     }
 
