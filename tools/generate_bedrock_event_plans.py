@@ -98,6 +98,9 @@ def build_plan(index: Any) -> dict[str, Any]:
         events = entity.get("event_data", {})
         if not isinstance(events, dict):
             events = {}
+        root_components = entity.get("root_component_data", {})
+        if not isinstance(root_components, dict):
+            root_components = {}
         groups = entity.get("component_group_data", {})
         if not isinstance(groups, dict):
             groups = {}
@@ -116,6 +119,7 @@ def build_plan(index: Any) -> dict[str, Any]:
             "java_id": entity.get("java_id"),
             "behavior_file": entity.get("behavior_file"),
             "properties": property_definitions,
+            "root_components": root_components,
             "component_groups": [
                 {"name": name, "components": payload}
                 for name, payload in sorted(groups.items())
