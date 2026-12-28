@@ -400,7 +400,7 @@ public final class BedrockBiomeTagGameTests {
     @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockOtherSubjectEquipmentAndBiomeFiltersUseOtherEntity(GameTestHelper helper) {
-        var other = net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel());
+        net.minecraft.world.entity.Entity other = net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel());
         helper.assertTrue(other instanceof net.minecraft.world.entity.LivingEntity,
             "other-subject equipment test entity must be living");
         if (!(other instanceof net.minecraft.world.entity.LivingEntity living)) {
