@@ -1,0 +1,101 @@
+package dev.theosis.corecraft.entity;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** Read-only runtime index for the generated Bedrock entity event plans. */
+public final class BedrockEntityEventRegistry {
+    private static final String RESOURCE = "/data/corecraft/bedrock_entity_event_plans.json";
+    private static final Map<String, EntityPlan> PLANS = load();
+
+    private BedrockEntityEventRegistry() {}
+
+    private record EntityPlan(Map<String, JsonElement> events, Map<String, JsonElement> componentGroups) {}
+
+    public static JsonElement getEventAction(String javaEntityId, String eventName) {
+        if (javaEntityId == null || eventName == null) return null;
+        EntityPlan plan = PLANS.get(javaEntityId);
+        JsonElement action = plan == null ? null : plan.events().get(eventName);
+        return action == null ? null : action.deepCopy();
+    }
+
+    public static JsonElement getComponentGroup(String javaEntityId, String groupName) {
+        if (javaEntityId == null || groupName == null) return null;
+        EntityPlan plan = PLANS.get(javaEntityId);
+        JsonElement components = plan == null ? null : plan.componentGroups().get(groupName);
+        return components == null ? null : components.deepCopy();
+    }
+
+    public static int entityCount() {
+        return PLANS.size();
+    }
+
+    public static int eventCount() {
+        return PLANS.values().stream().mapToInt(plan -> plan.events().size()).sum();
+    }
+
+    private static Map<String, EntityPlan> load() {
+        InputStream stream = BedrockEntityEventRegistry.class.getResourceAsStream(RESOURCE);
+        if (stream == null) {
+            throw new ExceptionInInitializerError("Missing generated Bedrock event resource " + RESOURCE);
+        }
+        Map<String, EntityPlan> plans = new LinkedHashMap<>();
+        try (InputStream input = stream;
+             InputStreamReader reader = new InputStreamReader(input, StandardCharsets.UTF_8)) {
+            JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
+            if (root.get("schema_version").getAsInt() != 1) {
+                throw new IllegalStateException("Unsupported Bedrock event-plan schema");
+            }
+            JsonArray entities = root.getAsJsonArray("entities");
+            if (entities == null) throw new IllegalStateException("Bedrock event plan has no entities array");
+            for (JsonElement element : entities) {
+                if (!element.isJsonObject()) continue;
+                JsonObject entity = element.getAsJsonObject();
+                JsonElement javaIdValue = entity.get("java_id");
+                if (javaIdValue == null || !javaIdValue.isJsonPrimitive()) continue;
+                String javaId = javaIdValue.getAsString();
+                if (javaId.isBlank()) continue;
+
+                Map<String, JsonElement> events = new LinkedHashMap<>();
+                JsonArray eventArray = entity.getAsJsonArray("events");
+                if (eventArray != null) {
+                    for (JsonElement eventElement : eventArray) {
+                        if (!eventElement.isJsonObject()) continue;
+                        JsonObject event = eventElement.getAsJsonObject();
+                        if (event.has("name") && event.has("action")) {
+                            events.put(event.get("name").getAsString(), event.get("action").deepCopy());
+                        }
+                    }
+                }
+
+                Map<String, JsonElement> groups = new LinkedHashMap<>();
+                JsonArray groupArray = entity.getAsJsonArray("component_groups");
+                if (groupArray != null) {
+                    for (JsonElement groupElement : groupArray) {
+                        if (!groupElement.isJsonObject()) continue;
+                        JsonObject group = groupElement.getAsJsonObject();
+                        if (group.has("name") && group.has("components")) {
+                            groups.put(group.get("name").getAsString(), group.get("components").deepCopy());
+                        }
+                    }
+                }
+                if (plans.putIfAbsent(javaId, new EntityPlan(
+                    Collections.unmodifiableMap(events), Collections.unmodifiableMap(groups))) != null) {
+                    throw new IllegalStateException("Duplicate Bedrock Java entity id: " + javaId);
+                }
+            }
+        } catch (IOException | RuntimeException exception) {
+            throw new ExceptionInInitializerError(exception);
+        }
+        return Collections.unmodifiableMap(plans);
+    }
+}
