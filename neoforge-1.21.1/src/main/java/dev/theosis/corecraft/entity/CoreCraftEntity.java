@@ -2,9 +2,9 @@ package dev.theosis.corecraft.entity;
 
 import java.util.Collections;
 import java.util.LinkedHashSet;
-import java.util.Set;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import java.util.Set;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -23,7 +23,7 @@ import net.minecraft.world.level.Level;
  * projectile physics, vehicle behavior, AI and models remain separate work.
  *
  * Bedrock component-group membership and entity properties are persisted as
- * source state. Component payload adapters and event dispatch are separate layers.
+ * source state. Health, movement and attack payloads are adapted to vanilla attributes.
  */
 public class CoreCraftEntity extends PathfinderMob {
     private static final String BEDROCK_GROUPS_TAG = "CoreCraftBedrockGroups";
