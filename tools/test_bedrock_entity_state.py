@@ -2,6 +2,7 @@
 """Source-level parity checks for persisted Bedrock entity state on both loaders."""
 from __future__ import annotations
 
+import json
 import unittest
 from pathlib import Path
 
@@ -119,6 +120,10 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn('if ("enum_property".equals(test))', source)
         self.assertIn('if ("bool_property".equals(test))', source)
         self.assertIn('if ("is_difficulty".equals(test))', source)
+        self.assertIn('if ("has_biome_tag".equals(test))', source)
+        self.assertIn('evaluateHasBiomeTag(entity, filter.get("value"), operator)', source)
+        self.assertIn('TagKey.create(Registries.BIOME, tagId)', source)
+        self.assertIn('actualBiome.is(biomeTag)', source)
         self.assertIn('if ("has_equipment".equals(test))', source)
         self.assertIn('evaluateHasEquipment(entity, domain, filter.get("value"), operator)', source)
         self.assertIn('"cc".equals(itemId.getNamespace())', source)
@@ -128,6 +133,31 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn("evaluateFilterGroup", source)
         self.assertIn('!"self".equals(subject.getAsString())', source)
 
+
+    def test_bedrock_biome_tag_game_tests_cover_membership_and_fail_closed_cases(self):
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        for loader in LOADERS:
+            source = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            self.assertIn("evaluateHasBiomeTag", source)
+            self.assertIn("Biomes.DESERT", source)
+            self.assertIn("ocean", source)
+            self.assertIn("unknown_tag", source)
+            self.assertIn('helper.succeed();', source)
+
+    def test_bedrock_biome_tag_resources_are_present_and_loader_identical(self):
+        tags = (
+            "cold", "desert", "jungle", "savanna", "frozen", "swamp",
+            "mangrove_swamp", "taiga", "mesa", "ocean", "extreme_hills",
+        )
+        resource_root = Path("src/main/resources/data/corecraft/tags/worldgen/biome/bedrock_biome_tags")
+        for tag in tags:
+            payloads = [
+                json.loads((ROOT / loader / resource_root / f"{tag}.json").read_text(encoding="utf-8"))
+                for loader in LOADERS
+            ]
+            self.assertEqual(payloads[0], payloads[1], f"{tag} biome tag must match across loaders")
+            self.assertFalse(payloads[0]["replace"], f"{tag} tag must remain extendable by datapacks")
+            self.assertTrue(payloads[0]["values"], f"{tag} tag must map at least one Java biome")
 
     def test_event_registry_is_identical_and_reads_generated_resource(self):
         registry_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRegistry.java")

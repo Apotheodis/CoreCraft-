@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.IntTag;
@@ -19,8 +20,10 @@ import net.minecraft.nbt.LongTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.biome.Biome;
 
 /** Executes the safe, state-only subset of Bedrock entity event actions and compiled plans. */
 public final class BedrockEntityEventRuntime {
@@ -35,7 +38,7 @@ public final class BedrockEntityEventRuntime {
     }
 
     private record WeightedAction(double weight, JsonElement action) {}
-    private record FilterResult(boolean supported, boolean matches) {}
+    record FilterResult(boolean supported, boolean matches) {}
 
     private static final class Counter {
         private int applied;
@@ -235,6 +238,11 @@ public final class BedrockEntityEventRuntime {
             operator = operatorValue.getAsString();
         }
 
+        if ("has_biome_tag".equals(test)) {
+            if (filter.has("domain")) return new FilterResult(false, false);
+            return evaluateHasBiomeTag(entity, filter.get("value"), operator);
+        }
+
         if ("is_difficulty".equals(test)) {
             JsonElement expectedValue = filter.get("value");
             if (expectedValue == null || !expectedValue.isJsonPrimitive()
@@ -311,6 +319,43 @@ public final class BedrockEntityEventRuntime {
      * hand domain and current-entity subjects; interaction/other selectors remain
      * unsupported until the runtime can resolve their actual entity context.
      */
+    private static FilterResult evaluateHasBiomeTag(CoreCraftEntity entity,
+                                                       JsonElement expectedValue, String operator) {
+        return evaluateHasBiomeTag(
+            entity.level().getBiome(entity.blockPosition()), expectedValue, operator
+        );
+    }
+
+    static FilterResult evaluateHasBiomeTag(net.minecraft.core.Holder<Biome> actualBiome,
+                                             JsonElement expectedValue, String operator) {
+        if (actualBiome == null || expectedValue == null || !expectedValue.isJsonPrimitive()
+            || !expectedValue.getAsJsonPrimitive().isString()
+            || expectedValue.getAsString().isBlank()) {
+            return new FilterResult(false, false);
+        }
+
+        String tagName = switch (expectedValue.getAsString()) {
+            case "cold", "desert", "jungle", "savanna", "frozen", "swamp",
+                "mangrove_swamp", "taiga", "mesa", "ocean", "extreme_hills" ->
+                expectedValue.getAsString();
+            default -> null;
+        };
+        if (tagName == null) return new FilterResult(false, false);
+
+        ResourceLocation tagId = ResourceLocation.tryParse(
+            "corecraft:bedrock_biome_tags/" + tagName
+        );
+        if (tagId == null) return new FilterResult(false, false);
+        TagKey<Biome> biomeTag = TagKey.create(Registries.BIOME, tagId);
+        boolean matches = actualBiome.is(biomeTag);
+
+        return switch (operator) {
+            case "==", "=", "equals" -> new FilterResult(true, matches);
+            case "!=", "<>", "not" -> new FilterResult(true, !matches);
+            default -> new FilterResult(false, false);
+        };
+    }
+
     private static FilterResult evaluateHasEquipment(CoreCraftEntity entity, String domain,
                                                       JsonElement expectedValue, String operator) {
         if (!"hand".equals(domain) || expectedValue == null
