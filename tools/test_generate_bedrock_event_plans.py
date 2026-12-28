@@ -22,6 +22,10 @@ class BedrockEventPlanTests(unittest.TestCase):
                     "cc:anger": {"type": "int", "default": 0, "range": [0, 3]},
                     "cc:mode": {"type": "enum", "default": "calm", "values": ["calm", "angry"]},
                 },
+                "root_component_data": {
+                    "minecraft:health": {"value": 20},
+                    "minecraft:type_family": {"family": ["guard", "monster"]},
+                },
                 "component_group_data": {
                     "cc:angry": {"minecraft:damage": {"value": 4}},
                     "cc:variant": {"minecraft:variant": {"value": 3}},
