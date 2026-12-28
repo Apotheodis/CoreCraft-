@@ -678,7 +678,7 @@ public final class SelfTest {
         java.util.Set<String> fields = new java.util.HashSet<>(java.util.Arrays.asList(EntityRegistrationIds.FIELDS));
         java.util.Set<String> gen = new java.util.HashSet<>(java.util.Arrays.asList(EntityRegistrationIds.GENERATED));
         check(catalog.size() == 281, "entity catalog has 281 unique ids (got " + catalog.size() + ")");
-        check(gen.size() == 253, "generated entity registrations = 253 (got " + gen.size() + ")");
+        check(gen.size() == 245, "generated entity registrations = 245 (got " + gen.size() + ")");
         check(Collections.disjoint(gen, fields), "generated ids do not overlap dedicated fields");
         boolean dedicatedSpirits = true;
         for (String spiritId : new String[] {"end_spirit", "fire_spirit", "ice_spirit", "lightning_spirit", "poison_spirit", "soul_spirit"}) {
@@ -698,6 +698,14 @@ public final class SelfTest {
         check(fields.contains("ender_bat") && fields.contains("ender_bat_projectile")
             && !gen.contains("ender_bat") && !gen.contains("ender_bat_projectile"),
             "Ender Bat and its projectile use dedicated entity registrations");
+        boolean dedicatedBoats = true;
+        for (String boatId : new String[] {"cactus_boat", "cactus_chest_boat", "end_spire_boat",
+            "end_spire_chest_boat", "palm_boat", "palm_chest_boat", "umbral_end_spire_boat",
+            "umbral_end_spire_chest_boat"}) {
+            dedicatedBoats &= fields.contains(boatId) && !gen.contains(boatId);
+        }
+        check(dedicatedBoats, "all eight Core Craft boats use dedicated vehicle registrations");
+
         check(RockProjectileRules.GRAVITY == 0.03F
             && RockProjectileRules.LAUNCH_POWER == 1.5F
             && RockProjectileRules.ANGLE_OFFSET == 0.0F
