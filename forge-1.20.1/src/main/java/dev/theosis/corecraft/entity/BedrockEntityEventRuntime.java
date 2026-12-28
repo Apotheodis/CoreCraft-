@@ -88,7 +88,7 @@ public final class BedrockEntityEventRuntime {
                             }
                         }
                         for (JsonElement child : children.getAsJsonArray()) {
-                            executeNode(entity, child, counter, triggerDepth);
+                            executeNode(entity, child, counter, triggerDepth, other);
                         }
                     } else counter.unsupported++;
                 }
@@ -165,7 +165,7 @@ public final class BedrockEntityEventRuntime {
         }
         counter.applied++;
         if (result.matches()) {
-            executeNode(entity, action, counter, triggerDepth);
+            executeNode(entity, action, counter, triggerDepth, other);
         }
     }
 
@@ -418,8 +418,7 @@ public final class BedrockEntityEventRuntime {
     /**
      * Bedrock's "hand" domain is the general hand slot. It matches an item in
      * either Java hand. This adapter intentionally supports only the source-used
-     * hand domain and current-entity subjects; interaction/other selectors remain
-     * unsupported until the runtime can resolve their actual entity context.
+     * hand domain for whichever concrete LivingEntity the filter subject resolves to.
      */
     private static FilterResult evaluateHasBiomeTag(Entity entity,
                                                        JsonElement expectedValue, String operator) {
