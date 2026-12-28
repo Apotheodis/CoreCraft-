@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Source-level parity checks for persisted Bedrock entity state on both loaders."""
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+ENTITY_PATH = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
+LOADERS = ("forge-1.20.1", "neoforge-1.21.1")
+
+
+class BedrockEntityStateTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.sources = [
+            (ROOT / loader / ENTITY_PATH).read_text(encoding="utf-8")
+            for loader in LOADERS
+        ]
+
+    def test_loader_runtime_implementations_are_identical(self):
+        self.assertEqual(self.sources[0], self.sources[1])
+
+    def test_component_group_state_supports_add_remove_and_query(self):
+        source = self.sources[0]
+        self.assertIn("addBedrockComponentGroup(String groupId)", source)
+        self.assertIn("removeBedrockComponentGroup(String groupId)", source)
+        self.assertIn("hasBedrockComponentGroup(String groupId)", source)
+        self.assertIn("Collections.unmodifiableSet(this.bedrockComponentGroups)", source)
+
+    def test_properties_are_typed_and_defensively_copied(self):
+        source = self.sources[0]
+        self.assertIn("setBedrockProperty(String propertyId, Tag value)", source)
+        self.assertIn("this.bedrockProperties.put(requireBedrockKey(propertyId), value.copy())", source)
+        self.assertIn("return value == null ? null : value.copy()", source)
+        self.assertIn("removeBedrockProperty(String propertyId)", source)
+
+    def test_groups_and_properties_round_trip_through_entity_nbt(self):
+        source = self.sources[0]
+        self.assertIn("addAdditionalSaveData(CompoundTag tag)", source)
+        self.assertIn("readAdditionalSaveData(CompoundTag tag)", source)
+        self.assertIn('tag.put(BEDROCK_GROUPS_TAG, groups)', source)
+        self.assertIn('tag.put(BEDROCK_PROPERTIES_TAG, this.bedrockProperties.copy())', source)
+        self.assertIn('tag.getList(BEDROCK_GROUPS_TAG, Tag.TAG_STRING)', source)
+        self.assertIn('tag.getCompound(BEDROCK_PROPERTIES_TAG).copy()', source)
+
+    def test_blank_identifiers_are_rejected(self):
+        self.assertIn('value == null || value.isBlank()', self.sources[0])
+
+    def test_active_component_groups_drive_supported_vanilla_attributes(self):
+        source = self.sources[0]
+        for token in (
+            "refreshBedrockComponentAttributes()",
+            'components.get("minecraft:health")',
+            'components.get("minecraft:movement")',
+            'components.get("minecraft:attack")',
+            'health.getAsJsonObject().get("max")',
+            'movement.getAsJsonObject().get("value")',
+            'attack.getAsJsonObject().get("damage")',
+            "Attributes.MAX_HEALTH",
+            "Attributes.MOVEMENT_SPEED",
+            "Attributes.ATTACK_DAMAGE",
+            "if (this.getHealth() > maxHealth) this.setHealth((float) maxHealth)",
+            "Double.isFinite(value)",
+        ):
+            self.assertIn(token, source)
+
+    def test_attribute_adapters_recompute_after_group_changes_and_nbt_load(self):
+        source = self.sources[0]
+        self.assertIn("if (changed) refreshBedrockComponentAttributes();", source)
+        self.assertIn("refreshBedrockComponentAttributes();\n    }", source)
+        self.assertEqual(self.sources[0], self.sources[1])
+
+
+    def test_event_runtime_is_identical_across_loaders(self):
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        runtimes = [
+            (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            for loader in LOADERS
+        ]
+        self.assertEqual(runtimes[0], runtimes[1])
+
+    def test_event_runtime_executes_only_explicitly_supported_actions(self):
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        source = (ROOT / LOADERS[0] / runtime_path).read_text(encoding="utf-8")
+        for token in (
+            'case "sequence"',
+            'case "add"',
+            'case "remove"',
+            'case "set_property"',
+            'default -> counter.unsupported++',
+            "BigDecimal number = primitive.getAsBigDecimal()",
+            "StringTag.valueOf(primitive.getAsString())",
+            "ByteTag.valueOf(primitive.getAsBoolean())",
+        ):
+            self.assertIn(token, source)
+        self.assertIn('case "conditional", "randomize", "literal"', source)
+        self.assertIn("Never run raw conditional actions without a filter evaluator", source)
+
+
+    def test_event_registry_is_identical_and_reads_generated_resource(self):
+        registry_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRegistry.java")
+        registries = [
+            (ROOT / loader / registry_path).read_text(encoding='utf-8')
+            for loader in LOADERS
+        ]
+        self.assertEqual(registries[0], registries[1])
+        self.assertIn("/data/corecraft/bedrock_entity_event_plans.json", registries[0])
+        self.assertIn("getEventAction(String javaEntityId, String eventName)", registries[0])
+        self.assertIn("getComponentGroup(String javaEntityId, String groupName)", registries[0])
+
+    def test_entity_exposes_named_server_side_event_dispatch(self):
+        source = self.sources[0]
+        self.assertIn("triggerBedrockEvent(String eventName)", source)
+        self.assertIn("BedrockEntityEventRegistry.getEventAction(javaEntityId, eventName)", source)
+        self.assertIn("BuiltInRegistries.ENTITY_TYPE.getKey(this.getType())", source)
+
+    def test_both_gradle_builds_generate_and_package_event_plan_resource(self):
+        for loader in LOADERS:
+            gradle = (ROOT / loader / "build.gradle").read_text(encoding="utf-8")
+            self.assertIn("generateBedrockEventPlans", gradle)
+            self.assertIn("generate_bedrock_event_plans.py", gradle)
+
+if __name__ == "__main__":
+    unittest.main()

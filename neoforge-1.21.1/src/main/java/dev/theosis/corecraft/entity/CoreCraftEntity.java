@@ -1,5 +1,15 @@
 package dev.theosis.corecraft.entity;
 
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import java.util.Set;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -11,10 +21,181 @@ import net.minecraft.world.level.Level;
  * that do not yet have a dedicated Java runtime class. Its dimensions, spawn
  * category and basic combat attributes are sourced per identifier; entity-specific
  * projectile physics, vehicle behavior, AI and models remain separate work.
+ *
+ * Bedrock component-group membership and entity properties are persisted as
+ * source state. Health, movement and attack payloads are adapted to vanilla attributes.
  */
 public class CoreCraftEntity extends PathfinderMob {
+    private static final String BEDROCK_GROUPS_TAG = "CoreCraftBedrockGroups";
+    private static final String BEDROCK_PROPERTIES_TAG = "CoreCraftBedrockProperties";
+
+    private final Set<String> bedrockComponentGroups = new LinkedHashSet<>();
+    private final CompoundTag bedrockProperties = new CompoundTag();
+
     public CoreCraftEntity(EntityType<? extends CoreCraftEntity> type, Level level) {
         super(type, level);
+    }
+
+    /**
+     * Dispatches a named event from the packaged Bedrock source plan.
+     * Callers should invoke this on the logical server after the corresponding
+     * Bedrock trigger condition has been established.
+     */
+    public final BedrockEntityEventRuntime.ExecutionResult triggerBedrockEvent(String eventName) {
+        if (this.level().isClientSide || eventName == null || eventName.isBlank()) {
+            return new BedrockEntityEventRuntime.ExecutionResult(0, 1);
+        }
+        String javaEntityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
+        com.google.gson.JsonElement action =
+            BedrockEntityEventRegistry.getEventAction(javaEntityId, eventName);
+        if (action == null) {
+            return new BedrockEntityEventRuntime.ExecutionResult(0, 1);
+        }
+        return BedrockEntityEventRuntime.execute(this, action);
+    }
+
+    /**
+     * Adds a Bedrock component group to this entity's state.
+     *
+     * @return true when the group was not already active
+     */
+    public final boolean addBedrockComponentGroup(String groupId) {
+        boolean changed = this.bedrockComponentGroups.add(requireBedrockKey(groupId));
+        if (changed) refreshBedrockComponentAttributes();
+        return changed;
+    }
+
+    /**
+     * Removes a Bedrock component group from this entity's state.
+     *
+     * @return true when the group was active
+     */
+    public final boolean removeBedrockComponentGroup(String groupId) {
+        boolean changed = this.bedrockComponentGroups.remove(requireBedrockKey(groupId));
+        if (changed) refreshBedrockComponentAttributes();
+        return changed;
+    }
+
+    public final boolean hasBedrockComponentGroup(String groupId) {
+        return this.bedrockComponentGroups.contains(requireBedrockKey(groupId));
+    }
+
+    public final Set<String> getBedrockComponentGroups() {
+        return Collections.unmodifiableSet(this.bedrockComponentGroups);
+    }
+
+    /** Stores a typed NBT value; callers are responsible for Molang evaluation. */
+    public final void setBedrockProperty(String propertyId, Tag value) {
+        this.bedrockProperties.put(requireBedrockKey(propertyId), value.copy());
+    }
+
+    /** Returns a defensive copy so callers cannot mutate entity state indirectly. */
+    public final Tag getBedrockProperty(String propertyId) {
+        Tag value = this.bedrockProperties.get(requireBedrockKey(propertyId));
+        return value == null ? null : value.copy();
+    }
+
+    public final boolean removeBedrockProperty(String propertyId) {
+        String key = requireBedrockKey(propertyId);
+        if (!this.bedrockProperties.contains(key)) {
+            return false;
+        }
+        this.bedrockProperties.remove(key);
+        return true;
+    }
+
+    private static String requireBedrockKey(String value) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("Bedrock group/property identifiers must not be blank");
+        }
+        return value;
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+
+        ListTag groups = new ListTag();
+        for (String group : this.bedrockComponentGroups) {
+            groups.add(StringTag.valueOf(group));
+        }
+        tag.put(BEDROCK_GROUPS_TAG, groups);
+        tag.put(BEDROCK_PROPERTIES_TAG, this.bedrockProperties.copy());
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+
+        this.bedrockComponentGroups.clear();
+        ListTag groups = tag.getList(BEDROCK_GROUPS_TAG, Tag.TAG_STRING);
+        for (int index = 0; index < groups.size(); index++) {
+            String group = groups.getString(index);
+            if (!group.isBlank()) {
+                this.bedrockComponentGroups.add(group);
+            }
+        }
+
+        for (String key : this.bedrockProperties.getAllKeys()) {
+            this.bedrockProperties.remove(key);
+        }
+        if (tag.contains(BEDROCK_PROPERTIES_TAG, Tag.TAG_COMPOUND)) {
+            this.bedrockProperties.merge(tag.getCompound(BEDROCK_PROPERTIES_TAG).copy());
+        }
+        refreshBedrockComponentAttributes();
+    }
+
+    /**
+     * Rebuilds the supported vanilla attributes from the source profile and the
+     * active Bedrock groups. Later active groups win when they define the same
+     * component. Unsupported components remain preserved in the registry but
+     * are deliberately not guessed or partially interpreted here.
+     */
+    private void refreshBedrockComponentAttributes() {
+        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
+        CoreCraftEntityProfiles.Profile profile = CoreCraftEntityProfiles.get(entityId);
+        double maxHealth = profile.maxHealth();
+        double movementSpeed = 0.25D;
+        double attackDamage = profile.attackDamage();
+
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement groupElement = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
+            if (groupElement == null || !groupElement.isJsonObject()) continue;
+            JsonObject components = groupElement.getAsJsonObject();
+
+            JsonElement health = components.get("minecraft:health");
+            if (health != null && health.isJsonObject()) {
+                Double value = readFiniteNumber(health.getAsJsonObject().get("max"));
+                if (value != null && value >= 1.0D && value <= 1024.0D) maxHealth = value;
+            }
+
+            JsonElement movement = components.get("minecraft:movement");
+            if (movement != null && movement.isJsonObject()) {
+                Double value = readFiniteNumber(movement.getAsJsonObject().get("value"));
+                if (value != null && value >= 0.0D && value <= 1024.0D) movementSpeed = value;
+            }
+
+            JsonElement attack = components.get("minecraft:attack");
+            if (attack != null && attack.isJsonObject()) {
+                Double value = readFiniteNumber(attack.getAsJsonObject().get("damage"));
+                if (value != null && value >= 0.0D && value <= 2048.0D) attackDamage = value;
+            }
+        }
+
+        var healthAttribute = this.getAttribute(Attributes.MAX_HEALTH);
+        if (healthAttribute != null) healthAttribute.setBaseValue(maxHealth);
+        var movementAttribute = this.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (movementAttribute != null) movementAttribute.setBaseValue(movementSpeed);
+        var attackAttribute = this.getAttribute(Attributes.ATTACK_DAMAGE);
+        if (attackAttribute != null) attackAttribute.setBaseValue(attackDamage);
+        if (this.getHealth() > maxHealth) this.setHealth((float) maxHealth);
+    }
+
+    private static Double readFiniteNumber(JsonElement element) {
+        if (element == null || !element.isJsonPrimitive()
+            || !element.getAsJsonPrimitive().isNumber()) return null;
+        double value = element.getAsDouble();
+        return Double.isFinite(value) ? value : null;
     }
 
     public static AttributeSupplier.Builder createAttributes(String id) {
