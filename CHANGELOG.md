@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Bedrock entity event plans now retain root component payloads, and the safe event-filter runtime evaluates `is_family` from root and active component-group `minecraft:type_family` values on Forge 1.20.1 and NeoForge 1.21.1. Unsupported operators and malformed inputs fail closed.
+
 ### Added (Wave 5)
 - Imported the official Bedrock Core Craft packs v1.2.10 and the v1.0.2 ambience addon: 672 blocks, 664 items, and 281 entities cataloged in `data/identifiers.json` (original Bedrock identifiers such as `cc:` and `cc_am:` preserved), 1,110 referenced PNG textures, merged `en_us.json` translations, and 734 of 763 recipes converted for Forge 1.20.1 (`data/corecraft/recipes/`) and NeoForge 1.21.1 (`data/corecraft/recipe/`).
 - `tools/import_bedrock_pack.py` now accepts repeated `--bp`, `--rp`, and `--mcaddon` inputs, merges multiple packs without duplicate ids, tolerates JSON comments and trailing commas, maps `cc:`/`ccr:`/`cca:`/`cc_am:` to `corecraft:`, resolves textures through `terrain_texture.json` (including variations), `item_texture.json`, and RP `blocks.json`, maps vanilla Bedrock texture names to Java vanilla textures, copies only referenced textures, validates every recipe ingredient and result against vanilla plus registered `corecraft:*` ids, and installs the output with `--install`.
