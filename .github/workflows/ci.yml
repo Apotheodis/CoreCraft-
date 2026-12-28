@@ -11,6 +11,12 @@ on:
       - main
   workflow_dispatch:
 
+# Keep only the newest run for a given branch across push and pull_request
+# events. This prevents rapid commits from building up duplicate queued runs.
+concurrency:
+  group: corecraft-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
