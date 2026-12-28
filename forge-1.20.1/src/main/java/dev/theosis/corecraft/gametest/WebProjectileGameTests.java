@@ -1,8 +1,17 @@
 package dev.theosis.corecraft.gametest;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import dev.theosis.corecraft.entity.BedrockEntityEventRuntime;
+import dev.theosis.corecraft.entity.CoreCraftEntity;
+import dev.theosis.corecraft.entity.BedrockEntityEventRegistry;
 import dev.theosis.corecraft.registry.EntityRegistry;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.ByteTag;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.level.block.Blocks;
@@ -58,5 +67,250 @@ public final class WebProjectileGameTests {
                 "stuck web projectile must ignore gravity during its source shake interval");
             helper.succeed();
         });
+    }
+
+    @GameTest(template = "empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockEntityStatePersistsAndExecutesSupportedActions(GameTestHelper helper) {
+        helper.assertTrue(!EntityRegistry.GENERATED_BULK.isEmpty(),
+            "at least one source-profiled generic entity must be registered");
+        var entityType = EntityRegistry.GENERATED_BULK.get(0).get();
+        CoreCraftEntity source = helper.spawn(entityType, new Vec3(1.5D, 1.0D, 1.5D));
+
+        JsonElement action = JsonParser.parseString("""
+            {
+              "add": { "component_groups": ["corecraft:test_active_group"] },
+              "set_property": {
+                "corecraft:charge": 17,
+                "corecraft:mode": "charged",
+                "corecraft:enabled": true
+              }
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult applied = BedrockEntityEventRuntime.execute(source, action);
+        helper.assertTrue(applied.appliedOperations() == 4 && applied.unsupportedOperations() == 0,
+            "supported add and primitive property actions must be fully applied");
+        helper.assertTrue(source.hasBedrockComponentGroup("corecraft:test_active_group"),
+            "add action must activate its Bedrock component group");
+
+        helper.assertTrue(source.getBedrockProperty("corecraft:charge") instanceof IntTag charge
+                && charge.getAsInt() == 17,
+            "integer Bedrock properties must retain their NBT type and value");
+        helper.assertTrue(source.getBedrockProperty("corecraft:mode") instanceof StringTag mode
+                && "charged".equals(mode.getAsString()),
+            "string Bedrock properties must retain their NBT type and value");
+        helper.assertTrue(source.getBedrockProperty("corecraft:enabled") instanceof ByteTag enabled
+                && enabled.getAsByte() == 1,
+            "boolean Bedrock properties must persist as byte tags");
+
+        CompoundTag nested = new CompoundTag();
+        nested.putString("value", "original");
+        source.setBedrockProperty("corecraft:nested", nested);
+        CompoundTag exposedCopy = (CompoundTag) source.getBedrockProperty("corecraft:nested");
+        exposedCopy.putString("value", "mutated");
+        helper.assertTrue("original".equals(
+                ((CompoundTag) source.getBedrockProperty("corecraft:nested")).getString("value")),
+            "getBedrockProperty must return a defensive copy");
+
+        CompoundTag savedState = new CompoundTag();
+        source.addAdditionalSaveData(savedState);
+        CoreCraftEntity restored = helper.spawn(entityType, new Vec3(3.5D, 1.0D, 1.5D));
+        restored.readAdditionalSaveData(savedState);
+        helper.assertTrue(restored.hasBedrockComponentGroup("corecraft:test_active_group"),
+            "active Bedrock component groups must survive save/load");
+        helper.assertTrue(restored.getBedrockProperty("corecraft:charge") instanceof IntTag restoredCharge
+                && restoredCharge.getAsInt() == 17,
+            "numeric Bedrock properties must survive save/load");
+        helper.assertTrue(restored.getBedrockProperty("corecraft:mode") instanceof StringTag restoredMode
+                && "charged".equals(restoredMode.getAsString()),
+            "string Bedrock properties must survive save/load");
+        helper.assertTrue(restored.getBedrockProperty("corecraft:nested") instanceof CompoundTag restoredNested
+                && "original".equals(restoredNested.getString("value")),
+            "compound Bedrock properties must survive save/load without exposing mutable state");
+
+        JsonElement removeAction = JsonParser.parseString("""
+            { "remove": { "component_groups": "corecraft:test_active_group" } }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult removed =
+            BedrockEntityEventRuntime.execute(restored, removeAction);
+        helper.assertTrue(removed.appliedOperations() == 1 && removed.unsupportedOperations() == 0,
+            "supported remove actions must report successful execution");
+        helper.assertTrue(!restored.hasBedrockComponentGroup("corecraft:test_active_group"),
+            "remove action must deactivate its Bedrock component group");
+
+        JsonElement filteredAction = JsonParser.parseString("""
+            {
+              "filters": { "test": true },
+              "add": { "component_groups": ["corecraft:test_filtered_group"] }
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult filtered =
+            BedrockEntityEventRuntime.execute(restored, filteredAction);
+        helper.assertTrue(filtered.appliedOperations() == 0 && filtered.unsupportedOperations() == 1,
+            "filtered actions must be diagnosed until a filter evaluator exists");
+        helper.assertTrue(!restored.hasBedrockComponentGroup("corecraft:test_filtered_group"),
+            "unsupported filtered actions must not apply their nested operations");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockTriggerActionsDispatchSelfEvents(GameTestHelper helper) {
+        var capybaraRegistration = EntityRegistry.GENERATED_BULK.stream()
+            .filter(entry -> "capybara".equals(entry.getId().getPath()))
+            .findFirst()
+            .orElseThrow();
+        CoreCraftEntity capybara = helper.spawn(
+            capybaraRegistration.get(), new Vec3(1.5D, 1.0D, 1.5D)
+        );
+
+        BedrockEntityEventRuntime.ExecutionResult stringTrigger =
+            capybara.triggerBedrockEvent("cc:feed_rice");
+        helper.assertTrue(stringTrigger.appliedOperations() == 2
+                && stringTrigger.unsupportedOperations() == 2,
+            "string self-trigger must execute the nested event while reporting both unsupported sound and particle commands");
+        helper.assertTrue(capybara.hasBedrockComponentGroup("cc:look_for_mud"),
+            "cc:feed_rice must dispatch cc:start_look_for_mud");
+
+        var skeletonRegistration = EntityRegistry.GENERATED_BULK.stream()
+            .filter(entry -> "end_skeleton".equals(entry.getId().getPath()))
+            .findFirst()
+            .orElseThrow();
+        CoreCraftEntity skeleton = helper.spawn(
+            skeletonRegistration.get(), new Vec3(3.5D, 1.0D, 1.5D)
+        );
+        JsonElement guardedSourceEvent = BedrockEntityEventRegistry.getEventAction(
+            "corecraft:end_skeleton", "cc:try_block"
+        );
+        BedrockEntityEventRuntime.ExecutionResult guarded =
+            BedrockEntityEventRuntime.execute(skeleton, guardedSourceEvent);
+        helper.assertTrue(guarded.appliedOperations() == 0 && guarded.unsupportedOperations() == 1,
+            "a compiled source filter must block later sibling trigger actions");
+        helper.assertTrue(!skeleton.hasBedrockComponentGroup("cc:blocking"),
+            "unsupported source filters must not leak through to the block transition");
+
+        JsonElement objectTrigger = JsonParser.parseString("""
+            { "trigger": { "event": "cc:block", "target": "self" } }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult selfTarget =
+            BedrockEntityEventRuntime.execute(skeleton, objectTrigger);
+        helper.assertTrue(selfTarget.appliedOperations() == 3
+                && selfTarget.unsupportedOperations() == 1,
+            "object self-trigger must dispatch cc:block and retain its unsupported command diagnostic");
+        helper.assertTrue(skeleton.hasBedrockComponentGroup("cc:blocking"),
+            "object trigger target self must activate the block component group");
+        helper.assertTrue(skeleton.getBedrockProperty("cc:is_blocking") instanceof ByteTag blocking
+                && blocking.getAsByte() == 1,
+            "nested self-trigger must apply the source boolean property");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockRandomizeSelectsOneWeightedBranch(GameTestHelper helper) {
+        var registration = EntityRegistry.GENERATED_BULK.stream()
+            .filter(entry -> "capybara".equals(entry.getId().getPath()))
+            .findFirst()
+            .orElseThrow();
+        CoreCraftEntity entity = helper.spawn(registration.get(), new Vec3(1.5D, 1.0D, 1.5D));
+
+        JsonElement rawRandomize = JsonParser.parseString("""
+            {
+              "randomize": [
+                {
+                  "weight": 0,
+                  "add": { "component_groups": ["corecraft:randomize_zero_weight"] }
+                },
+                {
+                  "add": { "component_groups": ["corecraft:randomize_default_weight"] }
+                }
+              ]
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult rawResult =
+            BedrockEntityEventRuntime.execute(entity, rawRandomize);
+        helper.assertTrue(rawResult.appliedOperations() == 1 && rawResult.unsupportedOperations() == 0,
+            "raw randomize must select exactly one positive branch and default missing weights to one");
+        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:randomize_zero_weight")
+                && entity.hasBedrockComponentGroup("corecraft:randomize_default_weight"),
+            "zero-weight branches must never execute and the default-weight branch must execute");
+
+        JsonElement compiledRandomize = JsonParser.parseString("""
+            {
+              "kind": "randomize",
+              "branches": [
+                {
+                  "weight": 0,
+                  "action": {
+                    "kind": "operation",
+                    "operation": "add",
+                    "payload": { "component_groups": ["corecraft:compiled_randomize_zero"] }
+                  }
+                },
+                {
+                  "weight": null,
+                  "action": {
+                    "kind": "operation",
+                    "operation": "add",
+                    "payload": { "component_groups": ["corecraft:compiled_randomize_selected"] }
+                  }
+                }
+              ]
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult compiledResult =
+            BedrockEntityEventRuntime.execute(entity, compiledRandomize);
+        helper.assertTrue(compiledResult.appliedOperations() == 1 && compiledResult.unsupportedOperations() == 0,
+            "compiled plans must treat a preserved null weight as the default weight of one");
+        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:compiled_randomize_zero")
+                && entity.hasBedrockComponentGroup("corecraft:compiled_randomize_selected"),
+            "compiled randomize must preserve weighted branch selection");
+
+        JsonElement invalidRandomize = JsonParser.parseString("""
+            {
+              "randomize": [
+                {
+                  "weight": -1,
+                  "add": { "component_groups": ["corecraft:invalid_randomize_weight"] }
+                }
+              ]
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult invalidResult =
+            BedrockEntityEventRuntime.execute(entity, invalidRandomize);
+        helper.assertTrue(invalidResult.appliedOperations() == 0 && invalidResult.unsupportedOperations() == 1,
+            "negative randomize weights must be rejected");
+        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:invalid_randomize_weight"),
+            "invalid randomize branches must not apply effects");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockQueueCommandSupportsOnlySelfTagOperations(GameTestHelper helper) {
+        var registration = EntityRegistry.GENERATED_BULK.stream()
+            .filter(entry -> "capybara".equals(entry.getId().getPath()))
+            .findFirst()
+            .orElseThrow();
+        CoreCraftEntity entity = helper.spawn(registration.get(), new Vec3(1.5D, 1.0D, 1.5D));
+        entity.addTag("cc:remove_me");
+
+        JsonElement commands = JsonParser.parseString("""
+            {
+              "queue_command": {
+                "command": [
+                  "tag @s add cc:added_by_bedrock_event",
+                  "tag @s remove cc:remove_me",
+                  "playsound mob.cat.eat @a ~ ~ ~ 1 1",
+                  "tag @e add cc:must_not_target_others"
+                ]
+              }
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult result =
+            BedrockEntityEventRuntime.execute(entity, commands);
+        helper.assertTrue(result.appliedOperations() == 2 && result.unsupportedOperations() == 2,
+            "self tag add/remove commands must execute while sound and non-self selectors remain unsupported");
+        helper.assertTrue(entity.getTags().contains("cc:added_by_bedrock_event")
+                && !entity.getTags().contains("cc:remove_me")
+                && !entity.getTags().contains("cc:must_not_target_others"),
+            "only the two safe self-tag commands may change entity tags");
+        helper.succeed();
     }
 }

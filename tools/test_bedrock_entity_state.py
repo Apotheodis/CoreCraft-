@@ -47,6 +47,12 @@ class BedrockEntityStateTests(unittest.TestCase):
     def test_blank_identifiers_are_rejected(self):
         self.assertIn('value == null || value.isBlank()', self.sources[0])
 
+    def test_profile_lookup_uses_unqualified_path_and_event_registry_keeps_namespace(self):
+        source = self.sources[0]
+        self.assertIn("String entityId = entityKey.toString()", source)
+        self.assertIn("CoreCraftEntityProfiles.get(entityKey.getPath())", source)
+        self.assertIn("BedrockEntityEventRegistry.getComponentGroup(entityId, groupId)", source)
+
     def test_active_component_groups_drive_supported_vanilla_attributes(self):
         source = self.sources[0]
         for token in (
@@ -94,7 +100,9 @@ class BedrockEntityStateTests(unittest.TestCase):
             "ByteTag.valueOf(primitive.getAsBoolean())",
         ):
             self.assertIn(token, source)
-        self.assertIn('case "conditional", "randomize", "literal"', source)
+        self.assertIn('case "randomize" -> executeRandomize(entity, object, counter, triggerDepth)', source)
+        self.assertIn('case "conditional", "literal" -> counter.unsupported++', source)
+        self.assertIn('case "queue_command" -> applyQueuedCommands(entity, payload, counter)', source)
         self.assertIn("Never run raw conditional actions without a filter evaluator", source)
 
 

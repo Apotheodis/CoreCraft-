@@ -45,12 +45,12 @@
 - In-game parity validation of soldier ranged combat, projectile bounce/collision, and behavior across both loaders.
 - Source-mapped swordsman shield cycle: 1–2 second trigger delay, 1–3 second block duration, reduced movement speed, source-listed projectile reflection, and axe-triggered unblock.
 - Normal, Fire and Ice web projectiles use a shared dedicated runtime with source launch/gravity/angle settings, entity-hit removal and block-hit embedding with the configured shake interval; original per-variant textures and shared animations are retained.
-- Further conversion of Bedrock component groups/events into runtime entity state transitions; `soul_spirit` is the first dedicated hover-AI slice.
+- Runtime Bedrock event adapters now persist component-group membership and typed entity properties, execute ordered sequences, dispatch bounded self-target `trigger` actions, and select exactly one `randomize` branch using source weights (including the documented default weight of 1.0) on both loaders. Filtered sequences fail closed. The safe `queue_command` subset `tag @s add/remove` maps to persistent Java entity tags; filters, other command forms, and trigger targets other than `self` remain explicitly unsupported. The dedicated `soul_spirit` hover-AI slice remains in progress.
 
 ## Remaining work
 
 1. **Entity AI and state transitions**
-   - Convert event actions such as add/remove component groups, triggers, sequences, randomization and properties.
+   - Expand the Bedrock event runtime with evaluated filters, additional safe `queue_command` adapters (the simple self-tag subset is implemented), and non-self trigger targets. The current runtime supports weighted randomization, add/remove component groups, typed properties, ordered sequences, bounded self-target triggers, and persistent `tag @s add/remove` operations.
    - Implement filter semantics only where the Java runtime adapter supports the source tests; preserve diagnostics for unsupported filters/actions.
    - Add dedicated AI for the remaining hostile, passive, utility and boss entities instead of relying on generic `PathfinderMob` fallback classes.
 2. **Projectile and vehicle parity**
