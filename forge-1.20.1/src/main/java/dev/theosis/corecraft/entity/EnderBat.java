@@ -69,15 +69,10 @@ public final class EnderBat extends PathfinderMob implements RangedAttackMob {
         this.goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 6.0F, 0.02F));
         this.goalSelector.addGoal(8, new RandomLookAroundGoal(this));
 
-        this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
-        this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(
-            this, LivingEntity.class, 10, true, false,
-            target -> EnderBatRules.isValidTarget(
-                target instanceof Player,
-                target instanceof IronGolem,
-                target instanceof WanderingTrader
-            )
-        ));
+        // The Bedrock target filter is an explicit family allowlist. Use a
+        // dedicated goal so loader-specific TargetingConditions defaults cannot
+        // silently reject a listed family such as WanderingTrader.
+        this.targetSelector.addGoal(3, new SourceTargetGoal(this));
     }
 
     @Override
@@ -196,6 +191,69 @@ public final class EnderBat extends PathfinderMob implements RangedAttackMob {
             .add(Attributes.MOVEMENT_SPEED, EnderBatRules.MOVEMENT_SPEED)
             .add(Attributes.FLYING_SPEED, EnderBatRules.FLYING_SPEED)
             .add(Attributes.FOLLOW_RANGE, EnderBatRules.FOLLOW_RANGE);
+    }
+
+    /**
+     * Source target allowlist: players, iron golems and wandering traders.
+     * The goal performs its own source-family check and nearest-distance
+     * selection instead of relying on loader-version-specific target defaults.
+     */
+    private static final class SourceTargetGoal extends Goal {
+        private final EnderBat bat;
+        private LivingEntity selectedTarget;
+
+        private SourceTargetGoal(EnderBat bat) {
+            this.bat = bat;
+            this.setFlags(EnumSet.of(Goal.Flag.TARGET));
+        }
+
+        private boolean isValidSourceTarget(LivingEntity target) {
+            if (target == null || target == this.bat || !target.isAlive()) return false;
+            double range = this.bat.getAttributeValue(Attributes.FOLLOW_RANGE);
+            if (this.bat.distanceToSqr(target) > range * range) return false;
+            return EnderBatRules.isValidTarget(
+                target instanceof Player,
+                target instanceof IronGolem,
+                target instanceof WanderingTrader
+            );
+        }
+
+        @Override
+        public boolean canUse() {
+            if (this.bat.isNoAi() || this.bat.deadGroupActive || !this.bat.isAlive()) {
+                return false;
+            }
+            LivingEntity current = this.bat.getTarget();
+            if (this.isValidSourceTarget(current)) return false;
+            if (current != null) this.bat.setTarget(null);
+
+            double range = this.bat.getAttributeValue(Attributes.FOLLOW_RANGE);
+            AABB bounds = this.bat.getBoundingBox().inflate(range);
+            this.selectedTarget = this.bat.level().getEntitiesOfClass(
+                LivingEntity.class, bounds, this::isValidSourceTarget
+            ).stream().min(java.util.Comparator.comparingDouble(this.bat::distanceToSqr))
+                .orElse(null);
+            return this.selectedTarget != null;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return this.isValidSourceTarget(this.selectedTarget)
+                && this.bat.getTarget() == this.selectedTarget;
+        }
+
+        @Override
+        public void start() {
+            this.bat.setTarget(this.selectedTarget);
+        }
+
+        @Override
+        public void stop() {
+            if (this.bat.getTarget() == this.selectedTarget) {
+                this.bat.setTarget(null);
+            }
+            this.selectedTarget = null;
+        }
     }
 
     /**
