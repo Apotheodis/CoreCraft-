@@ -38,7 +38,7 @@ public final class BedrockEntityEventRuntime {
     }
 
     private record WeightedAction(double weight, JsonElement action) {}
-    private record FilterResult(boolean supported, boolean matches) {}
+    record FilterResult(boolean supported, boolean matches) {}
 
     private static final class Counter {
         private int applied;
@@ -321,7 +321,14 @@ public final class BedrockEntityEventRuntime {
      */
     private static FilterResult evaluateHasBiomeTag(CoreCraftEntity entity,
                                                        JsonElement expectedValue, String operator) {
-        if (expectedValue == null || !expectedValue.isJsonPrimitive()
+        return evaluateHasBiomeTag(
+            entity.level().getBiome(entity.blockPosition()), expectedValue, operator
+        );
+    }
+
+    static FilterResult evaluateHasBiomeTag(net.minecraft.core.Holder<Biome> actualBiome,
+                                             JsonElement expectedValue, String operator) {
+        if (actualBiome == null || expectedValue == null || !expectedValue.isJsonPrimitive()
             || !expectedValue.getAsJsonPrimitive().isString()
             || expectedValue.getAsString().isBlank()) {
             return new FilterResult(false, false);
