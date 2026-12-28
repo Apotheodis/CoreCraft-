@@ -3,6 +3,9 @@ package dev.theosis.corecraft.registry;
 import dev.theosis.corecraft.CoreCraftMod;
 import dev.theosis.corecraft.data.ContentCatalog;
 import dev.theosis.corecraft.item.CoreCraftWeaponItem;
+import dev.theosis.corecraft.item.CoreCraftBoatItem;
+import dev.theosis.corecraft.entity.CoreCraftBoat;
+import dev.theosis.corecraft.entity.CoreCraftChestBoat;
 import dev.theosis.corecraft.item.JavelinWeaponItem;
 import dev.theosis.corecraft.item.ThrowableBananaItem;
 import dev.theosis.corecraft.systems.WeaponRules;
@@ -57,7 +60,9 @@ public class BlockRegistry {
             if (entry.blockItem() || HAND_ITEMS.contains(entry.id())) {
                 continue;
             }
-            if (entry.id().equals("banana")) {
+            if (entry.id().endsWith("_boat")) {
+                ITEMS.register(entry.id(), () -> createBoatItem(entry));
+            } else if (entry.id().equals("banana")) {
                 ITEMS.register(entry.id(), () -> new ThrowableBananaItem(itemProperties(entry)));
             } else {
                 WeaponRules.Archetype archetype = WeaponRules.archetype(entry.weapon());
@@ -74,6 +79,20 @@ public class BlockRegistry {
             }
             importedItems++;
         }
+    }
+
+    private static CoreCraftBoatItem createBoatItem(ContentCatalog.Entry entry) {
+        return switch (entry.id()) {
+            case "cactus_boat" -> new CoreCraftBoatItem(itemProperties(entry), level -> new CoreCraftBoat(EntityRegistry.CACTUS_BOAT.get(), level));
+            case "end_spire_boat" -> new CoreCraftBoatItem(itemProperties(entry), level -> new CoreCraftBoat(EntityRegistry.END_SPIRE_BOAT.get(), level));
+            case "palm_boat" -> new CoreCraftBoatItem(itemProperties(entry), level -> new CoreCraftBoat(EntityRegistry.PALM_BOAT.get(), level));
+            case "umbral_end_spire_boat" -> new CoreCraftBoatItem(itemProperties(entry), level -> new CoreCraftBoat(EntityRegistry.UMBRAL_END_SPIRE_BOAT.get(), level));
+            case "cactus_chest_boat" -> new CoreCraftBoatItem(itemProperties(entry), level -> new CoreCraftChestBoat(EntityRegistry.CACTUS_CHEST_BOAT.get(), level));
+            case "end_spire_chest_boat" -> new CoreCraftBoatItem(itemProperties(entry), level -> new CoreCraftChestBoat(EntityRegistry.END_SPIRE_CHEST_BOAT.get(), level));
+            case "palm_chest_boat" -> new CoreCraftBoatItem(itemProperties(entry), level -> new CoreCraftChestBoat(EntityRegistry.PALM_CHEST_BOAT.get(), level));
+            case "umbral_end_spire_chest_boat" -> new CoreCraftBoatItem(itemProperties(entry), level -> new CoreCraftChestBoat(EntityRegistry.UMBRAL_END_SPIRE_CHEST_BOAT.get(), level));
+            default -> throw new IllegalArgumentException("Unknown Core Craft boat item: " + entry.id());
+        };
     }
 
     static BlockBehaviour.Properties blockProperties(ContentCatalog.Entry entry) {
