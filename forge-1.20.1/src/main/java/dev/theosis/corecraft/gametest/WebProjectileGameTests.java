@@ -177,6 +177,29 @@ public final class WebProjectileGameTests {
         CoreCraftEntity skeleton = helper.spawn(
             skeletonRegistration.get(), new Vec3(3.5D, 1.0D, 1.5D)
         );
+        CoreCraftEntity defaultedSkeleton = helper.spawn(
+            skeletonRegistration.get(), new Vec3(2.5D, 1.0D, 1.5D)
+        );
+        helper.assertTrue(defaultedSkeleton.getBedrockProperty("cc:shield") instanceof IntTag,
+            "End Skeleton source-declared integer property defaults must initialize on spawn");
+        int sourceShieldDefault =
+            ((IntTag) defaultedSkeleton.getBedrockProperty("cc:shield")).getAsInt();
+        BedrockEntityEventRuntime.ExecutionResult defaultTryBlock =
+            defaultedSkeleton.triggerBedrockEvent("cc:try_block");
+        if (sourceShieldDefault != 0) {
+            helper.assertTrue(defaultTryBlock.appliedOperations() == 4
+                    && defaultTryBlock.unsupportedOperations() == 1,
+                "nonzero source shield default must pass the int_property filter and dispatch cc:block");
+            helper.assertTrue(defaultedSkeleton.hasBedrockComponentGroup("cc:blocking"),
+                "nonzero source shield default must activate the blocking component group");
+        } else {
+            helper.assertTrue(defaultTryBlock.appliedOperations() == 1
+                    && defaultTryBlock.unsupportedOperations() == 0,
+                "zero source shield default must fail the int_property filter without unsupported actions");
+            helper.assertTrue(!defaultedSkeleton.hasBedrockComponentGroup("cc:blocking"),
+                "zero source shield default must not activate the blocking component group");
+        }
+
         skeleton.setBedrockProperty("cc:shield", IntTag.valueOf(1));
         BedrockEntityEventRuntime.ExecutionResult guarded =
             skeleton.triggerBedrockEvent("cc:try_block");
