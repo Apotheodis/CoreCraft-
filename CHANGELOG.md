@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- Bedrock event filters now support boolean entity-state predicates for alive, baby, daytime, water/wet, leashed, moving, on-ground, riding, sleeping, sneaking, sprinting, and tamed states. Predicates use the selected self/other entity, enforce compatible entity types, and reject malformed booleans/operators.
+
 ### Fixed
 - Core Craft chest boats now select the source-exported chest geometry variant instead of rendering with the ordinary boat hull model.
 - Bedrock boat `general` and `row` animations are now mapped to AzureLib idle and movement states so the paddles animate while the boat moves.

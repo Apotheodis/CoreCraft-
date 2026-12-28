@@ -94,6 +94,64 @@ public final class BedrockBiomeTagGameTests {
 
     @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockBooleanEntityStateFiltersCompareAndFailClosed(GameTestHelper helper) {
+        var positive = BedrockEntityEventRuntime.evaluateBooleanFilter(
+            true, JsonParser.parseString("true"), "=="
+        );
+        helper.assertTrue(positive.supported() && positive.matches(),
+            "boolean entity-state equality matches true");
+
+        var negative = BedrockEntityEventRuntime.evaluateBooleanFilter(
+            true, JsonParser.parseString("false"), "!="
+        );
+        helper.assertTrue(negative.supported() && negative.matches(),
+            "boolean entity-state inequality compares false");
+
+        var equalsFalse = BedrockEntityEventRuntime.evaluateBooleanFilter(
+            false, JsonParser.parseString("false"), "equals"
+        );
+        helper.assertTrue(equalsFalse.supported() && equalsFalse.matches(),
+            "boolean entity-state equals supports false values");
+
+        var not = BedrockEntityEventRuntime.evaluateBooleanFilter(
+            true, JsonParser.parseString("true"), "not"
+        );
+        helper.assertTrue(not.supported() && !not.matches(),
+            "boolean entity-state not inverts the expected comparison");
+
+        var invalidValue = BedrockEntityEventRuntime.evaluateBooleanFilter(
+            true, JsonParser.parseString("\"true\""), "=="
+        );
+        helper.assertTrue(!invalidValue.supported() && !invalidValue.matches(),
+            "string values are not coerced into boolean predicates");
+
+        var missingState = BedrockEntityEventRuntime.evaluateBooleanFilter(
+            null, JsonParser.parseString("false"), "=="
+        );
+        helper.assertTrue(!missingState.supported() && !missingState.matches(),
+            "entity-type-incompatible state filters fail closed");
+
+        var invalidOperator = BedrockEntityEventRuntime.evaluateBooleanFilter(
+            true, JsonParser.parseString("true"), "contains"
+        );
+        helper.assertTrue(!invalidOperator.supported() && !invalidOperator.matches(),
+            "unsupported boolean filter operators fail closed");
+
+        var other = net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel());
+        helper.assertTrue(other != null, "other-subject boolean test entity must be created");
+        if (other != null) {
+            var otherAlive = BedrockEntityEventRuntime.evaluateFilterLeaf(
+                null, other,
+                JsonParser.parseString("{\"test\":\"is_alive\",\"subject\":\"other\",\"value\":true}").getAsJsonObject()
+            );
+            helper.assertTrue(otherAlive.supported() && otherAlive.matches(),
+                "boolean entity-state filters evaluate the supplied other entity");
+        }
+        helper.succeed();
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockOtherSubjectUsesCallerEntityAndFailsClosedWhenMissing(GameTestHelper helper) {
         var other = net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel());
         helper.assertTrue(other != null, "other-subject test entity must be created");
