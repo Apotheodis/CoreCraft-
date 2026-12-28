@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- Bedrock event filters now evaluate `target_distance` against a mob's current target using numeric comparison operators. Entities without a target and malformed predicates fail closed on Forge 1.20.1 and NeoForge 1.21.1.
+
+### Added
 - Bedrock event filters now evaluate `is_variant` using active component groups, with deterministic group override order and fail-closed validation on Forge 1.20.1 and NeoForge 1.21.1.
 
 ### Added (Wave 5)
