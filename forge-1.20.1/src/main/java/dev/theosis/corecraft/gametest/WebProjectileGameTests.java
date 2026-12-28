@@ -165,8 +165,8 @@ public final class WebProjectileGameTests {
         BedrockEntityEventRuntime.ExecutionResult stringTrigger =
             capybara.triggerBedrockEvent("cc:feed_rice");
         helper.assertTrue(stringTrigger.appliedOperations() == 2
-                && stringTrigger.unsupportedOperations() == 1,
-            "string self-trigger must execute the nested event while preserving its unsupported command diagnostic");
+                && stringTrigger.unsupportedOperations() == 2,
+            "string self-trigger must execute the nested event while reporting both unsupported sound and particle commands");
         helper.assertTrue(capybara.hasBedrockComponentGroup("cc:look_for_mud"),
             "cc:feed_rice must dispatch cc:start_look_for_mud");
 
