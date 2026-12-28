@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- Bedrock `queue_command` now supports a restricted `playsound` subset for the current entity, including explicit Bedrock-to-vanilla sound aliases, relative coordinates, and bounded volume/pitch. Selectors other than `@s`, absolute coordinates, malformed values, and unknown sound events remain unsupported.
+
+### Added
 - Bedrock `has_component` event filters now inspect root components and components contributed by active component groups on Forge 1.20.1 and NeoForge 1.21.1. Malformed inputs and unsupported filter operators fail closed.
 
 ### Added
