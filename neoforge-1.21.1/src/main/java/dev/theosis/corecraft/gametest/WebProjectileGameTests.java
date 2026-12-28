@@ -12,6 +12,8 @@ import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.StringTag;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.monster.Zombie;
@@ -428,6 +430,45 @@ public final class WebProjectileGameTests {
             "the not operator must match when neither hand contains the requested item");
         helper.assertTrue(entity.hasBedrockComponentGroup("corecraft:no_bow_held"),
             "a negative equipment predicate must execute its guarded action when no match exists");
+
+        entity.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(
+            BuiltInRegistries.ITEM.get(ResourceLocation.tryParse("corecraft:slingshot"))
+        ));
+        JsonElement bedrockNamespaceItem = JsonParser.parseString("""
+            {
+              "filters": {
+                "test": "has_equipment",
+                "domain": "hand",
+                "value": "cc:slingshot"
+              },
+              "add": { "component_groups": ["corecraft:has_bedrock_slingshot"] }
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult slingshotResult =
+            BedrockEntityEventRuntime.execute(entity, bedrockNamespaceItem);
+        helper.assertTrue(slingshotResult.appliedOperations() == 2
+                && slingshotResult.unsupportedOperations() == 0,
+            "Bedrock cc item identifiers must resolve to their corecraft Java registry entries");
+        helper.assertTrue(entity.hasBedrockComponentGroup("corecraft:has_bedrock_slingshot"),
+            "the source cc:slingshot predicate must match the Java corecraft:slingshot item");
+
+        JsonElement unknownItem = JsonParser.parseString("""
+            {
+              "filters": {
+                "test": "has_equipment",
+                "domain": "hand",
+                "value": "cc:item_that_does_not_exist"
+              },
+              "add": { "component_groups": ["corecraft:unknown_item_must_not_match"] }
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult unknownItemResult =
+            BedrockEntityEventRuntime.execute(entity, unknownItem);
+        helper.assertTrue(unknownItemResult.appliedOperations() == 0
+                && unknownItemResult.unsupportedOperations() == 1,
+            "unknown Java item mappings must report unsupported instead of becoming false matches");
+        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:unknown_item_must_not_match"),
+            "unknown item mappings must not execute guarded actions");
 
         JsonElement unsupportedSubject = JsonParser.parseString("""
             {
