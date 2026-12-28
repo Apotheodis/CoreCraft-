@@ -239,6 +239,13 @@ public final class BedrockEntityEventRuntime {
             operator = operatorValue.getAsString();
         }
 
+        if ("target_distance".equals(test)) {
+            if (filter.has("domain")) return new FilterResult(false, false);
+            var target = entity.getTarget();
+            Double actualDistance = target == null ? null : (double) entity.distanceTo(target);
+            return evaluateTargetDistance(actualDistance, filter.get("value"), operator);
+        }
+
         if ("has_biome_tag".equals(test)) {
             if (filter.has("domain")) return new FilterResult(false, false);
             return evaluateHasBiomeTag(entity, filter.get("value"), operator);
@@ -341,6 +348,21 @@ public final class BedrockEntityEventRuntime {
             case "!=" -> new FilterResult(true, actualVariant != expectedVariant);
             default -> new FilterResult(false, false);
         };
+    }
+
+    static FilterResult evaluateTargetDistance(Double actualDistance,
+                                                     JsonElement expectedValue, String operator) {
+        if (expectedValue == null || !expectedValue.isJsonPrimitive()
+            || !expectedValue.getAsJsonPrimitive().isNumber()) {
+            return new FilterResult(false, false);
+        }
+        double expected = expectedValue.getAsDouble();
+        if (!Double.isFinite(expected)) return new FilterResult(false, false);
+        if (actualDistance == null) return new FilterResult(true, false);
+        if (!Double.isFinite(actualDistance) || actualDistance < 0) {
+            return new FilterResult(false, false);
+        }
+        return compareNumbers(actualDistance, expected, operator);
     }
 
     static FilterResult evaluateHasComponentGroup(Set<String> activeGroups,
