@@ -49,6 +49,51 @@ public final class BedrockBiomeTagGameTests {
 
     @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockIsFamilyReadsRootAndActiveGroupFamilies(GameTestHelper helper) {
+        java.util.Set<String> families = new java.util.LinkedHashSet<>();
+        CoreCraftEntity.collectBedrockFamilies(families,
+            JsonParser.parseString("{\"minecraft:type_family\":{\"family\":[\"animal\",\"mob\"]}}"));
+        CoreCraftEntity.collectBedrockFamilies(families,
+            JsonParser.parseString("{\"minecraft:type_family\":{\"family\":[\"farm_animal\",\"mob\"]}}"));
+
+        helper.assertTrue(families.contains("animal") && families.contains("farm_animal")
+                && families.size() == 3,
+            "root and active-group type_family values are combined without duplicates");
+
+        var rootMatch = BedrockEntityEventRuntime.evaluateIsFamily(
+            families, JsonParser.parseString("\"animal\""), "=="
+        );
+        helper.assertTrue(rootMatch.supported() && rootMatch.matches(),
+            "is_family matches a root Bedrock type family");
+
+        var groupMatch = BedrockEntityEventRuntime.evaluateIsFamily(
+            families, JsonParser.parseString("\"farm_animal\""), "equals"
+        );
+        helper.assertTrue(groupMatch.supported() && groupMatch.matches(),
+            "is_family matches a family contributed by an active group");
+
+        var missing = BedrockEntityEventRuntime.evaluateIsFamily(
+            families, JsonParser.parseString("\"monster\""), "=="
+        );
+        helper.assertTrue(missing.supported() && !missing.matches(),
+            "is_family returns false for an absent family");
+
+        var negated = BedrockEntityEventRuntime.evaluateIsFamily(
+            families, JsonParser.parseString("\"monster\""), "not"
+        );
+        helper.assertTrue(negated.supported() && negated.matches(),
+            "is_family supports the Bedrock not operator");
+
+        var malformed = BedrockEntityEventRuntime.evaluateIsFamily(
+            families, JsonParser.parseString("[]"), "=="
+        );
+        helper.assertTrue(!malformed.supported() && !malformed.matches(),
+            "malformed is_family values fail closed");
+        helper.succeed();
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockOtherSubjectUsesCallerEntityAndFailsClosedWhenMissing(GameTestHelper helper) {
         var other = net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel());
         helper.assertTrue(other != null, "other-subject test entity must be created");
