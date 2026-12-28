@@ -128,6 +128,46 @@ public class CoreCraftEntity extends PathfinderMob {
         return (int) numeric;
     }
 
+    /** Reads Bedrock variant from root data then active groups; malformed values fail closed. */
+    public final Integer getBedrockVariant() {
+        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
+        JsonElement rootVariant =
+            BedrockEntityEventRegistry.getRootComponent(entityId, "minecraft:variant");
+        java.util.List<JsonElement> activeGroupComponents = new java.util.ArrayList<>();
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
+            if (group != null) activeGroupComponents.add(group);
+        }
+        return resolveBedrockVariant(rootVariant, activeGroupComponents);
+    }
+
+    static Integer resolveBedrockVariant(JsonElement rootVariant,
+                                         Iterable<JsonElement> activeGroupComponents) {
+        Integer variant = rootVariant == null ? 0 : readBedrockVariant(rootVariant);
+        if (variant == null) return null;
+        if (activeGroupComponents == null) return variant;
+        for (JsonElement group : activeGroupComponents) {
+            if (group == null || !group.isJsonObject()) continue;
+            JsonElement component = group.getAsJsonObject().get("minecraft:variant");
+            if (component != null) {
+                variant = readBedrockVariant(component);
+                if (variant == null) return null;
+            }
+        }
+        return variant;
+    }
+
+    static Integer readBedrockVariant(JsonElement component) {
+        if (component == null || !component.isJsonObject()) return null;
+        JsonElement value = component.getAsJsonObject().get("value");
+        if (value == null || !value.isJsonPrimitive()
+            || !value.getAsJsonPrimitive().isNumber()) return null;
+        double numeric = value.getAsDouble();
+        if (!Double.isFinite(numeric) || numeric != Math.rint(numeric)
+            || numeric < Integer.MIN_VALUE || numeric > Integer.MAX_VALUE) return null;
+        return (int) numeric;
+    }
+
     /** Stores a typed NBT value; callers are responsible for Molang evaluation. */
     public final void setBedrockProperty(String propertyId, Tag value) {
         this.bedrockProperties.put(requireBedrockKey(propertyId), value.copy());
