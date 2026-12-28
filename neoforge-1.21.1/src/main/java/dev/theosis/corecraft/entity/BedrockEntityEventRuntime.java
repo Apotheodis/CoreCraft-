@@ -25,6 +25,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.sounds.SoundSource;
 
 /** Executes the safe, state-only subset of Bedrock entity event actions and compiled plans. */
 public final class BedrockEntityEventRuntime {
@@ -692,14 +693,14 @@ public final class BedrockEntityEventRuntime {
             return;
         }
         if (command.isJsonPrimitive() && command.getAsJsonPrimitive().isString()) {
-            applySelfTagCommand(entity, command.getAsString(), counter);
+            applyQueuedCommand(entity, command.getAsString(), counter);
             return;
         }
         if (command.isJsonArray()) {
             for (JsonElement entry : command.getAsJsonArray()) {
                 if (entry != null && entry.isJsonPrimitive()
                     && entry.getAsJsonPrimitive().isString()) {
-                    applySelfTagCommand(entity, entry.getAsString(), counter);
+                    applyQueuedCommand(entity, entry.getAsString(), counter);
                 } else {
                     counter.unsupported++;
                 }
@@ -709,18 +710,97 @@ public final class BedrockEntityEventRuntime {
         counter.unsupported++;
     }
 
-    private static void applySelfTagCommand(CoreCraftEntity entity, String command,
-                                            Counter counter) {
+    private static void applyQueuedCommand(CoreCraftEntity entity, String command,
+                                           Counter counter) {
         Matcher matcher = SELF_TAG_COMMAND.matcher(command == null ? "" : command.trim());
-        if (!matcher.matches()) {
-            counter.unsupported++;
+        if (matcher.matches()) {
+            String operation = matcher.group(1);
+            String tag = matcher.group(2);
+            if ("add".equals(operation)) entity.addTag(tag);
+            else entity.removeTag(tag);
+            counter.applied++;
             return;
         }
-        String operation = matcher.group(1);
-        String tag = matcher.group(2);
-        if ("add".equals(operation)) entity.addTag(tag);
-        else entity.removeTag(tag);
-        counter.applied++;
+        if (applyPlaySoundCommand(entity, command)) {
+            counter.applied++;
+            return;
+        }
+        counter.unsupported++;
+    }
+
+    /**
+     * Executes only the Bedrock playsound form targeted at this entity, with
+     * relative coordinates. Selectors, absolute coordinates and extra options
+     * are rejected rather than being interpreted as arbitrary command syntax.
+     */
+    private static boolean applyPlaySoundCommand(CoreCraftEntity entity, String command) {
+        if (command == null) return false;
+        String[] parts = command.trim().split("\\s+");
+        if (parts.length == 0 || !"playsound".equals(parts[0])) return false;
+        if (parts.length != 2 && parts.length != 3
+            && parts.length != 6 && parts.length != 7 && parts.length != 8) return false;
+
+        if (parts.length >= 3 && !"@s".equals(parts[2])) return false;
+
+        ResourceLocation soundId = resolveBedrockSoundId(parts[1]);
+        if (soundId == null) return false;
+        var sound = BuiltInRegistries.SOUND_EVENT.getOptional(soundId).orElse(null);
+        if (sound == null) return false;
+
+        double x = entity.getX();
+        double y = entity.getY();
+        double z = entity.getZ();
+        if (parts.length >= 6) {
+            Double parsedX = parseRelativeCoordinate(parts[3], x);
+            Double parsedY = parseRelativeCoordinate(parts[4], y);
+            Double parsedZ = parseRelativeCoordinate(parts[5], z);
+            if (parsedX == null || parsedY == null || parsedZ == null) return false;
+            x = parsedX;
+            y = parsedY;
+            z = parsedZ;
+        }
+
+        float volume = 1.0F;
+        float pitch = 1.0F;
+        if (parts.length >= 7) {
+            try { volume = Float.parseFloat(parts[6]); }
+            catch (NumberFormatException invalidVolume) { return false; }
+        }
+        if (parts.length >= 8) {
+            try { pitch = Float.parseFloat(parts[7]); }
+            catch (NumberFormatException invalidPitch) { return false; }
+        }
+        if (!Float.isFinite(volume) || volume < 0.0F || volume > 16.0F
+            || !Float.isFinite(pitch) || pitch < 0.0F || pitch > 2.0F) return false;
+
+        entity.level().playSound(null, x, y, z, sound, SoundSource.NEUTRAL, volume, pitch);
+        return true;
+    }
+
+    static ResourceLocation resolveBedrockSoundId(String soundName) {
+        if (soundName == null || soundName.isBlank()) return null;
+        String mapped = switch (soundName) {
+            case "random.break" -> "minecraft:entity.item.break";
+            case "random.pop" -> "minecraft:entity.item.pickup";
+            case "mob.villager.yes" -> "minecraft:entity.villager.yes";
+            case "mob.villager.no" -> "minecraft:entity.villager.no";
+            case "mob.sheep.shear" -> "minecraft:entity.sheep.shear";
+            case "item.shield.block" -> "minecraft:item.shield.block";
+            default -> soundName.indexOf(':') >= 0 ? soundName : "minecraft:" + soundName;
+        };
+        return ResourceLocation.tryParse(mapped);
+    }
+
+    static Double parseRelativeCoordinate(String coordinate, double origin) {
+        if (coordinate == null || !coordinate.startsWith("~")) return null;
+        String offset = coordinate.substring(1);
+        if (offset.isEmpty()) return origin;
+        try {
+            double value = origin + Double.parseDouble(offset);
+            return Double.isFinite(value) ? value : null;
+        } catch (NumberFormatException invalidOffset) {
+            return null;
+        }
     }
 
     private static void applyGroups(CoreCraftEntity entity, JsonElement payload,
