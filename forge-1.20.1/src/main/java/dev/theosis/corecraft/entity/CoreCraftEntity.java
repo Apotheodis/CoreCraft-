@@ -3,6 +3,8 @@ package dev.theosis.corecraft.entity;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -58,7 +60,9 @@ public class CoreCraftEntity extends PathfinderMob {
      * @return true when the group was not already active
      */
     public final boolean addBedrockComponentGroup(String groupId) {
-        return this.bedrockComponentGroups.add(requireBedrockKey(groupId));
+        boolean changed = this.bedrockComponentGroups.add(requireBedrockKey(groupId));
+        if (changed) refreshBedrockComponentAttributes();
+        return changed;
     }
 
     /**
@@ -67,7 +71,9 @@ public class CoreCraftEntity extends PathfinderMob {
      * @return true when the group was active
      */
     public final boolean removeBedrockComponentGroup(String groupId) {
-        return this.bedrockComponentGroups.remove(requireBedrockKey(groupId));
+        boolean changed = this.bedrockComponentGroups.remove(requireBedrockKey(groupId));
+        if (changed) refreshBedrockComponentAttributes();
+        return changed;
     }
 
     public final boolean hasBedrockComponentGroup(String groupId) {
@@ -136,6 +142,60 @@ public class CoreCraftEntity extends PathfinderMob {
         if (tag.contains(BEDROCK_PROPERTIES_TAG, Tag.TAG_COMPOUND)) {
             this.bedrockProperties.merge(tag.getCompound(BEDROCK_PROPERTIES_TAG).copy());
         }
+        refreshBedrockComponentAttributes();
+    }
+
+    /**
+     * Rebuilds the supported vanilla attributes from the source profile and the
+     * active Bedrock groups. Later active groups win when they define the same
+     * component. Unsupported components remain preserved in the registry but
+     * are deliberately not guessed or partially interpreted here.
+     */
+    private void refreshBedrockComponentAttributes() {
+        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
+        CoreCraftEntityProfiles.Profile profile = CoreCraftEntityProfiles.get(entityId);
+        double maxHealth = profile.maxHealth();
+        double movementSpeed = 0.25D;
+        double attackDamage = profile.attackDamage();
+
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement groupElement = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
+            if (groupElement == null || !groupElement.isJsonObject()) continue;
+            JsonObject components = groupElement.getAsJsonObject();
+
+            JsonElement health = components.get("minecraft:health");
+            if (health != null && health.isJsonObject()) {
+                Double value = readFiniteNumber(health.getAsJsonObject().get("max"));
+                if (value != null && value >= 1.0D && value <= 1024.0D) maxHealth = value;
+            }
+
+            JsonElement movement = components.get("minecraft:movement");
+            if (movement != null && movement.isJsonObject()) {
+                Double value = readFiniteNumber(movement.getAsJsonObject().get("value"));
+                if (value != null && value >= 0.0D && value <= 1024.0D) movementSpeed = value;
+            }
+
+            JsonElement attack = components.get("minecraft:attack");
+            if (attack != null && attack.isJsonObject()) {
+                Double value = readFiniteNumber(attack.getAsJsonObject().get("damage"));
+                if (value != null && value >= 0.0D && value <= 2048.0D) attackDamage = value;
+            }
+        }
+
+        var healthAttribute = this.getAttribute(Attributes.MAX_HEALTH);
+        if (healthAttribute != null) healthAttribute.setBaseValue(maxHealth);
+        var movementAttribute = this.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (movementAttribute != null) movementAttribute.setBaseValue(movementSpeed);
+        var attackAttribute = this.getAttribute(Attributes.ATTACK_DAMAGE);
+        if (attackAttribute != null) attackAttribute.setBaseValue(attackDamage);
+        if (this.getHealth() > maxHealth) this.setHealth((float) maxHealth);
+    }
+
+    private static Double readFiniteNumber(JsonElement element) {
+        if (element == null || !element.isJsonPrimitive()
+            || !element.getAsJsonPrimitive().isNumber()) return null;
+        double value = element.getAsDouble();
+        return Double.isFinite(value) ? value : null;
     }
 
     public static AttributeSupplier.Builder createAttributes(String id) {
