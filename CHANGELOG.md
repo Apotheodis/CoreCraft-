@@ -3,7 +3,7 @@
 ## [Unreleased]
 
 ### Added
-- Bedrock event filters now evaluate `is_variant` using root variant data and active component groups, with deterministic group override order and fail-closed validation on Forge 1.20.1 and NeoForge 1.21.1.
+- Bedrock event filters now evaluate `is_variant` using active component groups, with deterministic group override order and fail-closed validation on Forge 1.20.1 and NeoForge 1.21.1.
 
 ### Added (Wave 5)
 - Imported the official Bedrock Core Craft packs v1.2.10 and the v1.0.2 ambience addon: 672 blocks, 664 items, and 281 entities cataloged in `data/identifiers.json` (original Bedrock identifiers such as `cc:` and `cc_am:` preserved), 1,110 referenced PNG textures, merged `en_us.json` translations, and 734 of 763 recipes converted for Forge 1.20.1 (`data/corecraft/recipes/`) and NeoForge 1.21.1 (`data/corecraft/recipe/`).
