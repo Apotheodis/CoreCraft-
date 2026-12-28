@@ -22,6 +22,7 @@ public final class ModEntityAttributes {
             event.put(EntityRegistry.ADVANCED_ARCTIC_VILLAGER.get(), Villager.createAttributes().build());
             event.put(EntityRegistry.ADVANCED_MESA_VILLAGER.get(), Villager.createAttributes().build());
             event.put(EntityRegistry.QUEST_MASTER.get(), Villager.createAttributes().build());
+            event.put(EntityRegistry.ENDER_BAT.get(), EnderBat.createAttributes().build());
             event.put(EntityRegistry.END_SPIRIT.get(), SpiritMob.createAttributes().build());
             event.put(EntityRegistry.FIRE_SPIRIT.get(), SpiritMob.createAttributes().build());
             event.put(EntityRegistry.ICE_SPIRIT.get(), SpiritMob.createAttributes().build());

@@ -1,6 +1,7 @@
 package dev.theosis.corecraft;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.util.Collections;
 import dev.theosis.corecraft.config.CoreCraftConfig;
@@ -11,6 +12,7 @@ import dev.theosis.corecraft.systems.BananaProjectileRules;
 import dev.theosis.corecraft.systems.CoreCraftSnowballRules;
 import dev.theosis.corecraft.systems.RockProjectileRules;
 import dev.theosis.corecraft.systems.WebProjectileRules;
+import dev.theosis.corecraft.systems.EnderBatRules;
 import dev.theosis.corecraft.data.ContentCatalog;
 import dev.theosis.corecraft.data.IdentifiersSchema;
 import dev.theosis.corecraft.registry.EntityRegistrationIds;
@@ -47,6 +49,7 @@ public final class SelfTest {
         portalChecks();
         tradeChecks();
         soldierChecks();
+        enderBatChecks();
         questChecks(args.length > 1 ? Path.of(args[1]) : Path.of("src", "main", "resources", "data", "corecraft"));
         identifierChecks(args.length > 0 ? Path.of(args[0]) : Path.of("..", "data", "identifiers.json"));
         entityRegistrationChecks();
@@ -229,6 +232,17 @@ public final class SelfTest {
         check(rc.extraSoldierWeapons.equals(List.of("a:b")), "config deduplicates extra weapon ids");
         check(CoreCraftConfig.fromJson("{\"goatHornRallyRadius\": 2}").goatHornRallyRadius == 8, "config clamps goat horn rally radius low");
         check(new CoreCraftConfig.Values().goatHornRallyRadius == 32, "config goat horn rally radius default");
+    }
+
+    private static void enderBatChecks() {
+        check(EnderBatRules.isValidTarget(true, false, false), "ender bat: targets players");
+        check(EnderBatRules.isValidTarget(false, true, false), "ender bat: targets iron golems");
+        check(EnderBatRules.isValidTarget(false, false, true), "ender bat: targets wandering traders");
+        check(!EnderBatRules.isValidTarget(false, false, false), "ender bat: ignores unlisted target families");
+        check(EnderBatRules.MAX_HEALTH == 10.0D, "ender bat: source health preserved");
+        check(EnderBatRules.PROJECTILE_DAMAGE == 12.0F, "ender bat: source projectile damage preserved");
+        check(EnderBatRules.PROJECTILE_GRAVITY == 0.03F, "ender bat: source projectile gravity preserved");
+        check(EnderBatRules.PROJECTILE_POWER == 0.75F, "ender bat: source projectile power preserved");
     }
 
     private static void questChecks(Path dataDir) throws Exception {
@@ -596,6 +610,21 @@ public final class SelfTest {
             check(entities != null && entities.size() >= 100,
                 "at least 100 Bedrock entity renderer mappings exported");
             if (entities == null) return;
+            JsonObject enderBatMapping = entities.getAsJsonObject("ender_bat");
+            JsonObject enderBatAnimations = enderBatMapping == null
+                ? null : enderBatMapping.getAsJsonObject("animation_aliases");
+            check(enderBatAnimations != null
+                    && enderBatAnimations.has("charged_ranged_attack")
+                    && "animation.cc.ender_bat.shoot".equals(
+                        enderBatAnimations.get("charged_ranged_attack").getAsString()
+                    ),
+                "Ender Bat charged ranged attack resolves to its exact source shoot clip");
+            check(enderBatAnimations != null
+                    && enderBatAnimations.has("death")
+                    && "animation.cc.ender_bat.death".equals(
+                        enderBatAnimations.get("death").getAsString()
+                    ),
+                "Ender Bat dead component group resolves to its exact source death clip");
             boolean spiritMappingsPresent = true;
             for (String spiritId : new String[] {"end_spirit", "fire_spirit", "ice_spirit", "lightning_spirit", "poison_spirit", "soul_spirit"}) {
                 spiritMappingsPresent &= entities.has(spiritId);
@@ -649,7 +678,7 @@ public final class SelfTest {
         java.util.Set<String> fields = new java.util.HashSet<>(java.util.Arrays.asList(EntityRegistrationIds.FIELDS));
         java.util.Set<String> gen = new java.util.HashSet<>(java.util.Arrays.asList(EntityRegistrationIds.GENERATED));
         check(catalog.size() == 281, "entity catalog has 281 unique ids (got " + catalog.size() + ")");
-        check(gen.size() == 255, "generated entity registrations = 255 (got " + gen.size() + ")");
+        check(gen.size() == 253, "generated entity registrations = 253 (got " + gen.size() + ")");
         check(Collections.disjoint(gen, fields), "generated ids do not overlap dedicated fields");
         boolean dedicatedSpirits = true;
         for (String spiritId : new String[] {"end_spirit", "fire_spirit", "ice_spirit", "lightning_spirit", "poison_spirit", "soul_spirit"}) {
@@ -666,6 +695,9 @@ public final class SelfTest {
             dedicatedRocks &= fields.contains(rockId) && !gen.contains(rockId);
         }
         check(dedicatedRocks, "normal, Ice and Mesa rock projectiles use dedicated runtime registrations");
+        check(fields.contains("ender_bat") && fields.contains("ender_bat_projectile")
+            && !gen.contains("ender_bat") && !gen.contains("ender_bat_projectile"),
+            "Ender Bat and its projectile use dedicated entity registrations");
         check(RockProjectileRules.GRAVITY == 0.03F
             && RockProjectileRules.LAUNCH_POWER == 1.5F
             && RockProjectileRules.ANGLE_OFFSET == 0.0F

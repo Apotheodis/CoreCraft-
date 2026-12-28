@@ -62,10 +62,45 @@ class EntityProfileTest(unittest.TestCase):
         for fallback in data["legacy_fallbacks"].values():
             self.assertEqual(fallback, [8, 2, 0.6, 1.95, 20.0, 1.0])
 
+    def test_ender_bat_projectile_uses_entity_only_collision(self):
+        for loader in LOADERS:
+            path = ROOT / loader / "src/main/java/dev/theosis/corecraft/entity/EnderBatProjectile.java"
+            source = path.read_text(encoding="utf-8")
+            self.assertIn("this.baseTick();", source, f"{loader}: projectile must tick entity state without vanilla block raycast")
+            self.assertIn(
+                "ProjectileUtil.getEntityHitResult(",
+                source,
+                f"{loader}: projectile must perform swept entity-only collision",
+            )
+            self.assertIn(
+                "this.getBoundingBox().expandTowards(velocity).inflate(1.0D)",
+                source,
+                f"{loader}: entity-only hit scan must cover the swept projectile path",
+            )
+            self.assertNotIn(
+                "super.tick();",
+                source,
+                f"{loader}: vanilla ThrowableProjectile tick would reintroduce block collision",
+            )
+            self.assertIn("EnderBatRules.PROJECTILE_GRAVITY", source)
+            self.assertIn(
+                "public boolean hurt(DamageSource source, float amount)",
+                source,
+                f"{loader}: Bedrock's all-cause damage sensor must be preserved",
+            )
+            self.assertIn(
+                "public boolean isPushable()",
+                source,
+                f"{loader}: Bedrock's pushable component must be preserved",
+            )
+            self.assertIn("return false;", source)
+            self.assertIn("return true;", source)
+
+
     def test_every_generic_registration_has_a_source_profile(self):
         profiles = {**self.profile_data[0]["profiles"], **self.profile_data[0]["legacy_fallbacks"]}
         pattern = re.compile(r'CoreCraftEntity::new, CoreCraftEntityProfiles\.mobCategory\("([a-z0-9_]+)"\)')
-        expected_count = 238
+        expected_count = 236  # Web projectiles, Ender Bat and its projectile use dedicated runtime classes.
         for loader in LOADERS:
             path = ROOT / loader / ENTITY_REGISTRY_PATH
             source = path.read_text(encoding="utf-8")
@@ -147,6 +182,25 @@ class EntityProfileTest(unittest.TestCase):
                 source,
                 f"{loader}: thrown banana must use the dedicated projectile class",
             )
+            for dedicated_id, java_type, constructor in (
+                ("ender_bat", "EnderBat", "EnderBat::new"),
+                ("ender_bat_projectile", "EnderBatProjectile", "EnderBatProjectile::new"),
+            ):
+                self.assertNotIn(
+                    f'CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("{dedicated_id}")',
+                    source,
+                    f"{loader}: {dedicated_id} must not use the generic entity fallback",
+                )
+                self.assertIn(
+                    f'ENTITIES.register("{dedicated_id}"',
+                    source,
+                    f"{loader}: {dedicated_id} dedicated entity registration is missing",
+                )
+                self.assertIn(
+                    f'EntityType.Builder.<{java_type}>of({constructor}',
+                    source,
+                    f"{loader}: {dedicated_id} must use its dedicated runtime class",
+                )
             for spirit_id in ("end_spirit", "fire_spirit", "ice_spirit", "lightning_spirit", "poison_spirit", "soul_spirit"):
                 self.assertNotIn(
                     f'CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("{spirit_id}")',

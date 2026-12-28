@@ -34,7 +34,9 @@ public final class EntityRegistrationIds {
         "mesa_rock_projectile",
         "web_projectile",
         "fire_web_projectile",
-        "ice_web_projectile"
+        "ice_web_projectile",
+        "ender_bat",
+        "ender_bat_projectile"
     };
 
     public static final String[] GENERATED = {
@@ -121,8 +123,6 @@ public final class EntityRegistrationIds {
         "end_stone_slingshot_projectile",
         "end_vault",
         "end_zombie",
-        "ender_bat",
-        "ender_bat_projectile",
         "endipede",
         "endorp",
         "fallen_apple",
