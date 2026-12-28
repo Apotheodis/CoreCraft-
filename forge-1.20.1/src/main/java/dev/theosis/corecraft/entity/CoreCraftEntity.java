@@ -88,6 +88,26 @@ public class CoreCraftEntity extends PathfinderMob {
         return Collections.unmodifiableSet(this.bedrockComponentGroups);
     }
 
+    /** Returns source root components unioned with the components in active groups. */
+    public final Set<String> getBedrockComponentIds() {
+        String javaEntityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
+        Set<String> componentIds = new LinkedHashSet<>(
+            BedrockEntityEventRegistry.getRootComponentKeys(javaEntityId)
+        );
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(javaEntityId, groupId);
+            if (group != null && group.isJsonObject()) {
+                componentIds.addAll(group.getAsJsonObject().keySet());
+            }
+        }
+        return Collections.unmodifiableSet(componentIds);
+    }
+
+    public final boolean hasBedrockComponent(String componentId) {
+        return componentId != null && !componentId.isBlank()
+            && getBedrockComponentIds().contains(componentId);
+    }
+
     /** Stores a typed NBT value; callers are responsible for Molang evaluation. */
     public final void setBedrockProperty(String propertyId, Tag value) {
         this.bedrockProperties.put(requireBedrockKey(propertyId), value.copy());
