@@ -18,6 +18,9 @@ import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.LongTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Item;
 
 /** Executes the safe, state-only subset of Bedrock entity event actions and compiled plans. */
 public final class BedrockEntityEventRuntime {
@@ -249,6 +252,9 @@ public final class BedrockEntityEventRuntime {
             return new FilterResult(false, false);
         }
         String domain = domainValue.getAsString();
+        if ("has_equipment".equals(test)) {
+            return evaluateHasEquipment(entity, domain, filter.get("value"), operator);
+        }
         Tag property = entity.getBedrockProperty(domain);
         // A missing runtime value is a supported predicate with a false result,
         // not an unknown filter operation. This keeps the guarded action closed.
@@ -297,6 +303,44 @@ public final class BedrockEntityEventRuntime {
         }
 
         return new FilterResult(false, false);
+    }
+
+    /**
+     * Bedrock's "hand" domain is the general hand slot. It matches an item in
+     * either Java hand. This adapter intentionally supports only the source-used
+     * hand domain and current-entity subjects; interaction/other selectors remain
+     * unsupported until the runtime can resolve their actual entity context.
+     */
+    private static FilterResult evaluateHasEquipment(CoreCraftEntity entity, String domain,
+                                                      JsonElement expectedValue, String operator) {
+        if (!"hand".equals(domain) || expectedValue == null
+            || !expectedValue.isJsonPrimitive()
+            || !expectedValue.getAsJsonPrimitive().isString()
+            || expectedValue.getAsString().isBlank()) {
+            return new FilterResult(false, false);
+        }
+
+        ResourceLocation itemId = ResourceLocation.tryParse(expectedValue.getAsString());
+        if (itemId != null && "cc".equals(itemId.getNamespace())) {
+            // Bedrock add-on items use the "cc" namespace; Core Craft's Java
+            // DeferredRegister publishes their paths under "corecraft".
+            itemId = ResourceLocation.tryParse("corecraft:" + itemId.getPath());
+        }
+        if (itemId == null || !BuiltInRegistries.ITEM.containsKey(itemId)) {
+            // An unknown Java item mapping must not turn an unresolvable source
+            // predicate into a false positive for an inequality filter.
+            return new FilterResult(false, false);
+        }
+
+        Item expectedItem = BuiltInRegistries.ITEM.get(itemId);
+        boolean equipped = entity.getItemBySlot(EquipmentSlot.MAINHAND).is(expectedItem)
+            || entity.getItemBySlot(EquipmentSlot.OFFHAND).is(expectedItem);
+
+        return switch (operator) {
+            case "==", "=", "equals" -> new FilterResult(true, equipped);
+            case "!=", "<>", "not" -> new FilterResult(true, !equipped);
+            default -> new FilterResult(false, false);
+        };
     }
 
     private static FilterResult compareNumbers(double actual, double expected, String operator) {
