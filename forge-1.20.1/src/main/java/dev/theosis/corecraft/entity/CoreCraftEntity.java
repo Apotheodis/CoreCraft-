@@ -145,22 +145,29 @@ public class CoreCraftEntity extends PathfinderMob {
     }
 
     /**
-     * Reads Bedrock's implicit variant zero and then applies variant components
-     * from active groups in their persisted insertion order. Malformed values
-     * fail closed by returning null.
+     * Reads the root Bedrock variant (defaulting to zero), then applies variant
+     * components from active groups in their persisted insertion order.
+     * Malformed values fail closed by returning null.
      */
     public final Integer getBedrockVariant() {
         java.util.List<JsonElement> activeGroupComponents = new java.util.ArrayList<>();
         String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
+        JsonElement rootVariant = BedrockEntityEventRegistry.getRootComponent(entityId, "minecraft:variant");
         for (String groupId : this.bedrockComponentGroups) {
             JsonElement group = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
             if (group != null) activeGroupComponents.add(group);
         }
-        return resolveBedrockVariant(activeGroupComponents);
+        return resolveBedrockVariant(rootVariant, activeGroupComponents);
     }
 
     static Integer resolveBedrockVariant(Iterable<JsonElement> activeGroupComponents) {
-        Integer variant = 0;
+        return resolveBedrockVariant(null, activeGroupComponents);
+    }
+
+    static Integer resolveBedrockVariant(JsonElement rootVariant,
+                                         Iterable<JsonElement> activeGroupComponents) {
+        Integer variant = rootVariant == null ? 0 : readBedrockVariant(rootVariant);
+        if (variant == null) return null;
         if (activeGroupComponents == null) return variant;
         for (JsonElement group : activeGroupComponents) {
             if (group == null || !group.isJsonObject()) continue;
