@@ -101,7 +101,8 @@ class EntityProfileTest(unittest.TestCase):
         profiles = {**self.profile_data[0]["profiles"], **self.profile_data[0]["legacy_fallbacks"]}
         pattern = re.compile(r'CoreCraftEntity::new, CoreCraftEntityProfiles\.mobCategory\("([a-z0-9_]+)"\)')
         for loader in LOADERS:
-            path = ROOT / loader / ENTITY_REGISTRY_PATH
+            loader_root = ROOT / loader
+            path = loader_root / ENTITY_REGISTRY_PATH
             source = path.read_text(encoding="utf-8")
             expected_count = 236 - (8 if "CoreCraftBoat::new" in source else 0)
             ids = pattern.findall(source)
@@ -245,11 +246,11 @@ class EntityProfileTest(unittest.TestCase):
                     )
                 self.assertIn("CoreCraftBoat::new", source)
                 self.assertIn("CoreCraftChestBoat::new", source)
-                boat_items = (root / "src/main/java/dev/theosis/corecraft/item/CoreCraftBoatItem.java").read_text(encoding="utf-8")
+                boat_items = (loader_root / "src/main/java/dev/theosis/corecraft/item/CoreCraftBoatItem.java").read_text(encoding="utf-8")
                 self.assertIn("level.addFreshEntity(boat)", boat_items)
                 self.assertIn("boat.setVariant(Boat.Type.OAK)", boat_items)
                 self.assertIn("level.noCollision(boat", boat_items)
-                client_events = (root / "src/main/java/dev/theosis/corecraft/client/ClientEvents.java").read_text(encoding="utf-8")
+                client_events = (loader_root / "src/main/java/dev/theosis/corecraft/client/ClientEvents.java").read_text(encoding="utf-8")
                 self.assertIn("new BoatRenderer(ctx, chestBoat)", client_events)
 
 
