@@ -191,7 +191,7 @@ class BedrockEntityStateTests(unittest.TestCase):
             entity = (ROOT / loader / entity_path).read_text(encoding="utf-8")
             runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
             self.assertIn('getBedrockVariant()', entity)
-            self.assertIn('resolveBedrockVariant(activeGroupComponents)', entity)
+            self.assertIn('resolveBedrockVariant(null, activeGroupComponents)', entity)
             self.assertIn('get("minecraft:variant")', entity)
             self.assertIn('if ("is_variant".equals(test))', runtime)
             self.assertIn('evaluateIsVariant(subjectCore.getBedrockVariant(), filter.get("value"), operator)', runtime)
