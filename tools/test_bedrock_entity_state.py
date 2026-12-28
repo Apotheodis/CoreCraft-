@@ -156,6 +156,8 @@ class BedrockEntityStateTests(unittest.TestCase):
         for loader in LOADERS:
             source = (ROOT / loader / test_path).read_text(encoding="utf-8")
             self.assertIn("evaluateIsFamily", source)
+            self.assertIn("CoreCraftEntity.addBedrockTypeFamilies", source)
+            self.assertIn('family\\":[\\"monster\\",\\"guard\\"]', source)
             self.assertIn("root Bedrock type-family value", source)
             self.assertIn("active component group", source)
             self.assertIn("absent family", source)
