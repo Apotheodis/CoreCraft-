@@ -176,7 +176,7 @@ public final class BedrockEntityEventRuntime {
      * Bedrock filter arrays are conjunctive. Filter groups may recursively
      * combine all_of, any_of and none_of clauses. Unknown predicates fail closed.
      */
-    private static FilterResult evaluateFilters(CoreCraftEntity entity, Entity other, JsonElement filters) {
+    private static FilterResult evaluateFilters(Entity entity, Entity other, JsonElement filters) {
         if (filters == null || filters.isJsonNull()) return new FilterResult(false, false);
         if (filters.isJsonArray()) {
             return evaluateFilterGroup(entity, other, filters.getAsJsonArray(), "all_of");
@@ -202,7 +202,7 @@ public final class BedrockEntityEventRuntime {
         return new FilterResult(true, matches);
     }
 
-    private static FilterResult evaluateFilterGroup(CoreCraftEntity entity, Entity other, JsonArray filters,
+    private static FilterResult evaluateFilterGroup(Entity entity, Entity other, JsonArray filters,
                                                     String groupName) {
         boolean any = false;
         boolean all = true;
@@ -218,7 +218,7 @@ public final class BedrockEntityEventRuntime {
         return new FilterResult(false, false);
     }
 
-    static FilterResult evaluateFilterLeaf(CoreCraftEntity entity, Entity other, JsonObject filter) {
+    static FilterResult evaluateFilterLeaf(Entity entity, Entity other, JsonObject filter) {
         for (String key : filter.keySet()) {
             if (!"test".equals(key) && !"subject".equals(key) && !"domain".equals(key)
                 && !"operator".equals(key) && !"value".equals(key)) {
@@ -233,11 +233,17 @@ public final class BedrockEntityEventRuntime {
                 return new FilterResult(false, false);
             }
             subjectName = subject.getAsString();
-            if (!"self".equals(subjectName) && !"other".equals(subjectName)) {
+            if (!"self".equals(subjectName) && !"other".equals(subjectName)
+                && !"target".equals(subjectName)) {
                 return new FilterResult(false, false);
             }
         }
-        Entity filterSubject = "other".equals(subjectName) ? other : entity;
+        Entity filterSubject = switch (subjectName) {
+            case "self" -> entity;
+            case "other" -> other;
+            case "target" -> entity instanceof Mob mob ? mob.getTarget() : null;
+            default -> null;
+        };
         if (filterSubject == null) return new FilterResult(false, false);
         CoreCraftEntity subjectCore = filterSubject instanceof CoreCraftEntity core ? core : null;
         Mob subjectMob = filterSubject instanceof Mob mob ? mob : null;
