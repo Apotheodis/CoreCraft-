@@ -88,7 +88,7 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn("refreshBedrockComponentAttributes();\n    }", source)
         self.assertEqual(self.sources[0], self.sources[1])
 
-    def test_is_variant_reads_root_and_active_component_group_values(self):
+    def test_is_variant_reads_active_component_group_values(self):
         registry_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRegistry.java")
         entity_path = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
         runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
