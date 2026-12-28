@@ -321,6 +321,11 @@ public final class BedrockEntityEventRuntime {
         }
 
         ResourceLocation itemId = ResourceLocation.tryParse(expectedValue.getAsString());
+        if (itemId != null && "cc".equals(itemId.getNamespace())) {
+            // Bedrock add-on items use the "cc" namespace; Core Craft's Java
+            // DeferredRegister publishes their paths under "corecraft".
+            itemId = ResourceLocation.tryParse("corecraft:" + itemId.getPath());
+        }
         if (itemId == null || !BuiltInRegistries.ITEM.containsKey(itemId)) {
             // An unknown Java item mapping must not turn an unresolvable source
             // predicate into a false positive for an inequality filter.
