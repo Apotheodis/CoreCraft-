@@ -151,6 +151,16 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn("unknown_tag", source)
             self.assertIn('helper.succeed();', source)
 
+    def test_bedrock_is_family_game_tests_cover_root_group_negation_and_invalid_values(self):
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        for loader in LOADERS:
+            source = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            self.assertIn("evaluateIsFamily", source)
+            self.assertIn("root Bedrock type-family value", source)
+            self.assertIn("active component group", source)
+            self.assertIn("absent family", source)
+            self.assertIn("unsupported family operators", source)
+
     def test_bedrock_biome_tag_resources_are_present_and_loader_identical(self):
         tags = (
             "cold", "desert", "jungle", "savanna", "frozen", "swamp",
@@ -177,12 +187,16 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn("getEventAction(String javaEntityId, String eventName)", registries[0])
         self.assertIn("getComponentGroup(String javaEntityId, String groupName)", registries[0])
         self.assertIn("getPropertyDefinitions(String javaEntityId)", registries[0])
+        self.assertIn("getRootComponent(String javaEntityId, String componentId)", registries[0])
 
     def test_entity_exposes_named_server_side_event_dispatch(self):
         source = self.sources[0]
         self.assertIn("triggerBedrockEvent(String eventName)", source)
         self.assertIn("BedrockEntityEventRegistry.getEventAction(javaEntityId, eventName)", source)
         self.assertIn("BuiltInRegistries.ENTITY_TYPE.getKey(this.getType())", source)
+        self.assertIn("getBedrockTypeFamilies()", source)
+        self.assertIn('BedrockEntityEventRegistry.getRootComponent(javaEntityId, "minecraft:type_family")', source)
+        self.assertIn('group.getAsJsonObject().get("minecraft:type_family")', source)
         self.assertIn("getBedrockTypeFamilies()", source)
         self.assertIn('BedrockEntityEventRegistry.getRootComponent(javaEntityId, "minecraft:type_family")', source)
         self.assertIn('group.getAsJsonObject().get("minecraft:type_family")', source)
