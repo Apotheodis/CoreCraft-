@@ -3,6 +3,10 @@ package dev.theosis.corecraft.entity;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -533,6 +537,102 @@ public final class BedrockBiomeTagGameTests {
             JsonParser.parseString("{\"test\":\"has_equipment\",\"subject\":\"target\",\"value\":\"minecraft:iron_sword\"}").getAsJsonObject());
         helper.assertTrue(!unresolvedTarget.supported() && !unresolvedTarget.matches(),
             "target subject on a non-Mob caller fails closed");
+        helper.succeed();
+    }
+
+    private static CoreCraftEntity spawnEndSkeleton(GameTestHelper helper, double x, double z) {
+        ResourceLocation id = ResourceLocation.tryParse("corecraft:end_skeleton");
+        helper.assertTrue(id != null && BuiltInRegistries.ENTITY_TYPE.containsKey(id),
+            "generated end_skeleton entity type is registered");
+        Entity entity = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(id), new Vec3(x, 1.0D, z));
+        helper.assertTrue(entity instanceof CoreCraftEntity,
+            "end_skeleton must use CoreCraftEntity's source event runtime");
+        return (CoreCraftEntity) entity;
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockTriggerDispatchesToOtherAndCurrentTarget(GameTestHelper helper) {
+        CoreCraftEntity caller = spawnEndSkeleton(helper, 1.5D, 1.5D);
+        CoreCraftEntity other = spawnEndSkeleton(helper, 4.5D, 1.5D);
+        caller.setNoAi(true);
+        other.setNoAi(true);
+
+        var otherAction = JsonParser.parseString(
+            "{\\"kind\\":\\"operation\\",\\"operation\\":\\"trigger\\","
+                + "\\"payload\\":{\\"event\\":\\"cc:block\\",\\"target\\":\\"other\\"}}"
+        );
+        BedrockEntityEventRuntime.execute(caller, other, otherAction);
+        helper.assertTrue(other.hasBedrockComponentGroup("cc:blocking"),
+            "trigger target other dispatches cc:block on the supplied CoreCraft counterpart");
+        helper.assertTrue(!caller.hasBedrockComponentGroup("cc:blocking"),
+            "trigger target other does not redirect or apply the event to self");
+
+        CoreCraftEntity targetCaller = spawnEndSkeleton(helper, 1.5D, 4.5D);
+        CoreCraftEntity currentTarget = spawnEndSkeleton(helper, 4.5D, 4.5D);
+        targetCaller.setNoAi(true);
+        currentTarget.setNoAi(true);
+        targetCaller.setTarget(currentTarget);
+
+        var targetAction = JsonParser.parseString(
+            "{\\"kind\\":\\"operation\\",\\"operation\\":\\"trigger\\","
+                + "\\"payload\\":{\\"event\\":\\"cc:block\\",\\"target\\":\\"target\\"}}"
+        );
+        BedrockEntityEventRuntime.execute(targetCaller, null, targetAction);
+        helper.assertTrue(currentTarget.hasBedrockComponentGroup("cc:blocking"),
+            "trigger target target dispatches cc:block on the caller Mob's current target");
+        helper.assertTrue(!targetCaller.hasBedrockComponentGroup("cc:blocking"),
+            "trigger target target does not apply the event to the caller");
+        helper.succeed();
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockTriggerRejectsUnmappedRecipientsAndKeepsStringSelfShorthand(GameTestHelper helper) {
+        CoreCraftEntity caller = spawnEndSkeleton(helper, 1.5D, 1.5D);
+        caller.setNoAi(true);
+        var vanillaOther = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE,
+            new Vec3(4.5D, 1.0D, 1.5D));
+        vanillaOther.setNoAi(true);
+
+        var otherAction = JsonParser.parseString(
+            "{\\"kind\\":\\"operation\\",\\"operation\\":\\"trigger\\","
+                + "\\"payload\\":{\\"event\\":\\"cc:block\\",\\"target\\":\\"other\\"}}"
+        );
+        BedrockEntityEventRuntime.execute(caller, vanillaOther, otherAction);
+        helper.assertTrue(!caller.hasBedrockComponentGroup("cc:blocking"),
+            "a non-CoreCraft other recipient is rejected instead of falling back to self");
+
+        caller.setTarget(vanillaOther);
+        var targetAction = JsonParser.parseString(
+            "{\\"kind\\":\\"operation\\",\\"operation\\":\\"trigger\\","
+                + "\\"payload\\":{\\"event\\":\\"cc:block\\",\\"target\\":\\"target\\"}}"
+        );
+        BedrockEntityEventRuntime.execute(caller, null, targetAction);
+        helper.assertTrue(!caller.hasBedrockComponentGroup("cc:blocking"),
+            "a non-CoreCraft current target is rejected instead of falling back to self");
+
+        caller.setTarget(null);
+        var absentTarget = BedrockEntityEventRuntime.execute(caller, null, targetAction);
+        helper.assertTrue(!caller.hasBedrockComponentGroup("cc:blocking"),
+            "a missing current target leaves the caller unchanged");
+
+        for (String unsupportedTarget : new String[] {"player", "baby", "parent", "block", "damager"}) {
+            var unsupportedAction = JsonParser.parseString(
+                "{\\"kind\\":\\"operation\\",\\"operation\\":\\"trigger\\","
+                    + "\\"payload\\":{\\"event\\":\\"cc:block\\","
+                    + "\\"target\\":\\"" + unsupportedTarget + "\\"}}"
+            );
+            BedrockEntityEventRuntime.execute(caller, vanillaOther, unsupportedAction);
+            helper.assertTrue(!caller.hasBedrockComponentGroup("cc:blocking"),
+                "unsupported trigger target " + unsupportedTarget + " fails closed");
+        }
+
+        BedrockEntityEventRuntime.execute(caller, null,
+            JsonParser.parseString("{\\"kind\\":\\"operation\\",\\"operation\\":\\"trigger\\","
+                + "\\"payload\\":\\"cc:block\\"}"));
+        helper.assertTrue(caller.hasBedrockComponentGroup("cc:blocking"),
+            "a string trigger retains the original implicit self behavior");
         helper.succeed();
     }
 }
