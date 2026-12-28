@@ -13,7 +13,10 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -355,6 +358,113 @@ public final class WebProjectileGameTests {
             "non-self property subjects must fail closed");
         helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:unsupported_subject_must_not_match"),
             "unsupported filter subjects must not execute guarded actions");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockHasEquipmentFiltersEvaluateCurrentEntityHand(GameTestHelper helper) {
+        CoreCraftEntity entity = helper.spawn(
+            EntityRegistry.GENERATED_BULK.get(0).get(), new Vec3(1.5D, 1.0D, 1.5D)
+        );
+        entity.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+
+        JsonElement mainHand = JsonParser.parseString("""
+            {
+              "filters": {
+                "test": "has_equipment",
+                "domain": "hand",
+                "value": "minecraft:bow"
+              },
+              "add": { "component_groups": ["corecraft:has_bow_main_hand"] }
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult mainResult =
+            BedrockEntityEventRuntime.execute(entity, mainHand);
+        helper.assertTrue(mainResult.appliedOperations() == 2
+                && mainResult.unsupportedOperations() == 0,
+            "a matching main-hand item must satisfy the default-self has_equipment filter");
+        helper.assertTrue(entity.hasBedrockComponentGroup("corecraft:has_bow_main_hand"),
+            "main-hand equipment matches must execute the guarded action");
+
+        entity.removeBedrockComponentGroup("corecraft:has_bow_main_hand");
+        entity.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        entity.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.BOW));
+        JsonElement offHand = JsonParser.parseString("""
+            {
+              "filters": {
+                "test": "has_equipment",
+                "subject": "self",
+                "domain": "hand",
+                "operator": "equals",
+                "value": "minecraft:bow"
+              },
+              "add": { "component_groups": ["corecraft:has_bow_off_hand"] }
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult offResult =
+            BedrockEntityEventRuntime.execute(entity, offHand);
+        helper.assertTrue(offResult.appliedOperations() == 2
+                && offResult.unsupportedOperations() == 0,
+            "the general hand domain must match a bow held in the off hand");
+        helper.assertTrue(entity.hasBedrockComponentGroup("corecraft:has_bow_off_hand"),
+            "off-hand equipment matches must execute the guarded action");
+
+        entity.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+        JsonElement missingNot = JsonParser.parseString("""
+            {
+              "filters": {
+                "test": "has_equipment",
+                "domain": "hand",
+                "operator": "not",
+                "value": "minecraft:bow"
+              },
+              "add": { "component_groups": ["corecraft:no_bow_held"] }
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult notResult =
+            BedrockEntityEventRuntime.execute(entity, missingNot);
+        helper.assertTrue(notResult.appliedOperations() == 2
+                && notResult.unsupportedOperations() == 0,
+            "the not operator must match when neither hand contains the requested item");
+        helper.assertTrue(entity.hasBedrockComponentGroup("corecraft:no_bow_held"),
+            "a negative equipment predicate must execute its guarded action when no match exists");
+
+        JsonElement unsupportedSubject = JsonParser.parseString("""
+            {
+              "filters": {
+                "test": "has_equipment",
+                "subject": "other",
+                "domain": "hand",
+                "value": "minecraft:bow"
+              },
+              "add": { "component_groups": ["corecraft:other_equipment_must_not_match"] }
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult otherResult =
+            BedrockEntityEventRuntime.execute(entity, unsupportedSubject);
+        helper.assertTrue(otherResult.appliedOperations() == 0
+                && otherResult.unsupportedOperations() == 1,
+            "other-entity equipment subjects must remain unsupported and fail closed");
+        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:other_equipment_must_not_match"),
+            "an unsupported other-entity equipment predicate must not run its guarded action");
+
+        JsonElement unsupportedDomain = JsonParser.parseString("""
+            {
+              "filters": {
+                "test": "has_equipment",
+                "domain": "inventory",
+                "value": "minecraft:bow"
+              },
+              "add": { "component_groups": ["corecraft:unsupported_equipment_domain"] }
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult domainResult =
+            BedrockEntityEventRuntime.execute(entity, unsupportedDomain);
+        helper.assertTrue(domainResult.appliedOperations() == 0
+                && domainResult.unsupportedOperations() == 1,
+            "equipment domains other than the source-used hand domain must fail closed");
+        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:unsupported_equipment_domain"),
+            "unsupported equipment domains must not execute guarded actions");
         helper.succeed();
     }
 
