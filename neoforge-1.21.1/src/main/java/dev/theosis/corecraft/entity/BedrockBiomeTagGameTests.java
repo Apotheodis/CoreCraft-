@@ -94,4 +94,48 @@ public final class BedrockBiomeTagGameTests {
         helper.succeed();
     }
 
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockIsFamilyFilterChecksRootAndActiveGroupFamilies(GameTestHelper helper) {
+        java.util.Set<String> families = java.util.Set.of("monster", "guard", "ranged");
+        var rootFamily = BedrockEntityEventRuntime.evaluateIsFamily(
+            families, JsonParser.parseString("\"monster\""), "=="
+        );
+        helper.assertTrue(rootFamily.supported() && rootFamily.matches(),
+            "a root Bedrock type-family value must match is_family");
+
+        var groupFamily = BedrockEntityEventRuntime.evaluateIsFamily(
+            families, JsonParser.parseString("\"ranged\""), "equals"
+        );
+        helper.assertTrue(groupFamily.supported() && groupFamily.matches(),
+            "a family contributed by an active component group must match");
+
+        var absentFamily = BedrockEntityEventRuntime.evaluateIsFamily(
+            families, JsonParser.parseString("\"aquatic\""), "=="
+        );
+        helper.assertTrue(absentFamily.supported() && !absentFamily.matches(),
+            "an absent family must not match");
+
+        var negatedFamily = BedrockEntityEventRuntime.evaluateIsFamily(
+            families, JsonParser.parseString("\"aquatic\""), "not"
+        );
+        helper.assertTrue(negatedFamily.supported() && negatedFamily.matches(),
+            "the not operator must invert family membership");
+
+        var invalidValue = BedrockEntityEventRuntime.evaluateIsFamily(
+            families, JsonParser.parseString("[]"), "=="
+        );
+        helper.assertTrue(!invalidValue.supported() && !invalidValue.matches(),
+            "malformed family values must fail closed");
+
+        var unsupportedOperator = BedrockEntityEventRuntime.evaluateIsFamily(
+            families, JsonParser.parseString("\"monster\""), ">"
+        );
+        helper.assertTrue(!unsupportedOperator.supported() && !unsupportedOperator.matches(),
+            "unsupported family operators must fail closed");
+        helper.succeed();
+    }
+
+
 }
