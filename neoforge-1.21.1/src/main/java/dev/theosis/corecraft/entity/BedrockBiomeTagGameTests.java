@@ -189,4 +189,44 @@ public final class BedrockBiomeTagGameTests {
         helper.succeed();
     }
 
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockHasComponentFilterChecksComponentMembership(GameTestHelper helper) {
+        java.util.Set<String> activeComponentIds = java.util.Set.of(
+            "minecraft:health", "minecraft:movement", "minecraft:attack"
+        );
+        var rootComponent = BedrockEntityEventRuntime.evaluateHasComponent(
+            activeComponentIds, JsonParser.parseString("\"minecraft:health\""), "=="
+        );
+        helper.assertTrue(rootComponent.supported() && rootComponent.matches(),
+            "a root Bedrock component must satisfy has_component");
+
+        var activeGroupComponent = BedrockEntityEventRuntime.evaluateHasComponent(
+            activeComponentIds, JsonParser.parseString("\"minecraft:attack\""), "equals"
+        );
+        helper.assertTrue(activeGroupComponent.supported() && activeGroupComponent.matches(),
+            "a component from an active group must satisfy has_component");
+
+        var absentComponent = BedrockEntityEventRuntime.evaluateHasComponent(
+            activeComponentIds, JsonParser.parseString("\"minecraft:collision_box\""), "=="
+        );
+        helper.assertTrue(absentComponent.supported() && !absentComponent.matches(),
+            "an absent Bedrock component must not satisfy has_component");
+
+        var negatedComponent = BedrockEntityEventRuntime.evaluateHasComponent(
+            activeComponentIds, JsonParser.parseString("\"minecraft:collision_box\""), "not"
+        );
+        helper.assertTrue(negatedComponent.supported() && negatedComponent.matches(),
+            "the not operator must invert component membership");
+
+        var invalidValue = BedrockEntityEventRuntime.evaluateHasComponent(
+            activeComponentIds, JsonParser.parseString("[]"), "=="
+        );
+        helper.assertTrue(!invalidValue.supported() && !invalidValue.matches(),
+            "malformed component values must fail closed");
+        helper.succeed();
+    }
+
+
 }
