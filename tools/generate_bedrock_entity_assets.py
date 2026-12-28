@@ -43,6 +43,63 @@ def resource_reference(value: Any) -> str | None:
     return None
 
 
+def variant_entries(mapping: Any) -> dict[str, Any]:
+    """Return a deterministic key/value view of Bedrock variant maps."""
+    if isinstance(mapping, dict):
+        return {str(key): mapping[key] for key in sorted(mapping, key=str)}
+    if mapping is None:
+        return {}
+    return {"default": mapping}
+
+
+def resolve_geometry_variants(
+    mapping: Any,
+    geometry_index: dict[str, tuple[dict[str, Any], str]],
+) -> tuple[dict[str, dict[str, str]], list[dict[str, str]]]:
+    """Resolve every declared geometry variant without guessing missing models."""
+    resolved: dict[str, dict[str, str]] = {}
+    missing: list[dict[str, str]] = []
+    for key, raw_value in variant_entries(mapping).items():
+        reference = resource_reference(raw_value)
+        if reference is None:
+            missing.append({"variant": key, "reference": "", "reason": "no direct geometry identifier"})
+        elif reference not in geometry_index:
+            missing.append({"variant": key, "reference": reference, "reason": "model JSON not found"})
+        else:
+            resolved[key] = {"reference": reference, "slug": resource_slug(reference)}
+    return resolved, missing
+
+
+def resolve_texture_variants(
+    mapping: Any,
+    resource_root: Path,
+) -> tuple[dict[str, dict[str, Any]], list[dict[str, str]]]:
+    """Resolve every declared PNG texture variant and validate its image header."""
+    resolved: dict[str, dict[str, Any]] = {}
+    missing: list[dict[str, str]] = []
+    for key, raw_value in variant_entries(mapping).items():
+        reference = resource_reference(raw_value)
+        texture_file = find_texture(resource_root, reference)
+        dimensions = (
+            png_dimensions(texture_file)
+            if texture_file is not None and texture_file.suffix.lower() == ".png"
+            else None
+        )
+        if dimensions is None or texture_file is None:
+            missing.append({
+                "variant": key,
+                "reference": reference or "",
+                "reason": "valid PNG texture with IHDR dimensions not found",
+            })
+            continue
+        resolved[key] = {
+            "reference": reference or "",
+            "slug": resource_slug(reference or texture_file.stem),
+            "source": texture_file,
+        }
+    return resolved, missing
+
+
 def write_json(path: Path, data: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -326,6 +383,9 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
         missing_texture: list[dict[str, str]] = []
         invalid_client: list[dict[str, str]] = []
 
+        missing_geometry_variants: list[dict[str, str]] = []
+        missing_texture_variants: list[dict[str, str]] = []
+
         for entry in catalog.get("entities", []):
             java_id = entry.get("java_id", "")
             entity_id = java_id.split(":", 1)[-1]
@@ -347,8 +407,21 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
             texture_key, texture_value = select_variant(description.get("textures"))
             geometry_id = resource_reference(geometry_value)
             texture_ref = resource_reference(texture_value)
-            if geometry_id:
-                referenced_geometry.add(geometry_id)
+            resolved_geometry_variants, missing_geometry_for_entity = resolve_geometry_variants(
+                description.get("geometry"), geometry_index
+            )
+            resolved_texture_variants, missing_texture_for_entity = resolve_texture_variants(
+                description.get("textures"), resource_root
+            )
+            referenced_geometry.update(
+                variant["reference"] for variant in resolved_geometry_variants.values()
+            )
+            missing_geometry_variants.extend(
+                {"entity": entity_id, **item} for item in missing_geometry_for_entity
+            )
+            missing_texture_variants.extend(
+                {"entity": entity_id, **item} for item in missing_texture_for_entity
+            )
             model = geometry_index.get(geometry_id) if geometry_id else None
             texture_file = find_texture(resource_root, texture_ref)
             if model is None:
@@ -389,6 +462,10 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
                 "source_client_entity": client_rel,
                 "geometry_variants": description.get("geometry", {}),
                 "texture_variants": description.get("textures", {}),
+                "resolved_geometry_variants": resolved_geometry_variants,
+                "resolved_texture_variants": resolved_texture_variants,
+                "missing_geometry_variants": missing_geometry_for_entity,
+                "missing_texture_variants": missing_texture_for_entity,
                 "animation_references": description.get("animations", {}),
                 "animation_aliases": animation_aliases,
                 "animation_source_files": animation_source_files,
@@ -447,17 +524,39 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
         )
         animation_controller_root = resource_root / "animation_controllers"
         for candidate in candidates:
-            texture_slug = candidate["texture_slug"]
-            relative_texture = f"assets/corecraft/textures/entity/bedrock/{texture_slug}.png"
-            if texture_slug not in copied_textures:
-                destination = output / relative_texture
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(candidate["texture_source"], destination)
-                copied_textures.add(texture_slug)
-                texture_files += 1
+            geometry_variant_resources: dict[str, str] = {}
+            for key, variant in candidate["resolved_geometry_variants"].items():
+                geometry_variant_resources[key] = (
+                    f"corecraft:geo/bedrock/{variant['slug']}.geo.json"
+                )
+
+            texture_variant_resources: dict[str, str] = {}
+            for key, variant in candidate["resolved_texture_variants"].items():
+                texture_slug = variant["slug"]
+                relative_texture = f"assets/corecraft/textures/entity/bedrock/{texture_slug}.png"
+                if texture_slug not in copied_textures:
+                    destination = output / relative_texture
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(variant["source"], destination)
+                    copied_textures.add(texture_slug)
+                    texture_files += 1
+                texture_variant_resources[key] = (
+                    f"corecraft:textures/entity/bedrock/{texture_slug}.png"
+                )
+
             entities[candidate["id"]] = {
-                "model": f"corecraft:geo/bedrock/{candidate['model_slug']}.geo.json",
-                "texture": f"corecraft:textures/entity/bedrock/{texture_slug}.png",
+                "model": geometry_variant_resources.get(
+                    candidate["geometry_key"],
+                    f"corecraft:geo/bedrock/{candidate['model_slug']}.geo.json",
+                ),
+                "texture": texture_variant_resources.get(
+                    candidate["texture_key"],
+                    f"corecraft:textures/entity/bedrock/{candidate['texture_slug']}.png",
+                ),
+                "geometry_variant_resources": geometry_variant_resources,
+                "texture_variant_resources": texture_variant_resources,
+                "missing_geometry_variants": candidate["missing_geometry_variants"],
+                "missing_texture_variants": candidate["missing_texture_variants"],
                 "geometry_id": candidate["geometry_id"],
                 "texture_reference": candidate["texture_reference"],
                 "geometry_variants": candidate["geometry_variants"],
@@ -509,6 +608,10 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
             "source_client_definitions": coverage.get("entities", {}).get("client_definitions", 0),
             "referenced_geometry_identifiers": len(referenced_geometry),
             "exported_geometry_files": len(exported_models),
+            "geometry_variant_resources": sum(len(item["resolved_geometry_variants"]) for item in candidates),
+            "texture_variant_resources": sum(len(item["resolved_texture_variants"]) for item in candidates),
+            "missing_geometry_variants": missing_geometry_variants,
+            "missing_texture_variants": missing_texture_variants,
             "geometry_bones": bones,
             "geometry_cubes": cubes,
             "entities_with_default_model_and_png_texture": len(entities),
@@ -550,11 +653,14 @@ def main() -> int:
     args = parser.parse_args()
     report = export_assets(args.out.resolve(), args.report.resolve() if args.report else None)
     print(json.dumps({k: v for k, v in report.items() if k not in {
-        "missing_client_definitions", "missing_geometry", "missing_default_png_texture", "invalid_client_definitions"
+        "missing_client_definitions", "missing_geometry", "missing_default_png_texture", "invalid_client_definitions",
+        "missing_geometry_variants", "missing_texture_variants"
     }} | {
         "missing_client_definitions": len(report["missing_client_definitions"]),
         "missing_geometry_entries": len(report["missing_geometry"]),
         "missing_texture_entries": len(report["missing_default_png_texture"]),
+        "missing_geometry_variant_entries": len(report["missing_geometry_variants"]),
+        "missing_texture_variant_entries": len(report["missing_texture_variants"]),
     }, indent=2, sort_keys=True))
     return 0
 
