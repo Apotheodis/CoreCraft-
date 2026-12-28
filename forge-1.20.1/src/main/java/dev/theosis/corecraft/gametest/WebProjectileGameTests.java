@@ -150,4 +150,45 @@ public final class WebProjectileGameTests {
             "unsupported filtered actions must not apply their nested operations");
         helper.succeed();
     }
+
+    @GameTest(template = "empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockTriggerActionsDispatchSelfEvents(GameTestHelper helper) {
+        var capybaraRegistration = EntityRegistry.GENERATED_BULK.stream()
+            .filter(entry -> "capybara".equals(entry.getId().getPath()))
+            .findFirst()
+            .orElseThrow();
+        CoreCraftEntity capybara = helper.spawn(
+            capybaraRegistration.get(), new Vec3(1.5D, 1.0D, 1.5D)
+        );
+
+        BedrockEntityEventRuntime.ExecutionResult stringTrigger =
+            capybara.triggerBedrockEvent("cc:feed_rice");
+        helper.assertTrue(stringTrigger.appliedOperations() == 2
+                && stringTrigger.unsupportedOperations() == 1,
+            "string self-trigger must execute the nested event while preserving its unsupported command diagnostic");
+        helper.assertTrue(capybara.hasBedrockComponentGroup("cc:look_for_mud"),
+            "cc:feed_rice must dispatch cc:start_look_for_mud");
+
+        var skeletonRegistration = EntityRegistry.GENERATED_BULK.stream()
+            .filter(entry -> "end_skeleton".equals(entry.getId().getPath()))
+            .findFirst()
+            .orElseThrow();
+        CoreCraftEntity skeleton = helper.spawn(
+            skeletonRegistration.get(), new Vec3(3.5D, 1.0D, 1.5D)
+        );
+        JsonElement objectTrigger = JsonParser.parseString("""
+            { "trigger": { "event": "cc:block", "target": "self" } }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult selfTarget =
+            BedrockEntityEventRuntime.execute(skeleton, objectTrigger);
+        helper.assertTrue(selfTarget.appliedOperations() == 3
+                && selfTarget.unsupportedOperations() == 1,
+            "object self-trigger must dispatch cc:block and retain its unsupported command diagnostic");
+        helper.assertTrue(skeleton.hasBedrockComponentGroup("cc:blocking"),
+            "object trigger target self must activate the block component group");
+        helper.assertTrue(skeleton.getBedrockProperty("cc:is_blocking") instanceof ByteTag blocking
+                && blocking.getAsByte() == 1,
+            "nested self-trigger must apply the source boolean property");
+        helper.succeed();
+    }
 }
