@@ -296,6 +296,24 @@ public final class WebProjectileGameTests {
         helper.assertTrue(entity.hasBedrockComponentGroup("corecraft:difficulty_filter_match"),
             "matching difficulty filter must execute the guarded action");
 
+        JsonElement unsetProperty = JsonParser.parseString("""
+            {
+              "filters": {
+                "test": "int_property",
+                "domain": "corecraft:not_initialized",
+                "operator": ">",
+                "value": 0
+              },
+              "add": { "component_groups": ["corecraft:unset_property_must_not_match"] }
+            }
+            """);
+        BedrockEntityEventRuntime.ExecutionResult unset =
+            BedrockEntityEventRuntime.execute(entity, unsetProperty);
+        helper.assertTrue(unset.appliedOperations() == 1 && unset.unsupportedOperations() == 0,
+            "an unset but valid property must evaluate false rather than become an unsupported filter");
+        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:unset_property_must_not_match"),
+            "an unset property must suppress its guarded action");
+
         JsonElement unsupportedSubject = JsonParser.parseString("""
             {
               "filters": {
