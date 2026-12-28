@@ -51,4 +51,47 @@ public final class BedrockBiomeTagGameTests {
             "unsupported biome-tag operators must fail closed");
         helper.succeed();
     }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockComponentGroupFilterChecksActiveGroupsAndOperators(GameTestHelper helper) {
+        java.util.Set<String> activeGroups = java.util.Set.of("cc:boat_ready", "cc:swimming");
+        var present = BedrockEntityEventRuntime.evaluateHasComponentGroup(
+            activeGroups, JsonParser.parseString("\"cc:boat_ready\""), "=="
+        );
+        helper.assertTrue(present.supported() && present.matches(),
+            "an active Bedrock component group must match has_component_group");
+
+        var absent = BedrockEntityEventRuntime.evaluateHasComponentGroup(
+            activeGroups, JsonParser.parseString("\"cc:boat_broken\""), "=="
+        );
+        helper.assertTrue(absent.supported() && !absent.matches(),
+            "an inactive Bedrock component group must not match");
+
+        var negated = BedrockEntityEventRuntime.evaluateHasComponentGroup(
+            activeGroups, JsonParser.parseString("\"cc:boat_broken\""), "!="
+        );
+        helper.assertTrue(negated.supported() && negated.matches(),
+            "the not-equal operator must invert component-group membership");
+
+        var notNegated = BedrockEntityEventRuntime.evaluateHasComponentGroup(
+            activeGroups, JsonParser.parseString("\"cc:boat_ready\""), "not"
+        );
+        helper.assertTrue(notNegated.supported() && !notNegated.matches(),
+            "the Bedrock not operator must reject an active component group");
+
+        var malformed = BedrockEntityEventRuntime.evaluateHasComponentGroup(
+            activeGroups, JsonParser.parseString("[]"), "=="
+        );
+        helper.assertTrue(!malformed.supported() && !malformed.matches(),
+            "malformed component-group values must fail closed");
+
+        var unsupportedOperator = BedrockEntityEventRuntime.evaluateHasComponentGroup(
+            activeGroups, JsonParser.parseString("\"cc:boat_ready\""), ">"
+        );
+        helper.assertTrue(!unsupportedOperator.supported() && !unsupportedOperator.matches(),
+            "unsupported component-group operators must fail closed");
+        helper.succeed();
+    }
+
 }
