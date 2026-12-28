@@ -100,10 +100,11 @@ class EntityProfileTest(unittest.TestCase):
     def test_every_generic_registration_has_a_source_profile(self):
         profiles = {**self.profile_data[0]["profiles"], **self.profile_data[0]["legacy_fallbacks"]}
         pattern = re.compile(r'CoreCraftEntity::new, CoreCraftEntityProfiles\.mobCategory\("([a-z0-9_]+)"\)')
-        expected_count = 236  # Web projectiles, Ender Bat and its projectile use dedicated runtime classes.
         for loader in LOADERS:
-            path = ROOT / loader / ENTITY_REGISTRY_PATH
+            loader_root = ROOT / loader
+            path = loader_root / ENTITY_REGISTRY_PATH
             source = path.read_text(encoding="utf-8")
+            expected_count = 236 - (8 if "CoreCraftBoat::new" in source else 0)
             ids = pattern.findall(source)
             self.assertEqual(len(ids), expected_count, f"{loader}: generic registration count")
             self.assertEqual(len(ids), len(set(ids)), f"{loader}: duplicate generic registration")
@@ -232,6 +233,26 @@ class EntityProfileTest(unittest.TestCase):
                 source,
                 f"{loader}: stale uniform entity dimensions/category remain",
             )
+            if "CoreCraftBoat::new" in source:
+                boat_ids = (
+                    "cactus_boat", "cactus_chest_boat", "end_spire_boat", "end_spire_chest_boat",
+                    "palm_boat", "palm_chest_boat", "umbral_end_spire_boat", "umbral_end_spire_chest_boat",
+                )
+                for boat_id in boat_ids:
+                    self.assertNotIn(
+                        f'CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("{boat_id}")',
+                        source,
+                        f"{loader}: {boat_id} must not use the generic entity fallback",
+                    )
+                self.assertIn("CoreCraftBoat::new", source)
+                self.assertIn("CoreCraftChestBoat::new", source)
+                boat_items = (loader_root / "src/main/java/dev/theosis/corecraft/item/CoreCraftBoatItem.java").read_text(encoding="utf-8")
+                self.assertIn("level.addFreshEntity(boat)", boat_items)
+                self.assertIn("boat.setVariant(Boat.Type.OAK)", boat_items)
+                self.assertIn("level.noCollision(boat", boat_items)
+                client_events = (loader_root / "src/main/java/dev/theosis/corecraft/client/ClientEvents.java").read_text(encoding="utf-8")
+                self.assertIn("new BoatRenderer(ctx, chestBoat)", client_events)
+
 
     def test_javelin_items_use_throwable_projectile_adapter(self):
         for loader in LOADERS:
@@ -318,6 +339,24 @@ class EntityProfileTest(unittest.TestCase):
             self.assertIn('"UNRESOLVED"', profile_class)
             self.assertIn("readEntries(legacyFallbacks, profiles)", profile_class)
             self.assertIn("CoreCraftEntityProfiles.mobCategory", (root / ENTITY_REGISTRY_PATH).read_text(encoding="utf-8"))
+
+
+    def test_boat_game_tests_cover_custom_item_identity_and_chest_inventory(self):
+        for loader in LOADERS:
+            path = ROOT / loader / "src/main/java/dev/theosis/corecraft/entity/CoreCraftBoatGameTests.java"
+            if not path.exists():
+                continue
+            source = path.read_text(encoding="utf-8")
+            for boat_id in (
+                "cactus_boat", "end_spire_boat", "palm_boat", "umbral_end_spire_boat",
+                "cactus_chest_boat", "end_spire_chest_boat", "palm_chest_boat",
+                "umbral_end_spire_chest_boat",
+            ):
+                self.assertIn(boat_id, source)
+            self.assertIn("getDropItem()", source)
+            self.assertIn("getPickResult()", source)
+            self.assertIn("getContainerSize() == 27", source)
+            self.assertIn("helper.succeed()", source)
 
 
 if __name__ == "__main__":

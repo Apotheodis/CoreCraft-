@@ -10,6 +10,9 @@ import dev.theosis.corecraft.registry.EntityRegistry;
 import dev.theosis.corecraft.registry.ParticleRegistry;
 import net.minecraft.client.particle.FlameParticle;
 import net.minecraft.client.renderer.entity.VillagerRenderer;
+import net.minecraft.client.renderer.entity.BoatRenderer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
@@ -108,12 +111,30 @@ public final class ClientEvents {
         event.registerEntityRenderer(EntityRegistry.ENDER_BAT.get(), ctx -> new BedrockEntityRenderer<>(ctx, "ender_bat"));
         event.registerEntityRenderer(EntityRegistry.ENDER_BAT_PROJECTILE.get(), ctx -> new BedrockEntityRenderer<>(ctx, "ender_bat_projectile"));
 
+        registerBoatRenderer(event, EntityRegistry.CACTUS_BOAT.get(), "cactus_boat", false);
+        registerBoatRenderer(event, EntityRegistry.END_SPIRE_BOAT.get(), "end_spire_boat", false);
+        registerBoatRenderer(event, EntityRegistry.PALM_BOAT.get(), "palm_boat", false);
+        registerBoatRenderer(event, EntityRegistry.UMBRAL_END_SPIRE_BOAT.get(), "umbral_end_spire_boat", false);
+        registerBoatRenderer(event, EntityRegistry.CACTUS_CHEST_BOAT.get(), "cactus_chest_boat", true);
+        registerBoatRenderer(event, EntityRegistry.END_SPIRE_CHEST_BOAT.get(), "end_spire_chest_boat", true);
+        registerBoatRenderer(event, EntityRegistry.PALM_CHEST_BOAT.get(), "palm_chest_boat", true);
+        registerBoatRenderer(event, EntityRegistry.UMBRAL_END_SPIRE_CHEST_BOAT.get(), "umbral_end_spire_chest_boat", true);
+
         for (var e : EntityRegistry.GENERATED_BULK) {
             if (BedrockEntityAssets.contains(e.getId().getPath())) {
                 event.registerEntityRenderer(e.get(), ctx -> new BedrockEntityRenderer<>(ctx, e.getId().getPath()));
             } else {
                 event.registerEntityRenderer(e.get(), dev.theosis.corecraft.client.renderer.CoreCraftEntityRenderer::new);
             }
+        }
+    }
+
+    private static void registerBoatRenderer(EntityRenderersEvent.RegisterRenderers event,
+                                              EntityType<Boat> entityType, String entityId, boolean chestBoat) {
+        if (BedrockEntityAssets.contains(entityId)) {
+            event.registerEntityRenderer(entityType, ctx -> new BedrockEntityRenderer<>(ctx, entityId));
+        } else {
+            event.registerEntityRenderer(entityType, ctx -> new BoatRenderer(ctx, chestBoat));
         }
     }
 

@@ -5,6 +5,8 @@ import dev.theosis.corecraft.entity.AdvancedVillager;
 import dev.theosis.corecraft.entity.AnimatedSoldier;
 import dev.theosis.corecraft.entity.CoreCraftEntity;
 import dev.theosis.corecraft.entity.CoreCraftEntityProfiles;
+import dev.theosis.corecraft.entity.CoreCraftBoat;
+import dev.theosis.corecraft.entity.CoreCraftChestBoat;
 import dev.theosis.corecraft.entity.EnderBat;
 import dev.theosis.corecraft.entity.EnderBatProjectile;
 import dev.theosis.corecraft.systems.EnderBatRules;
@@ -22,6 +24,7 @@ import dev.theosis.corecraft.systems.WebProjectileRules;
 import dev.theosis.corecraft.entity.SpiritMob;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
@@ -125,6 +128,29 @@ public final class EntityRegistry {
             .sized(EnderBatRules.PROJECTILE_WIDTH, EnderBatRules.PROJECTILE_HEIGHT)
             .clientTrackingRange(8).updateInterval(10).build("ender_bat_projectile"));
 
+    public static final RegistryObject<EntityType<Boat>> CACTUS_BOAT = registerBoat("cactus_boat");
+    public static final RegistryObject<EntityType<Boat>> END_SPIRE_BOAT = registerBoat("end_spire_boat");
+    public static final RegistryObject<EntityType<Boat>> PALM_BOAT = registerBoat("palm_boat");
+    public static final RegistryObject<EntityType<Boat>> UMBRAL_END_SPIRE_BOAT = registerBoat("umbral_end_spire_boat");
+    public static final RegistryObject<EntityType<Boat>> CACTUS_CHEST_BOAT = registerChestBoat("cactus_chest_boat");
+    public static final RegistryObject<EntityType<Boat>> END_SPIRE_CHEST_BOAT = registerChestBoat("end_spire_chest_boat");
+    public static final RegistryObject<EntityType<Boat>> PALM_CHEST_BOAT = registerChestBoat("palm_chest_boat");
+    public static final RegistryObject<EntityType<Boat>> UMBRAL_END_SPIRE_CHEST_BOAT = registerChestBoat("umbral_end_spire_chest_boat");
+
+    private static RegistryObject<EntityType<Boat>> registerBoat(String entityId) {
+        return ENTITIES.register(entityId, () -> EntityType.Builder.<Boat>of(
+            CoreCraftBoat::new, MobCategory.MISC)
+            .sized(CoreCraftEntityProfiles.width(entityId), CoreCraftEntityProfiles.height(entityId))
+            .clientTrackingRange(10).build(entityId));
+    }
+
+    private static RegistryObject<EntityType<Boat>> registerChestBoat(String entityId) {
+        return ENTITIES.register(entityId, () -> EntityType.Builder.<Boat>of(
+            CoreCraftChestBoat::new, MobCategory.MISC)
+            .sized(CoreCraftEntityProfiles.width(entityId), CoreCraftEntityProfiles.height(entityId))
+            .clientTrackingRange(10).build(entityId));
+    }
+
     private static RegistryObject<EntityType<WebProjectile>> registerWeb(String entityId) {
         return ENTITIES.register(entityId, () -> EntityType.Builder.<WebProjectile>of(
             WebProjectile::new, MobCategory.MISC)
@@ -202,8 +228,6 @@ public final class EntityRegistry {
         out.add(ENTITIES.register("biome_marker", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("biome_marker")).sized(CoreCraftEntityProfiles.width("biome_marker"), CoreCraftEntityProfiles.height("biome_marker")).clientTrackingRange(10).build("biome_marker")));
         out.add(ENTITIES.register("birch_iron_golem", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("birch_iron_golem")).sized(CoreCraftEntityProfiles.width("birch_iron_golem"), CoreCraftEntityProfiles.height("birch_iron_golem")).clientTrackingRange(10).build("birch_iron_golem")));
         out.add(ENTITIES.register("blowdart", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("blowdart")).sized(CoreCraftEntityProfiles.width("blowdart"), CoreCraftEntityProfiles.height("blowdart")).clientTrackingRange(10).build("blowdart")));
-        out.add(ENTITIES.register("cactus_boat", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("cactus_boat")).sized(CoreCraftEntityProfiles.width("cactus_boat"), CoreCraftEntityProfiles.height("cactus_boat")).clientTrackingRange(10).build("cactus_boat")));
-        out.add(ENTITIES.register("cactus_chest_boat", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("cactus_chest_boat")).sized(CoreCraftEntityProfiles.width("cactus_chest_boat"), CoreCraftEntityProfiles.height("cactus_chest_boat")).clientTrackingRange(10).build("cactus_chest_boat")));
         out.add(ENTITIES.register("capybara", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("capybara")).sized(CoreCraftEntityProfiles.width("capybara"), CoreCraftEntityProfiles.height("capybara")).clientTrackingRange(10).build("capybara")));
         out.add(ENTITIES.register("cassowary", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("cassowary")).sized(CoreCraftEntityProfiles.width("cassowary"), CoreCraftEntityProfiles.height("cassowary")).clientTrackingRange(10).build("cassowary")));
         out.add(ENTITIES.register("cherry_iron_golem", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("cherry_iron_golem")).sized(CoreCraftEntityProfiles.width("cherry_iron_golem"), CoreCraftEntityProfiles.height("cherry_iron_golem")).clientTrackingRange(10).build("cherry_iron_golem")));
@@ -226,8 +250,6 @@ public final class EntityRegistry {
         out.add(ENTITIES.register("end_shifter", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("end_shifter")).sized(CoreCraftEntityProfiles.width("end_shifter"), CoreCraftEntityProfiles.height("end_shifter")).clientTrackingRange(10).build("end_shifter")));
         out.add(ENTITIES.register("end_skeleton", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("end_skeleton")).sized(CoreCraftEntityProfiles.width("end_skeleton"), CoreCraftEntityProfiles.height("end_skeleton")).clientTrackingRange(10).build("end_skeleton")));
         out.add(ENTITIES.register("end_spider", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("end_spider")).sized(CoreCraftEntityProfiles.width("end_spider"), CoreCraftEntityProfiles.height("end_spider")).clientTrackingRange(10).build("end_spider")));
-        out.add(ENTITIES.register("end_spire_boat", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("end_spire_boat")).sized(CoreCraftEntityProfiles.width("end_spire_boat"), CoreCraftEntityProfiles.height("end_spire_boat")).clientTrackingRange(10).build("end_spire_boat")));
-        out.add(ENTITIES.register("end_spire_chest_boat", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("end_spire_chest_boat")).sized(CoreCraftEntityProfiles.width("end_spire_chest_boat"), CoreCraftEntityProfiles.height("end_spire_chest_boat")).clientTrackingRange(10).build("end_spire_chest_boat")));
         out.add(ENTITIES.register("end_stone_slingshot_projectile", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("end_stone_slingshot_projectile")).sized(CoreCraftEntityProfiles.width("end_stone_slingshot_projectile"), CoreCraftEntityProfiles.height("end_stone_slingshot_projectile")).clientTrackingRange(10).build("end_stone_slingshot_projectile")));
         out.add(ENTITIES.register("end_vault", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("end_vault")).sized(CoreCraftEntityProfiles.width("end_vault"), CoreCraftEntityProfiles.height("end_vault")).clientTrackingRange(10).build("end_vault")));
         out.add(ENTITIES.register("end_zombie", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("end_zombie")).sized(CoreCraftEntityProfiles.width("end_zombie"), CoreCraftEntityProfiles.height("end_zombie")).clientTrackingRange(10).build("end_zombie")));
@@ -352,8 +374,6 @@ public final class EntityRegistry {
         out.add(ENTITIES.register("mummy", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("mummy")).sized(CoreCraftEntityProfiles.width("mummy"), CoreCraftEntityProfiles.height("mummy")).clientTrackingRange(10).build("mummy")));
         out.add(ENTITIES.register("orangutan", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("orangutan")).sized(CoreCraftEntityProfiles.width("orangutan"), CoreCraftEntityProfiles.height("orangutan")).clientTrackingRange(10).build("orangutan")));
         out.add(ENTITIES.register("owl", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("owl")).sized(CoreCraftEntityProfiles.width("owl"), CoreCraftEntityProfiles.height("owl")).clientTrackingRange(10).build("owl")));
-        out.add(ENTITIES.register("palm_boat", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("palm_boat")).sized(CoreCraftEntityProfiles.width("palm_boat"), CoreCraftEntityProfiles.height("palm_boat")).clientTrackingRange(10).build("palm_boat")));
-        out.add(ENTITIES.register("palm_chest_boat", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("palm_chest_boat")).sized(CoreCraftEntityProfiles.width("palm_chest_boat"), CoreCraftEntityProfiles.height("palm_chest_boat")).clientTrackingRange(10).build("palm_chest_boat")));
         out.add(ENTITIES.register("peanut_projectile", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("peanut_projectile")).sized(CoreCraftEntityProfiles.width("peanut_projectile"), CoreCraftEntityProfiles.height("peanut_projectile")).clientTrackingRange(10).build("peanut_projectile")));
         out.add(ENTITIES.register("pearl_clam", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("pearl_clam")).sized(CoreCraftEntityProfiles.width("pearl_clam"), CoreCraftEntityProfiles.height("pearl_clam")).clientTrackingRange(10).build("pearl_clam")));
         out.add(ENTITIES.register("penguin", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("penguin")).sized(CoreCraftEntityProfiles.width("penguin"), CoreCraftEntityProfiles.height("penguin")).clientTrackingRange(10).build("penguin")));
@@ -394,8 +414,6 @@ public final class EntityRegistry {
         out.add(ENTITIES.register("taiga_iron_golem", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("taiga_iron_golem")).sized(CoreCraftEntityProfiles.width("taiga_iron_golem"), CoreCraftEntityProfiles.height("taiga_iron_golem")).clientTrackingRange(10).build("taiga_iron_golem")));
         out.add(ENTITIES.register("target_marker", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("target_marker")).sized(CoreCraftEntityProfiles.width("target_marker"), CoreCraftEntityProfiles.height("target_marker")).clientTrackingRange(10).build("target_marker")));
         out.add(ENTITIES.register("tumbleweed", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("tumbleweed")).sized(CoreCraftEntityProfiles.width("tumbleweed"), CoreCraftEntityProfiles.height("tumbleweed")).clientTrackingRange(10).build("tumbleweed")));
-        out.add(ENTITIES.register("umbral_end_spire_boat", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("umbral_end_spire_boat")).sized(CoreCraftEntityProfiles.width("umbral_end_spire_boat"), CoreCraftEntityProfiles.height("umbral_end_spire_boat")).clientTrackingRange(10).build("umbral_end_spire_boat")));
-        out.add(ENTITIES.register("umbral_end_spire_chest_boat", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("umbral_end_spire_chest_boat")).sized(CoreCraftEntityProfiles.width("umbral_end_spire_chest_boat"), CoreCraftEntityProfiles.height("umbral_end_spire_chest_boat")).clientTrackingRange(10).build("umbral_end_spire_chest_boat")));
         out.add(ENTITIES.register("voidshard_select", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("voidshard_select")).sized(CoreCraftEntityProfiles.width("voidshard_select"), CoreCraftEntityProfiles.height("voidshard_select")).clientTrackingRange(10).build("voidshard_select")));
         out.add(ENTITIES.register("weapon_stand", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("weapon_stand")).sized(CoreCraftEntityProfiles.width("weapon_stand"), CoreCraftEntityProfiles.height("weapon_stand")).clientTrackingRange(10).build("weapon_stand")));
         out.add(ENTITIES.register("whale", () -> EntityType.Builder.of(CoreCraftEntity::new, CoreCraftEntityProfiles.mobCategory("whale")).sized(CoreCraftEntityProfiles.width("whale"), CoreCraftEntityProfiles.height("whale")).clientTrackingRange(10).build("whale")));
