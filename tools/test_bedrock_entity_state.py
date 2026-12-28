@@ -89,6 +89,16 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertEqual(self.sources[0], self.sources[1])
 
 
+    def test_target_distance_game_tests_cover_comparisons_and_missing_target(self):
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        for loader in LOADERS:
+            source = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            self.assertIn("bedrockTargetDistanceFilterChecksComparisonAndMissingTarget", source)
+            self.assertIn("target_distance less-than-or-equal", source)
+            self.assertIn("target_distance greater-than", source)
+            self.assertIn("an entity without a current target", source)
+            self.assertIn("unsupported target_distance operators", source)
+
     def test_target_distance_filter_uses_current_mob_target_and_fails_closed_without_one(self):
         runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
         for loader in LOADERS:
