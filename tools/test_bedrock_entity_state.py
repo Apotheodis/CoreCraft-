@@ -419,7 +419,7 @@ class BedrockEntityStateTests(unittest.TestCase):
             runtimes.append(runtime)
             self.assertIn('if ("has_target".equals(test))', runtime)
             self.assertIn("subjectMob.getTarget() != null", runtime)
-            self.assertIn("has_target defaults to true", runtime)
+            self.assertIn("predicate defaults to true when value is omitted", runtime)
             self.assertIn("bedrockHasTargetFiltersResolveSelfAndOtherMobs", tests)
             self.assertIn("has_target fails closed for subjects that are not Mobs", tests)
         self.assertEqual(runtimes[0], runtimes[1])
