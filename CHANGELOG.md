@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- Bedrock `has_equipment` filters now default an omitted domain to `any` and support `any`, `armor`, `feet`, `hand`, `head`, `leg`, `main_hand`, and `torso` on both loaders. Other-subject equipment and biome filters have dedicated GameTests; unsupported domains remain fail-closed.
+
+### Added
 - Bedrock event filters now support boolean entity-state predicates for alive, baby, daytime, water/wet, leashed, moving, on-ground, riding, sleeping, sneaking, sprinting, and tamed states. Predicates use the selected self/other entity, enforce compatible entity types, and reject malformed booleans/operators.
 
 ### Fixed
