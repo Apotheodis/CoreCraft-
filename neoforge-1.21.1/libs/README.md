@@ -1,12 +1,13 @@
 # NeoForge 1.21.1 libs/
 
-Place the following JARs here:
+The CI setup script downloads the runtime-test dependencies into this directory:
 
-- azurelib-neo-1.21.1-3.2.15.jar
-- fancytabsections-7.0-NEOFORGE-1.21.1.jar
-- ftb-quests-neoforge-2101.1.42.jar
-- ImmersiveUI-NEOFORGE-0.3.3+1.21.1.jar
-- InventoryInteractions-2.4.0+1.21.1+neoforge.jar
-- fwa+1.21.1-neoforge-1.3.19.jar
+- AzureLib
+- FancyTabSections
+- Better Combat
+- Player Animator
+- Cloth Config
 
-Same rule: keep JARs out of Git. Place them locally for compilation.
+Run `bash tools/setup_libs.sh` from the repository root. The Forge and NeoForge jobs copy these JARs into the HeadlessMC test instance so the boot test exercises the Better Combat integration.
+
+Other optional local-only libraries may be placed here when needed. Do not commit JAR binaries to Git.
