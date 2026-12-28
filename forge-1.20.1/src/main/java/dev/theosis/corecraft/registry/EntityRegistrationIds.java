@@ -31,7 +31,10 @@ public final class EntityRegistrationIds {
         "thrown_wooden_javelin",
         "rock_projectile",
         "ice_rock_projectile",
-        "mesa_rock_projectile"
+        "mesa_rock_projectile",
+        "web_projectile",
+        "fire_web_projectile",
+        "ice_web_projectile"
     };
 
     public static final String[] GENERATED = {
@@ -159,7 +162,6 @@ public final class EntityRegistrationIds {
         "fire_bolt",
         "fire_skeleton",
         "fire_spider",
-        "fire_web_projectile",
         "fire_zombie",
         "fishing_1_1_quest_npc",
         "fishing_1_2_quest_npc",
@@ -199,7 +201,6 @@ public final class EntityRegistrationIds {
         "ice_bow_projectile",
         "ice_skeleton",
         "ice_spider",
-        "ice_web_projectile",
         "ice_zombie",
         "infected_rift_runner",
         "infernend",
@@ -289,7 +290,6 @@ public final class EntityRegistrationIds {
         "umbral_end_spire_chest_boat",
         "voidshard_select",
         "weapon_stand",
-        "web_projectile",
         "whale",
         "yeti",
         "yeti_quest_npc"

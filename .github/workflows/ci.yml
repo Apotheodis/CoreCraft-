@@ -106,6 +106,7 @@ jobs:
           jar_file=$(find forge-1.20.1/build/libs -maxdepth 1 -name 'corecraft-forge-1.20.1-*.jar' ! -name '*sources*' | head -n1)
           test -n "$jar_file"
           jar tf "$jar_file" | grep -Fx 'data/corecraft/structures/soldiershieldgametests.empty.nbt'
+          jar tf "$jar_file" | grep -Fx 'data/corecraft/structures/webprojectilegametests.empty.nbt'
       - name: Stage Forge mod and runtime dependencies
         run: |
           mkdir -p run/mods
@@ -131,7 +132,7 @@ jobs:
             -Dforge.enableGameTest=true
             -Dforge.enabledGameTestNamespaces=corecraft
             -DMcRuntimeGameTest=true
-            -DMcRuntimeGameTestMinExpectedGameTests=1"
+            -DMcRuntimeGameTestMinExpectedGameTests=3"
 
   neoforge-build:
     name: NeoForge 1.21.1 build and self-tests
@@ -164,6 +165,7 @@ jobs:
           jar_file=$(find neoforge-1.21.1/build/libs -maxdepth 1 -name 'corecraft-*.jar' ! -name '*sources*' | head -n1)
           test -n "$jar_file"
           jar tf "$jar_file" | grep -Fx 'data/corecraft/structure/soldiershieldgametests.empty.nbt'
+          jar tf "$jar_file" | grep -Fx 'data/corecraft/structure/webprojectilegametests.empty.nbt'
       - name: Stage NeoForge mod and runtime dependencies
         run: |
           mkdir -p run/mods
@@ -189,4 +191,4 @@ jobs:
             -Dneoforge.enableGameTest=true
             -Dneoforge.enabledGameTestNamespaces=corecraft
             -DMcRuntimeGameTest=true
-            -DMcRuntimeGameTestMinExpectedGameTests=1"
+            -DMcRuntimeGameTestMinExpectedGameTests=3"
