@@ -37,6 +37,13 @@ class BedrockEventPlanTests(unittest.TestCase):
         self.assertEqual(plan["entities"][0]["java_id"], "corecraft:test")
         self.assertEqual(plan["entities"][0]["events"][0]["action"]["operation"], "set_property")
 
+    def test_runtime_boundary_reports_supported_attribute_adapters(self):
+        plan = build_plan({"schema_version": 2, "entities": []})
+        implemented = plan["runtime_boundary"]["implemented_by_this_plan"]
+        unsupported = plan["runtime_boundary"]["not_executed_here"]
+        self.assertIn("health, movement and attack vanilla-attribute adapters", implemented)
+        self.assertTrue(any("AI, effects and collision" in item for item in unsupported))
+
     def test_rejects_unknown_index_schema(self):
         with self.assertRaises(ValueError):
             build_plan({"schema_version": 1, "entities": []})
