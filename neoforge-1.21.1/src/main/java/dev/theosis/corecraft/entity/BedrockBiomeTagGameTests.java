@@ -245,6 +245,53 @@ public final class BedrockBiomeTagGameTests {
 
     @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockOnGroundFilterTracksSelfAndOtherEntities(GameTestHelper helper) {
+        helper.setBlock(1, 0, 1, net.minecraft.world.level.block.Blocks.STONE);
+        var grounded = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE,
+            new Vec3(1.5D, 1.0D, 1.5D));
+        grounded.setNoAi(true);
+
+        var airborne = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE,
+            new Vec3(5.5D, 5.0D, 1.5D));
+        airborne.setNoAi(true);
+        airborne.setNoGravity(true);
+
+        helper.runAtTickTime(3, () -> {
+            helper.assertTrue(grounded.onGround(),
+                "grounded fixture must have refreshed the entity ground-state flag");
+            helper.assertTrue(!airborne.onGround(),
+                "no-gravity fixture must remain airborne");
+
+            var onGround = BedrockEntityEventRuntime.evaluateFilterLeaf(grounded, null,
+                JsonParser.parseString("{\"test\":\"on_ground\",\"value\":true}").getAsJsonObject());
+            helper.assertTrue(onGround.supported() && onGround.matches(),
+                "on_ground detects the selected entity on the ground");
+
+            var notOnGround = BedrockEntityEventRuntime.evaluateFilterLeaf(airborne, null,
+                JsonParser.parseString("{\"test\":\"on_ground\",\"value\":false}").getAsJsonObject());
+            helper.assertTrue(notOnGround.supported() && notOnGround.matches(),
+                "on_ground false matches an airborne entity");
+
+            var otherAirborne = BedrockEntityEventRuntime.evaluateFilterLeaf(grounded, airborne,
+                JsonParser.parseString("{\"subject\":\"other\",\"test\":\"on_ground\",\"value\":false}").getAsJsonObject());
+            helper.assertTrue(otherAirborne.supported() && otherAirborne.matches(),
+                "on_ground evaluates the supplied other entity");
+
+            var explicitEquals = BedrockEntityEventRuntime.evaluateFilterLeaf(grounded, null,
+                JsonParser.parseString("{\"test\":\"on_ground\",\"value\":true,\"operator\":\"==\"}").getAsJsonObject());
+            helper.assertTrue(explicitEquals.supported() && explicitEquals.matches(),
+                "on_ground supports the explicit equality operator");
+
+            var legacyAlias = BedrockEntityEventRuntime.evaluateFilterLeaf(grounded, null,
+                JsonParser.parseString("{\"test\":\"is_on_ground\",\"value\":true}").getAsJsonObject());
+            helper.assertTrue(legacyAlias.supported() && legacyAlias.matches(),
+                "is_on_ground remains supported as the existing Java-facing alias");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockBooleanEntityStateFiltersCompareAndFailClosed(GameTestHelper helper) {
         var positive = BedrockEntityEventRuntime.evaluateBooleanFilter(
             true, JsonParser.parseString("true"), "=="
