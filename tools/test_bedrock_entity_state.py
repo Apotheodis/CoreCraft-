@@ -200,7 +200,7 @@ class BedrockEntityStateTests(unittest.TestCase):
             entity = (ROOT / loader / entity_path).read_text(encoding="utf-8")
             runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
             self.assertIn('getBedrockVariant()', entity)
-            self.assertIn('resolveBedrockVariant(null, activeGroupComponents)', entity)
+            self.assertIn('getBedrockIntegerComponent("minecraft:variant")', entity)
             self.assertIn('get(componentId)', entity)
             self.assertIn('if ("is_variant".equals(test))', runtime)
             self.assertIn('evaluateIsVariant(subjectCore.getBedrockVariant(), filter.get("value"), operator)', runtime)
@@ -402,11 +402,11 @@ class BedrockEntityStateTests(unittest.TestCase):
         for loader in LOADERS:
             source = (ROOT / loader / entity_path).read_text(encoding="utf-8")
             self.assertIn('getRootComponent(entityId, componentId)', source)
-            self.assertIn('resolveBedrockVariant(rootVariant, activeGroupComponents)', source)
+            self.assertIn('resolveBedrockIntegerComponent(rootVariant, activeGroupComponents, "minecraft:variant")', source)
             self.assertIn('return resolveBedrockVariant(null, activeGroupComponents);', source)
-            self.assertIn('Integer variant = readBedrockVariant(rootVariant);', source)
-            self.assertIn('if (rootVariant == null) variant = Integer.valueOf(0);', source)
-            self.assertIn('if (variant == null) return null;', source)
+            self.assertIn('Integer value = readBedrockVariant(rootComponent);', source)
+            self.assertIn('if (rootComponent == null) value = Integer.valueOf(0);', source)
+            self.assertIn('if (value == null) return null;', source)
 
 
     def test_skin_and_mark_variant_filters_resolve_source_components(self):
