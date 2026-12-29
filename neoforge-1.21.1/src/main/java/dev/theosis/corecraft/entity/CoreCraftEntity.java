@@ -604,6 +604,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 case "minecraft:behavior.float" -> 0;
                 case "minecraft:behavior.hurt_by_target" -> 1;
                 case "minecraft:behavior.nearest_attackable_target" -> 4;
+                case "minecraft:behavior.avoid_mob_type" -> 3;
                 case "minecraft:behavior.panic" -> 2;
                 case "minecraft:behavior.melee_attack" -> 3;
                 case "minecraft:behavior.tempt" -> 4;
@@ -648,6 +649,24 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                     if (!options.has("entity_types")) {
                         addBedrockGoal(priority,
                             new net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal(this), true);
+                    }
+                }
+                case "minecraft:behavior.avoid_mob_type" -> {
+                    JsonElement entityTypes = options.get("entity_types");
+                    if (entityTypes == null || !entityTypes.isJsonArray()
+                        || entityTypes.getAsJsonArray().isEmpty()) continue;
+                    double maxDistance = getBedrockTargetTypesMaxDistance(entityTypes);
+                    double walkSpeed = readGoalNumber(options, "walk_speed_multiplier", 1.0D);
+                    double sprintSpeed = readGoalNumber(options, "sprint_speed_multiplier", 1.5D);
+                    if (maxDistance > 0.0D && maxDistance <= 512.0D
+                        && walkSpeed > 0.0D && walkSpeed <= 16.0D
+                        && sprintSpeed > 0.0D && sprintSpeed <= 16.0D) {
+                        addBedrockGoal(priority,
+                            new net.minecraft.world.entity.ai.goal.AvoidEntityGoal<>(
+                                this, net.minecraft.world.entity.LivingEntity.class,
+                                (float) maxDistance, walkSpeed, sprintSpeed,
+                                target -> matchesBedrockTargetTypes(target, entityTypes)),
+                            false);
                     }
                 }
                 case "minecraft:behavior.nearest_attackable_target" -> {
@@ -717,6 +736,24 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 }
             }
         }
+    }
+
+    private double getBedrockTargetTypesMaxDistance(JsonElement entityTypes) {
+        double maxDistance = 0.0D;
+        double followRange = Math.max(1.0D, this.getAttributeValue(Attributes.FOLLOW_RANGE));
+        for (JsonElement definition : entityTypes.getAsJsonArray()) {
+            if (!definition.isJsonObject()) continue;
+            JsonElement value = definition.getAsJsonObject().get("max_dist");
+            double distance = followRange;
+            if (value != null) {
+                if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) continue;
+                distance = value.getAsDouble();
+            }
+            if (Double.isFinite(distance) && distance > 0.0D && distance <= 512.0D) {
+                maxDistance = Math.max(maxDistance, distance);
+            }
+        }
+        return maxDistance;
     }
 
     private boolean matchesBedrockTargetTypes(net.minecraft.world.entity.LivingEntity target,
