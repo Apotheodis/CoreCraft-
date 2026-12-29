@@ -42,6 +42,9 @@
 
 ## In progress
 
+- Added filter-aware `minecraft:behavior.nearest_attackable_target` for generic entities. Target candidates are evaluated against source `entity_types`, per-entry `max_dist`, and shared Bedrock filters; vanilla entities expose conservative family aliases from their Java types. Unsupported predicates remain rejected.
+
+
 - Added data-driven vanilla AI goal adapters for generic CoreCraft entities, using root components plus active-group overrides. Current subset covers float, look-at-player, random-look-around, random-stroll, panic, safe unfiltered hurt-by-target, melee attack, and temptation; unsupported target-filter variants and complex movement goals remain deferred.
 
 
