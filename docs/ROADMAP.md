@@ -53,6 +53,8 @@
 
 - Bedrock fluid-state filters `in_water` and `in_lava` now map to the selected entity's live fluid contact; omitted `in_lava` values default to true.
 
+- Bedrock `is_skin_id` and `is_mark_variant` filters now resolve integer values from root components and active component groups, preserving the implicit zero default.
+
 ## Remaining work
 
 1. **Entity AI and state transitions**
