@@ -18,12 +18,14 @@ class GenericBedrockAiTests(unittest.TestCase):
             "minecraft:behavior.random_stroll",
             "minecraft:behavior.panic",
             "minecraft:behavior.hurt_by_target",
+            "minecraft:behavior.nearest_attackable_target",
             "minecraft:behavior.melee_attack",
             "minecraft:behavior.tempt",
         ):
             self.assertIn(behavior, source)
         self.assertIn("rebuildBedrockGoals();", source)
         self.assertIn("getRootComponentKeys(entityId)", source)
+        self.assertIn("matchesBedrockTargetTypes", source)
 
     def test_loader_gametests_cover_common_bear_ai_goals(self):
         relative = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntityAiGameTests.java")
@@ -33,6 +35,7 @@ class GenericBedrockAiTests(unittest.TestCase):
             self.assertIn("FloatGoal.class", source)
             self.assertIn("LookAtPlayerGoal.class", source)
             self.assertIn("TemptGoal.class", source)
+            self.assertIn("nearestAttackableTargetUsesSourceFamilyFilters", source)
 
 
 if __name__ == "__main__":
