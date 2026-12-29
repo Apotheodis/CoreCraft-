@@ -4,6 +4,7 @@
 
 ### Added
 - Bedrock `playsound` now supports source-pack `@a` and `@a[r=15]` recipients, compact `~~~` and standard relative coordinates, and documented volume/pitch/minimum-volume ranges. It sends targeted server sound packets, including cross-dimension `@a` broadcasts and dimension-local radius selection.
+- Bedrock `is_owner` filters now compare the selected subject against the calling entity's owner, default to `true`, and read persisted owner UUIDs from generic CoreCraft entities and spirit mobs.
 - Bedrock `has_target` filters now evaluate the selected Mob's current target, support self/other subjects and the implicit true default, and fail closed for non-Mob subjects.
 - Bedrock `in_water` and `in_lava` filters now evaluate the selected entity's live fluid contact on both loaders; omitted `in_lava` values default to true, and `other` subject selection is covered by GameTests.
 
