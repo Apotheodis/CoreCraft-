@@ -1,6 +1,8 @@
 package dev.theosis.corecraft.entity;
 
 import com.google.gson.JsonElement;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import dev.theosis.corecraft.systems.VillagerTradeSystem;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -16,6 +18,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerTrades.ItemListing;
 import net.minecraft.world.item.trading.MerchantOffer;
@@ -64,6 +67,99 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject 
                 families, BedrockEntityEventRegistry.getComponentGroup(entityId, groupId));
         }
         return Collections.unmodifiableSet(families);
+    }
+
+
+    /**
+     * Executes the small source-event action subset used by AdvancedVillager transformations.
+     * The villager remains a vanilla Villager so trading and profession behavior stay native.
+     */
+    public final BedrockEntityEventRuntime.ExecutionResult triggerBedrockEvent(String eventName, Entity other) {
+        if (this.level().isClientSide || eventName == null || eventName.isBlank()) {
+            return new BedrockEntityEventRuntime.ExecutionResult(0, 1);
+        }
+        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
+        JsonElement action = BedrockEntityEventRegistry.getEventAction(entityId, eventName);
+        if (action == null) return new BedrockEntityEventRuntime.ExecutionResult(0, 1);
+        boolean supported = executeVillagerEventNode(action, other, 0);
+        return new BedrockEntityEventRuntime.ExecutionResult(supported ? 1 : 0, supported ? 0 : 1);
+    }
+
+    private boolean executeVillagerEventNode(JsonElement node, Entity other, int depth) {
+        if (depth >= 16 || node == null || node.isJsonNull()) return false;
+        if (node.isJsonArray()) {
+            boolean supported = true;
+            for (JsonElement child : node.getAsJsonArray()) {
+                supported &= executeVillagerEventNode(child, other, depth + 1);
+            }
+            return supported;
+        }
+        if (!node.isJsonObject()) return false;
+        JsonObject object = node.getAsJsonObject();
+        JsonElement kindValue = object.get("kind");
+        if (kindValue == null || !kindValue.isJsonPrimitive()) return false;
+        String kind = kindValue.getAsString();
+        if ("sequence".equals(kind)) {
+            JsonElement children = object.get("children");
+            if (children == null || !children.isJsonArray()) return false;
+            boolean supported = true;
+            for (JsonElement child : children.getAsJsonArray()) {
+                supported &= executeVillagerEventNode(child, other, depth + 1);
+            }
+            return supported;
+        }
+        if ("conditional".equals(kind)) {
+            JsonElement filters = object.get("filters");
+            JsonElement action = object.get("action");
+            if (filters == null || action == null) return false;
+            var result = BedrockEntityEventRuntime.evaluateEventFilters(this, other, filters);
+            if (!result.supported()) return false;
+            return !result.matches() || executeVillagerEventNode(action, other, depth + 1);
+        }
+        if ("randomize".equals(kind)) {
+            JsonElement branchesValue = object.get("branches");
+            if (branchesValue == null || !branchesValue.isJsonArray()) return false;
+            JsonArray branches = branchesValue.getAsJsonArray();
+            double total = 0.0D;
+            for (JsonElement branch : branches) {
+                if (!branch.isJsonObject()) return false;
+                JsonElement weight = branch.getAsJsonObject().get("weight");
+                if (weight == null || !weight.isJsonPrimitive() || !weight.getAsJsonPrimitive().isNumber()) return false;
+                double value = weight.getAsDouble();
+                if (!Double.isFinite(value) || value < 0.0D) return false;
+                total += value;
+            }
+            if (total <= 0.0D) return false;
+            double roll = this.getRandom().nextDouble() * total;
+            for (JsonElement branch : branches) {
+                JsonObject choice = branch.getAsJsonObject();
+                roll -= choice.get("weight").getAsDouble();
+                if (roll < 0.0D) {
+                    JsonElement action = choice.get("action");
+                    return action == null || executeVillagerEventNode(action, other, depth + 1);
+                }
+            }
+            return true;
+        }
+        if ("operation".equals(kind)) {
+            JsonElement operationValue = object.get("operation");
+            JsonElement payloadValue = object.get("payload");
+            if (operationValue == null || !operationValue.isJsonPrimitive()
+                || payloadValue == null || !payloadValue.isJsonObject()) return false;
+            String operation = operationValue.getAsString();
+            JsonElement groupsValue = payloadValue.getAsJsonObject().get("component_groups");
+            if (groupsValue == null) return false;
+            JsonArray groups = groupsValue.isJsonArray() ? groupsValue.getAsJsonArray() : new JsonArray();
+            if (!groupsValue.isJsonArray()) groups.add(groupsValue);
+            for (JsonElement group : groups) {
+                if (!group.isJsonPrimitive() || !group.getAsJsonPrimitive().isString()) return false;
+                if ("add".equals(operation)) addBedrockComponentGroup(group.getAsString());
+                else if ("remove".equals(operation)) removeBedrockComponentGroup(group.getAsString());
+                else return false;
+            }
+            return true;
+        }
+        return false;
     }
 
     @Override
