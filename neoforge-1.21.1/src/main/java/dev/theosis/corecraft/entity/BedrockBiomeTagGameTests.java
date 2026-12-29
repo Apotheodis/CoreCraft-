@@ -303,6 +303,37 @@ public final class BedrockBiomeTagGameTests {
 
     @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockIsLeashedFilterTracksLiveLeashState(GameTestHelper helper) {
+        var mob = net.minecraft.world.entity.EntityType.COW.create(helper.getLevel());
+        helper.assertTrue(mob instanceof net.minecraft.world.entity.Mob, "is_leashed test subject must be a Mob");
+        if (!(mob instanceof net.minecraft.world.entity.Mob)) {
+            helper.succeed();
+            return;
+        }
+        var leashable = (net.minecraft.world.entity.Mob) mob;
+        var unleashed = BedrockEntityEventRuntime.evaluateFilterLeaf(
+            leashable, null,
+            JsonParser.parseString("{\"test\":\"is_leashed\",\"value\":false}").getAsJsonObject()
+        );
+        helper.assertTrue(unleashed.supported() && unleashed.matches(),
+            "is_leashed evaluates false for an unleashed Mob instead of failing closed as unsupported");
+
+        var holder = net.minecraft.world.entity.EntityType.COW.create(helper.getLevel());
+        helper.assertTrue(holder != null, "is_leashed holder entity must be created");
+        if (holder != null) {
+            leashable.setLeashedTo(holder, true);
+            var leashed = BedrockEntityEventRuntime.evaluateFilterLeaf(
+                leashable, null,
+                JsonParser.parseString("{\"test\":\"is_leashed\",\"value\":true}").getAsJsonObject()
+            );
+            helper.assertTrue(leashed.supported() && leashed.matches(),
+                "is_leashed evaluates true once the Mob is leashed");
+        }
+        helper.succeed();
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockOtherSubjectUsesCallerEntityAndFailsClosedWhenMissing(GameTestHelper helper) {
         var other = net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel());
         helper.assertTrue(other != null, "other-subject test entity must be created");

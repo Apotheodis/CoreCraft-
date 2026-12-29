@@ -454,7 +454,7 @@ public final class BedrockEntityEventRuntime {
     private static boolean isBooleanEntityStateFilter(String test) {
         return switch (test) {
             case "in_lava", "in_water", "is_alive", "is_baby", "is_daytime", "is_in_water",
-                 "is_moving", "is_on_ground", "is_riding", "is_sleeping",
+                 "is_leashed", "is_moving", "is_on_ground", "is_riding", "is_sleeping",
                  "is_sneaking", "is_sprinting", "is_tamed", "is_wet" -> true;
             default -> false;
         };
@@ -1048,10 +1048,15 @@ public final class BedrockEntityEventRuntime {
         String mapped = switch (soundName) {
             case "random.break" -> "minecraft:entity.item.break";
             case "random.pop" -> "minecraft:entity.item.pickup";
+            case "random.eat" -> "minecraft:entity.generic.eat";
             case "mob.villager.yes" -> "minecraft:entity.villager.yes";
             case "mob.villager.no" -> "minecraft:entity.villager.no";
             case "mob.sheep.shear" -> "minecraft:entity.sheep.shear";
+            case "mob.cat.eat" -> "minecraft:entity.cat.eat";
+            case "mob.armor_stand.land" -> "minecraft:entity.armor_stand.fall";
             case "item.shield.block" -> "minecraft:item.shield.block";
+            case "step.dirt_with_roots" -> "minecraft:block.rooted_dirt.step";
+            case "fall.dirt_with_roots" -> "minecraft:block.rooted_dirt.fall";
             default -> soundName.indexOf(':') >= 0 ? soundName : "minecraft:" + soundName;
         };
         return ResourceLocation.tryParse(mapped);

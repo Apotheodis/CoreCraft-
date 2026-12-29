@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Bedrock `playsound` now resolves every remaining vanilla sound name used by the source pack on both loaders: `random.eat` → `entity.generic.eat`, `mob.cat.eat` → `entity.cat.eat`, `mob.armor_stand.land` → `entity.armor_stand.fall`, `step.dirt_with_roots` → `block.rooted_dirt.step`, and `fall.dirt_with_roots` → `block.rooted_dirt.fall`. Custom `cc:` sounds (for example `cc:backpack.open`) have no Java registration and remain unsupported instead of being guessed; a GameTest asserts every mapping resolves to a registered Java sound event.
 - Bedrock `is_tamed` filters now recognize both vanilla tameable entities and source-backed CoreCraft owner UUIDs.
 - Bedrock `is_snow_covered` filters now use the subject's biome snow-placement condition on Forge and NeoForge.
 - Source-driven Bedrock `minecraft:tameable` support for the owl, including rabbit/cod/salmon inputs, its 33% per-use probability, owner UUID persistence, and the original `cc:tamed` event.
@@ -14,6 +15,7 @@
 - Bedrock `in_water` and `in_lava` filters now evaluate the selected entity's live fluid contact on both loaders; omitted `in_lava` values default to true, and `other` subject selection is covered by GameTests.
 
 ### Fixed
+- Bedrock `is_leashed` filters now evaluate on both loaders. The predicate was readable by the boolean entity-state reader but missing from the boolean-filter classifier, so every `is_leashed` filter failed closed as unsupported; it now tracks the subject Mob's live leash state, with a GameTest covering unleashed and leashed states.
 - Bedrock `is_variant` now reads the entity's root `minecraft:variant` component before applying active component-group overrides, preserves implicit variant zero, and rejects malformed values without nullable-Integer unboxing failures.
 
 ### Added
