@@ -949,18 +949,52 @@ public final class BedrockBiomeTagGameTests {
         helper.setBlock(4, 1, 1, net.minecraft.world.level.block.Blocks.LAVA);
         Entity waterEntity = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, new Vec3(1.5D, 1.0D, 1.5D));
         Entity lavaEntity = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, new Vec3(4.5D, 1.0D, 1.5D));
-        // Entity fluid-contact flags are refreshed during the first server tick after spawning.
-        helper.runAtTickTime(1, () -> {
-            var waterSelf = BedrockEntityEventRuntime.evaluateFilterLeaf(waterEntity, null, JsonParser.parseString("{\"test\":\"in_water\",\"value\":true}").getAsJsonObject());
-            helper.assertTrue(waterSelf.supported() && waterSelf.matches(), "in_water detects the selected entity water contact");
-            var lavaSelf = BedrockEntityEventRuntime.evaluateFilterLeaf(lavaEntity, null, JsonParser.parseString("{\"test\":\"in_lava\"}").getAsJsonObject());
-            helper.assertTrue(lavaSelf.supported() && lavaSelf.matches(), "in_lava defaults to true when its value is omitted");
-            var waterAsOther = BedrockEntityEventRuntime.evaluateFilterLeaf(lavaEntity, waterEntity, JsonParser.parseString("{\"subject\":\"other\",\"test\":\"in_water\",\"value\":true}").getAsJsonObject());
-            helper.assertTrue(waterAsOther.supported() && waterAsOther.matches(), "in_water evaluates the supplied other entity");
-            var lavaIsNotWater = BedrockEntityEventRuntime.evaluateFilterLeaf(lavaEntity, null, JsonParser.parseString("{\"test\":\"in_water\",\"value\":false}").getAsJsonObject());
-            helper.assertTrue(lavaIsNotWater.supported() && lavaIsNotWater.matches(), "in_water rejects an entity in lava");
-            var waterIsNotLava = BedrockEntityEventRuntime.evaluateFilterLeaf(waterEntity, null, JsonParser.parseString("{\"test\":\"in_lava\",\"value\":false}").getAsJsonObject());
-            helper.assertTrue(waterIsNotLava.supported() && waterIsNotLava.matches(), "in_lava rejects an entity in water");
+        // Use a deep still water volume so the eye position stays inside source water.
+        for (int x = 6; x <= 8; x++) {
+            for (int y = 1; y <= 4; y++) {
+                for (int z = 0; z <= 2; z++) {
+                    helper.setBlock(x, y, z, net.minecraft.world.level.block.Blocks.WATER);
+                }
+            }
+        }
+        net.minecraft.world.entity.Mob submergedEntity = (net.minecraft.world.entity.Mob) helper.spawn(
+            net.minecraft.world.entity.EntityType.ZOMBIE, new Vec3(7.5D, 1.0D, 1.5D));
+        submergedEntity.setNoAi(true);
+
+        // Fluid contact and eye-submersion state are refreshed by entity ticks.
+        helper.runAtTickTime(3, () -> {
+            var waterSelf = BedrockEntityEventRuntime.evaluateFilterLeaf(waterEntity, null,
+                JsonParser.parseString("{\"test\":\"in_water\",\"value\":true}").getAsJsonObject());
+            helper.assertTrue(waterSelf.supported() && waterSelf.matches(),
+                "in_water detects the selected entity water contact");
+            var lavaSelf = BedrockEntityEventRuntime.evaluateFilterLeaf(lavaEntity, null,
+                JsonParser.parseString("{\"test\":\"in_lava\"}").getAsJsonObject());
+            helper.assertTrue(lavaSelf.supported() && lavaSelf.matches(),
+                "in_lava defaults to true when its value is omitted");
+            var waterAsOther = BedrockEntityEventRuntime.evaluateFilterLeaf(lavaEntity, waterEntity,
+                JsonParser.parseString("{\"subject\":\"other\",\"test\":\"in_water\",\"value\":true}").getAsJsonObject());
+            helper.assertTrue(waterAsOther.supported() && waterAsOther.matches(),
+                "in_water evaluates the supplied other entity");
+            var lavaIsNotWater = BedrockEntityEventRuntime.evaluateFilterLeaf(lavaEntity, null,
+                JsonParser.parseString("{\"test\":\"in_water\",\"value\":false}").getAsJsonObject());
+            helper.assertTrue(lavaIsNotWater.supported() && lavaIsNotWater.matches(),
+                "in_water rejects an entity in lava");
+            var waterIsNotLava = BedrockEntityEventRuntime.evaluateFilterLeaf(waterEntity, null,
+                JsonParser.parseString("{\"test\":\"in_lava\",\"value\":false}").getAsJsonObject());
+            helper.assertTrue(waterIsNotLava.supported() && waterIsNotLava.matches(),
+                "in_lava rejects an entity in water");
+
+            helper.assertTrue(submergedEntity.isUnderWater(),
+                "test fixture places the entity's eyes in source water");
+            var submerged = BedrockEntityEventRuntime.evaluateFilterLeaf(submergedEntity, null,
+                JsonParser.parseString("{\"test\":\"is_underwater\",\"value\":true}").getAsJsonObject());
+            helper.assertTrue(submerged.supported() && submerged.matches(),
+                "is_underwater detects an entity whose eyes are submerged");
+
+            var waterContactOnly = BedrockEntityEventRuntime.evaluateFilterLeaf(waterEntity, null,
+                JsonParser.parseString("{\"test\":\"is_underwater\",\"value\":false}").getAsJsonObject());
+            helper.assertTrue(waterContactOnly.supported() && waterContactOnly.matches(),
+                "is_underwater distinguishes partial water contact from full submersion");
             helper.succeed();
         });
     }

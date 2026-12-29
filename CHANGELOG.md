@@ -12,6 +12,7 @@
 - Bedrock `is_owner` filters compare the selected subject UUID with the calling entity's persisted owner UUID, default to `true`, and fail closed for calling entities without an ownership contract.
 - Bedrock `has_target` filters now evaluate the selected Mob's current target, support self/other subjects and the implicit true default, and fail closed for non-Mob subjects.
 - Bedrock `in_water` and `in_lava` filters now evaluate the selected entity's live fluid contact on both loaders; omitted `in_lava` values default to true, and `other` subject selection is covered by GameTests.
+- Bedrock `is_underwater` filters now distinguish full eye submersion from ordinary water contact on Forge and NeoForge.
 
 ### Fixed
 - Bedrock `is_variant` now reads the entity's root `minecraft:variant` component before applying active component-group overrides, preserves implicit variant zero, and rejects malformed values without nullable-Integer unboxing failures.
