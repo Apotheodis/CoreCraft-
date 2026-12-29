@@ -52,6 +52,7 @@
 - Bedrock `has_target` filters now resolve the selected Mob's live target, including the source default value and explicit `other` subject.
 
 - Bedrock fluid-state filters `in_water` and `in_lava` now map to the selected entity's live fluid contact; omitted `in_lava` values default to true.
+- Bedrock `has_tag` now evaluates source `tag @s add/remove` state against the selected entity's scoreboard tags, covering all 69 source-pack biome-marker tag filters.
 
 - Bedrock `is_skin_id` and `is_mark_variant` filters now resolve integer values from root components and active component groups, preserving the implicit zero default.
 - Advanced villagers now share the Bedrock variant-subject contract and persist component-group membership, enabling source-backed skin and biome variant filters on their real entity classes.

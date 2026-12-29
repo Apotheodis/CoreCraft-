@@ -282,6 +282,11 @@ public final class BedrockEntityEventRuntime {
             return evaluateBooleanFilter(readBooleanEntityState(test, filterSubject), expectedState, operator);
         }
 
+        if ("has_tag".equals(test)) {
+            if (filter.has("domain")) return new FilterResult(false, false);
+            return evaluateHasComponentGroup(filterSubject.getTags(), filter.get("value"), operator);
+        }
+
         if ("is_owner".equals(test)) {
             if (filter.has("domain") || !(entity instanceof OwnableEntity ownable)) {
                 return new FilterResult(false, false);
