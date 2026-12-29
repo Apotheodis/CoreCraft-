@@ -579,6 +579,22 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertNotIn("makeMockServerPlayerInLevel", tests)
         self.assertEqual(runtimes[0], runtimes[1])
 
+    def test_has_trade_supply_filter_reads_live_merchant_offers(self):
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        runtimes = []
+        for loader in LOADERS:
+            runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            tests = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            runtimes.append(runtime)
+            self.assertIn('if ("has_trade_supply".equals(test))', runtime)
+            self.assertIn("filterSubject instanceof Merchant merchant", runtime)
+            self.assertIn("offer -> !offer.isOutOfStock()", runtime)
+            self.assertIn("bedrockHasTradeSupplyReadsMerchantOfferAvailability", tests)
+            self.assertIn("has_trade_supply becomes false when all merchant offers are out of stock", tests)
+            self.assertIn("has_trade_supply evaluates the supplied other merchant", tests)
+        self.assertEqual(runtimes[0], runtimes[1])
+
     def test_has_tag_filter_reads_entity_scoreboard_tags(self):
         runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
         test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
