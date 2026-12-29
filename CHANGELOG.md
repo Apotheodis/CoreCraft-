@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Generic `CoreCraftEntity` instances now build a safe, source-driven AI subset from root components and active component groups: float, look-at-player, random-look-around, random-stroll, panic, filtered-safe hurt-by-target, melee attack, and item temptation. Goals rebuild when component groups change and after NBT load; unsupported behavior/filter configurations remain unimplemented rather than being broadened.
 - Bedrock timer `time_down_event.filters` now reuses the shared event-filter evaluator on both loaders, including `all_of`, `any_of`, `none_of`, `has_target`, `target_distance`, and typed entity-property predicates. Conditional events remain self-targeted and unsupported predicates still fail closed; Forge and NeoForge GameTests cover false and true filter outcomes.
 - Generic CoreCraft entities now execute the audited unfiltered Bedrock `minecraft:timer` subset on both loaders. Root and active component-group timers support numeric and random-range durations, looping, self-targeted events, group-removal cancellation, and NBT persistence; conditional timer filters remain fail-closed pending filter-runtime integration. Forge and NeoForge GameTests cover event dispatch and cancellation.
 - Bedrock `queue_command` now supports the source-used `replaceitem entity @s slot.weapon.mainhand 0 <item>` form on both loaders, including vanilla/Core Craft item ID resolution and `air` slot clearing; selectors and other slot mutations remain fail-closed and are covered by GameTests.
