@@ -562,5 +562,23 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn("is_snow_covered defaults to true when value is omitted", tests)
         self.assertEqual(runtimes[0], runtimes[1])
 
+    def test_is_tamed_filter_supports_ownable_corecraft_entities(self):
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        runtimes = []
+        for loader in LOADERS:
+            runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            tests = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            runtimes.append(runtime)
+            self.assertIn('case "is_tamed" -> subject instanceof TamableAnimal animal', runtime)
+            self.assertIn("subject instanceof OwnableEntity ownable ? ownable.getOwnerUUID() != null", runtime)
+            self.assertIn("bedrockIsTamedReadsCoreCraftOwnerUuid", tests)
+            self.assertIn("is_tamed recognizes a persisted CoreCraft owner UUID", tests)
+            self.assertIn("is_tamed preserves vanilla TamableAnimal behavior", tests)
+            self.assertIn("vanilla wolf restores its tame flag and owner UUID from saved data", tests)
+            self.assertNotIn("makeMockServerPlayerInLevel", tests)
+        self.assertEqual(runtimes[0], runtimes[1])
+
+
 if __name__ == "__main__":
     unittest.main()
