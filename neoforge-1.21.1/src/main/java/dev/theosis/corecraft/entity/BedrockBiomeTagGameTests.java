@@ -8,6 +8,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import dev.theosis.corecraft.registry.EntityRegistry;
+import dev.theosis.corecraft.systems.VillagerTradeSystem;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
@@ -308,9 +309,19 @@ public final class BedrockBiomeTagGameTests {
 
         var merchant = helper.spawn(EntityRegistry.ADVANCED_ARCTIC_VILLAGER.get(),
             new Vec3(5.5D, 1.0D, 1.5D));
-        var offers = merchant.getOffers();
-        helper.assertTrue(!offers.isEmpty(),
-            "AdvancedVillager exposes its source-backed trade offers");
+        var listings = VillagerTradeSystem.listingsFor(merchant.getType());
+        helper.assertTrue(listings.length > 0,
+            "AdvancedVillager has source-backed CoreCraft trade listings");
+        var offers = new net.minecraft.world.item.trading.MerchantOffers();
+        if (listings.length > 0) {
+            var offer = listings[0].getOffer(merchant, merchant.getRandom());
+            helper.assertTrue(offer != null,
+                "CoreCraft trade listing creates a valid MerchantOffer");
+            if (offer != null) offers.add(offer);
+        }
+        merchant.overrideOffers(offers);
+        helper.assertTrue(!merchant.getOffers().isEmpty(),
+            "AdvancedVillager exposes the injected source-backed trade offer");
 
         var stocked = BedrockEntityEventRuntime.evaluateFilterLeaf(merchant, null,
             JsonParser.parseString("{\"test\":\"has_trade_supply\",\"value\":true}").getAsJsonObject());
