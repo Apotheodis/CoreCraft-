@@ -588,7 +588,7 @@ class BedrockEntityStateTests(unittest.TestCase):
             tests = (ROOT / loader / test_path).read_text(encoding="utf-8")
             runtimes.append(runtime)
             self.assertIn('if ("has_trade_supply".equals(test))', runtime)
-            self.assertIn("subject instanceof Merchant merchant", runtime)
+            self.assertIn("filterSubject instanceof Merchant merchant", runtime)
             self.assertIn("offer -> !offer.isOutOfStock()", runtime)
             self.assertIn("bedrockHasTradeSupplyReadsMerchantOfferAvailability", tests)
             self.assertIn("has_trade_supply becomes false when all merchant offers are out of stock", tests)
