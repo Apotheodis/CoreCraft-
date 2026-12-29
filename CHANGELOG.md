@@ -16,6 +16,7 @@
 - Bedrock `is_underwater` filters now distinguish full eye submersion from ordinary water contact on Forge and NeoForge.
 - Bedrock `has_tag` filters now read the selected entity's scoreboard tags, enabling all 69 source-pack biome-marker tag checks to detect tags written by `tag @s add` operations.
 - Bedrock `on_ground` filters now evaluate the selected entity's live ground state on both loaders, covering all 126 source-pack checks across villagers, quest NPCs, and other entities.
+- Bedrock `has_trade_supply` filters now inspect live Merchant offers and their out-of-stock state; non-merchant entities correctly report no trade supply, covering all 107 source-pack false checks.
 
 ### Fixed
 - Bedrock `is_leashed` filters now evaluate on both loaders. The predicate was readable by the boolean entity-state reader but missing from the boolean-filter classifier, so every `is_leashed` filter failed closed as unsupported; it now tracks the subject Mob's live leash state, with a GameTest covering unleashed and leashed states.
