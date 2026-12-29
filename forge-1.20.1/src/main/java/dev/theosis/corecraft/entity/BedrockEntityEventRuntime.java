@@ -30,6 +30,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.Merchant;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.Vec3;
@@ -43,6 +44,8 @@ public final class BedrockEntityEventRuntime {
     private static final int MAX_TRIGGER_DEPTH = 16;
     private static final Pattern SELF_TAG_COMMAND =
         Pattern.compile("tag[ ]+@s[ ]+(add|remove)[ ]+([A-Za-z0-9_:.-]+)");
+    private static final Pattern REPLACE_MAINHAND_COMMAND =
+        Pattern.compile("replaceitem[ ]+entity[ ]+@s[ ]+slot\\.weapon\\.mainhand[ ]+0[ ]+([A-Za-z0-9_:.\\-]+)");
 
     private BedrockEntityEventRuntime() {}
 
@@ -935,11 +938,42 @@ public final class BedrockEntityEventRuntime {
             counter.applied++;
             return;
         }
+        if (applyReplaceItemMainhandCommand(entity, command)) {
+            counter.applied++;
+            return;
+        }
         if (applyPlaySoundCommand(entity, command)) {
             counter.applied++;
             return;
         }
         counter.unsupported++;
+    }
+
+    /**
+     * Supports only Bedrock's self-targeted main-hand replacement form. This
+     * intentionally rejects selectors, other slots, slot indices and counts
+     * until their semantics have dedicated cross-loader tests.
+     */
+    private static boolean applyReplaceItemMainhandCommand(CoreCraftEntity entity, String command) {
+        Matcher matcher = REPLACE_MAINHAND_COMMAND.matcher(command == null ? "" : command.trim());
+        if (!matcher.matches()) return false;
+
+        String itemName = matcher.group(1);
+        if ("air".equals(itemName) || "minecraft:air".equals(itemName)) {
+            entity.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+            return true;
+        }
+
+        String identifier = itemName.startsWith("cc:")
+            ? "corecraft:" + itemName.substring("cc:".length())
+            : itemName.indexOf(':') >= 0 ? itemName : "minecraft:" + itemName;
+        ResourceLocation itemId = ResourceLocation.tryParse(identifier);
+        if (itemId == null || !BuiltInRegistries.ITEM.containsKey(itemId)) return false;
+
+        Item item = BuiltInRegistries.ITEM.get(itemId);
+        if (item == null || item == net.minecraft.world.item.Items.AIR) return false;
+        entity.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(item));
+        return true;
     }
 
     /**
