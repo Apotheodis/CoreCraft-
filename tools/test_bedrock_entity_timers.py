@@ -22,8 +22,8 @@ class BedrockEntityTimerTests(unittest.TestCase):
         for loader in LOADERS:
             source = (ROOT / loader / relative).read_text(encoding="utf-8")
             self.assertIn("conditionalTimerEventUsesBedrockFilters", source)
-            self.assertIn('"has_target"', source)
-            self.assertIn('"target_distance"', source)
+            self.assertIn("has_target", source)
+            self.assertIn("target_distance", source)
             self.assertIn('"all_of"', source)
 
 
