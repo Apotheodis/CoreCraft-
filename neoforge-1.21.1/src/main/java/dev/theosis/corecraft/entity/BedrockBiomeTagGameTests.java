@@ -911,6 +911,10 @@ public final class BedrockBiomeTagGameTests {
         helper.setBlock(4, 1, 1, net.minecraft.world.level.block.Blocks.LAVA);
         Entity waterEntity = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, new Vec3(1.5D, 1.0D, 1.5D));
         Entity lavaEntity = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE, new Vec3(4.5D, 1.0D, 1.5D));
+        helper.setBlock(7, 1, 1, net.minecraft.world.level.block.Blocks.WATER);
+        helper.setBlock(7, 2, 1, net.minecraft.world.level.block.Blocks.WATER);
+        Entity submergedEntity = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE,
+            new Vec3(7.5D, 1.0D, 1.5D));
         // Entity fluid-contact flags are refreshed during the first server tick after spawning.
         helper.runAtTickTime(1, () -> {
             var waterSelf = BedrockEntityEventRuntime.evaluateFilterLeaf(waterEntity, null, JsonParser.parseString("{\"test\":\"in_water\",\"value\":true}").getAsJsonObject());
@@ -924,10 +928,6 @@ public final class BedrockBiomeTagGameTests {
             var waterIsNotLava = BedrockEntityEventRuntime.evaluateFilterLeaf(waterEntity, null, JsonParser.parseString("{\"test\":\"in_lava\",\"value\":false}").getAsJsonObject());
             helper.assertTrue(waterIsNotLava.supported() && waterIsNotLava.matches(), "in_lava rejects an entity in water");
 
-            helper.setBlock(7, 1, 1, net.minecraft.world.level.block.Blocks.WATER);
-            helper.setBlock(7, 2, 1, net.minecraft.world.level.block.Blocks.WATER);
-            Entity submergedEntity = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE,
-                new Vec3(7.5D, 1.0D, 1.5D));
             var submerged = BedrockEntityEventRuntime.evaluateFilterLeaf(submergedEntity, null,
                 JsonParser.parseString("{\"test\":\"is_underwater\",\"value\":true}").getAsJsonObject());
             helper.assertTrue(submerged.supported() && submerged.matches(),
