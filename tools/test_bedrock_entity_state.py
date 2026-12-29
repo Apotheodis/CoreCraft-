@@ -113,7 +113,7 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn('getRootComponent(javaEntityId, "minecraft:type_family")', entity)
             self.assertIn('components.getAsJsonObject().get("minecraft:type_family")', entity)
             self.assertIn('if ("is_family".equals(test))', runtime)
-            self.assertIn('evaluateIsFamily(subjectCore.getBedrockFamilies(), filter.get("value"), operator)', runtime)
+            self.assertIn('evaluateIsFamily(getEntityFamilies(filterSubject), filter.get("value"), operator)', runtime)
 
     def test_boolean_entity_state_game_tests_cover_comparisons_and_type_mismatch(self):
         test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
