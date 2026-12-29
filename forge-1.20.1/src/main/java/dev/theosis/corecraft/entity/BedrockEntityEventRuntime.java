@@ -464,7 +464,9 @@ public final class BedrockEntityEventRuntime {
             case "is_sleeping" -> subject instanceof LivingEntity living ? living.isSleeping() : null;
             case "is_sneaking" -> subject.isShiftKeyDown();
             case "is_sprinting" -> subject.isSprinting();
-            case "is_tamed" -> subject instanceof TamableAnimal animal ? animal.isTame() : null;
+            case "is_tamed" -> subject instanceof TamableAnimal animal
+                ? animal.isTame()
+                : subject instanceof OwnableEntity ownable ? ownable.getOwnerUUID() != null : null;
             case "is_wet" -> subject.isInWaterOrRain();
             default -> null;
         };
