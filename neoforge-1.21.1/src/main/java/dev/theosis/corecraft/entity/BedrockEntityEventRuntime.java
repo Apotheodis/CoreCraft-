@@ -23,12 +23,18 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.world.entity.FlyingMob;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.animal.Animal;
+import net.minecraft.world.entity.animal.WaterAnimal;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.Merchant;
@@ -185,7 +191,7 @@ public final class BedrockEntityEventRuntime {
      * Bedrock filter arrays are conjunctive. Filter groups may recursively
      * combine all_of, any_of and none_of clauses. Unknown predicates fail closed.
      */
-    private static FilterResult evaluateFilters(Entity entity, Entity other, JsonElement filters) {
+    static FilterResult evaluateFilters(Entity entity, Entity other, JsonElement filters) {
         if (filters == null || filters.isJsonNull()) return new FilterResult(false, false);
         if (filters.isJsonArray()) {
             return evaluateFilterGroup(entity, other, filters.getAsJsonArray(), "all_of");
@@ -361,8 +367,8 @@ public final class BedrockEntityEventRuntime {
         }
 
         if ("is_family".equals(test)) {
-            if (filter.has("domain") || subjectCore == null) return new FilterResult(false, false);
-            return evaluateIsFamily(subjectCore.getBedrockFamilies(), filter.get("value"), operator);
+            if (filter.has("domain")) return new FilterResult(false, false);
+            return evaluateIsFamily(getEntityFamilies(filterSubject), filter.get("value"), operator);
         }
 
         if ("is_snow_covered".equals(test)) {
@@ -533,6 +539,40 @@ public final class BedrockEntityEventRuntime {
     static FilterResult evaluateHasComponent(Set<String> activeComponents,
                                                 JsonElement expectedValue, String operator) {
         return evaluateHasComponentGroup(activeComponents, expectedValue, operator);
+    }
+
+    /**
+     * Supplies conservative Java-side family aliases when a Bedrock filter's
+     * subject is a vanilla entity rather than a CoreCraftEntity. The registry
+     * path is always included; broad families are added only from Java types.
+     */
+    private static Set<String> getEntityFamilies(Entity entity) {
+        if (entity instanceof CoreCraftEntity coreCraftEntity) {
+            return coreCraftEntity.getBedrockFamilies();
+        }
+        java.util.Set<String> families = new java.util.LinkedHashSet<>();
+        ResourceLocation entityId = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
+        if (entityId != null) {
+            families.add(entityId.getPath());
+            families.add(entityId.toString());
+        }
+        if (entity instanceof Mob) families.add("mob");
+        if (entity instanceof Player) families.add("player");
+        if (entity instanceof Villager) families.add("villager");
+        if (entity instanceof Animal) {
+            families.add("animal");
+            families.add("passive");
+        }
+        if (entity instanceof Monster) {
+            families.add("monster");
+            families.add("hostile");
+        }
+        if (entity instanceof FlyingMob) families.add("flying");
+        if (entity instanceof WaterAnimal) {
+            families.add("water");
+            families.add("aquatic");
+        }
+        return families;
     }
 
     static FilterResult evaluateIsFamily(Set<String> activeFamilies,
