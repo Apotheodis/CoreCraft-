@@ -135,16 +135,6 @@ jobs:
             -Dforge.enabledGameTestNamespaces=corecraft
             -DMcRuntimeGameTest=true
             -DMcRuntimeGameTestMinExpectedGameTests=7"
-      - name: Verify NeoForge GameTest completion
-        if: always()
-        run: |
-          LOG="run/logs/latest.log"
-          test -s "$LOG"
-          grep -F "All game tests passed, Successfully finished." "$LOG"
-          if grep -Eiq "GameTest.*(failed|failure)|\[FAIL\]" "$LOG"; then
-            echo "NeoForge GameTest log contains a failure marker."
-            exit 1
-          fi
 
   neoforge-build:
     name: NeoForge 1.21.1 build and self-tests
@@ -209,3 +199,13 @@ jobs:
             -Dneoforge.enabledGameTestNamespaces=corecraft
             -DMcRuntimeGameTest=true
             -DMcRuntimeGameTestMinExpectedGameTests=7"
+      - name: Verify NeoForge GameTest completion
+        if: always()
+        run: |
+          LOG="run/logs/latest.log"
+          test -s "$LOG"
+          grep -F "All game tests passed, Successfully finished." "$LOG"
+          if grep -Eiq "GameTest.*(failed|failure)|\[FAIL\]" "$LOG"; then
+            echo "NeoForge GameTest log contains a failure marker."
+            exit 1
+          fi
