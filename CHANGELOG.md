@@ -3,6 +3,9 @@
 ## [Unreleased]
 
 ### Added
+- Bedrock `is_underwater` filters now evaluate full eye submersion independently of ordinary water contact on Forge and NeoForge.
+
+### Added
 - Bedrock `playsound` now supports source-pack `@a` and `@a[r=15]` recipients, compact `~~~` and standard relative coordinates, and documented volume/pitch/minimum-volume ranges. It sends targeted server sound packets, including cross-dimension `@a` broadcasts and dimension-local radius selection.
 - Bedrock `is_skin_id` and `is_mark_variant` filters now read root and active component-group values, including implicit zero defaults, for selected CoreCraft entities.
 - Dedicated `AdvancedVillager` entities now expose the same Bedrock variant contract as generic entities, and persist active component groups so `is_skin_id`, `is_mark_variant`, and `is_variant` can inspect actual villager state.
