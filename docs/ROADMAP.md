@@ -42,6 +42,8 @@
 
 ## In progress
 
+- Bedrock timer `time_down_event.filters` now reuses the shared event-filter evaluator on generic CoreCraft entities, preserving nested `all_of` / `any_of` / `none_of` semantics and fail-closed handling for unsupported predicates. This closes the remaining conditional timer gap for generic runtime entities; dedicated soldier timer logic remains owned by its specialized classes.
+
 - Generic `CoreCraftEntity` now runs audited unfiltered Bedrock `minecraft:timer` components on Forge and NeoForge, including root/group scopes, numeric and random-range durations, looping, self-targeted events, timer cancellation when a group is removed, and NBT persistence. The 21 source timers with filters remain explicitly deferred until filter execution is integrated; the source audit found 215 unfiltered timers.
 
 

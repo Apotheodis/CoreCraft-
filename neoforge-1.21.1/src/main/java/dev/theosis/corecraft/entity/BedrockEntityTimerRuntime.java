@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.Map;
 
 /**
- * Executes the audited, self-targeted and unfiltered Bedrock minecraft:timer
+ * Executes the audited, self-targeted Bedrock minecraft:timer
  * subset for generic CoreCraftEntity instances. Timers are scoped to the root
  * entity or to one active component group and are persisted by the entity.
  */
@@ -14,7 +14,8 @@ final class BedrockEntityTimerRuntime {
     static final String ROOT_SCOPE = "@root";
     private static final int MAX_TIMER_TICKS = 20 * 60 * 60 * 24 * 7;
 
-    private record TimerDefinition(int durationTicks, boolean looping, String eventName) {}
+    private record TimerDefinition(int durationTicks, boolean looping, String eventName,
+                                   JsonElement filters) {}
 
     private BedrockEntityTimerRuntime() {}
 
@@ -46,7 +47,7 @@ final class BedrockEntityTimerRuntime {
                 // active group scanner cannot accidentally restart it next tick.
                 timers.put(scope, 0);
             }
-            entity.triggerBedrockEvent(definition.eventName());
+            dispatchTimerEvent(entity, definition.eventName(), definition.filters());
         }
     }
 
@@ -92,10 +93,28 @@ final class BedrockEntityTimerRuntime {
         return parseDefinition(entity, component);
     }
 
+    static void dispatchTimerEvent(CoreCraftEntity entity, String eventName, JsonElement filters) {
+        if (filters == null) {
+            entity.triggerBedrockEvent(eventName);
+            return;
+        }
+
+        // Reuse the event runtime's established filter evaluator. Wrapping the
+        // trigger in a raw filtered action preserves Bedrock all_of/any_of/
+        // none_of semantics and keeps unknown predicates fail-closed.
+        JsonObject action = new JsonObject();
+        action.add("filters", filters.deepCopy());
+        JsonObject trigger = new JsonObject();
+        trigger.addProperty("event", eventName);
+        trigger.addProperty("target", "self");
+        action.add("trigger", trigger);
+        BedrockEntityEventRuntime.execute(entity, action);
+    }
+
     private static void start(CoreCraftEntity entity, String scope, JsonElement component) {
         TimerDefinition definition = parseDefinition(entity, component);
         // Zero is a persisted "examined but inactive" marker. It prevents
-        // unsupported conditional timers and completed one-shots from being
+        // malformed timers and completed one-shots from being
         // reparsed/restarted on every entity tick.
         entity.getBedrockTimerState().put(scope,
             definition == null ? 0 : definition.durationTicks());
@@ -104,10 +123,6 @@ final class BedrockEntityTimerRuntime {
     private static TimerDefinition parseDefinition(CoreCraftEntity entity, JsonElement component) {
         if (component == null || !component.isJsonObject()) return null;
         JsonObject timer = component.getAsJsonObject();
-
-        // Conditional timers are deliberately deferred until the timer adapter
-        // can evaluate their filters using the same semantics as event actions.
-        if (timer.has("filters")) return null;
 
         JsonElement time = timer.get("time");
         double seconds;
@@ -138,6 +153,7 @@ final class BedrockEntityTimerRuntime {
 
         JsonElement event = timer.get("time_down_event");
         String eventName;
+        JsonElement filters = null;
         if (event != null && event.isJsonPrimitive()
             && event.getAsJsonPrimitive().isString()) {
             eventName = event.getAsString();
@@ -150,9 +166,10 @@ final class BedrockEntityTimerRuntime {
             if (target != null && (!target.isJsonPrimitive()
                 || !target.getAsJsonPrimitive().isString()
                 || !"self".equals(target.getAsString()))) return null;
-            if (eventObject.has("filters")) return null;
+            filters = eventObject.get("filters") == null
+                ? null : eventObject.get("filters").deepCopy();
             for (String key : eventObject.keySet()) {
-                if (!"event".equals(key) && !"target".equals(key)) return null;
+                if (!"event".equals(key) && !"target".equals(key) && !"filters".equals(key)) return null;
             }
             eventName = name.getAsString();
         } else {
@@ -163,7 +180,7 @@ final class BedrockEntityTimerRuntime {
             || BedrockEntityEventRegistry.getEventAction(entity.getBedrockEntityId(), eventName) == null) {
             return null;
         }
-        return new TimerDefinition(ticks, looping, eventName);
+        return new TimerDefinition(ticks, looping, eventName, filters);
     }
 
     private static boolean isFiniteNumber(JsonElement element) {
