@@ -579,6 +579,20 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertNotIn("makeMockServerPlayerInLevel", tests)
         self.assertEqual(runtimes[0], runtimes[1])
 
+    def test_has_tag_filter_reads_entity_scoreboard_tags(self):
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        runtimes = []
+        for loader in LOADERS:
+            runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            tests = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            runtimes.append(runtime)
+            self.assertIn('"has_tag".equals(test)', runtime)
+            self.assertIn("evaluateHasComponentGroup(filterSubject.getTags(), filter.get(\"value\"), operator)", runtime)
+            self.assertIn("has_tag equality detects a tag written to the entity scoreboard tags", tests)
+            self.assertIn("has_tag reads tags from an explicitly supplied other subject", tests)
+        self.assertEqual(runtimes[0], runtimes[1])
+
     def test_is_underwater_filter_uses_full_submersion_state(self):
         runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
         test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
