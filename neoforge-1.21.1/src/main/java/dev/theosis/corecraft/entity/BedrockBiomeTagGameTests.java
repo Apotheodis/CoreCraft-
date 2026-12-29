@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -721,4 +722,84 @@ public final class BedrockBiomeTagGameTests {
             helper.succeed();
         });
     }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockIsOwnerMatchesTheCallingEntityOwner(GameTestHelper helper) {
+        var owner = helper.makeMockServerPlayerInLevel();
+        var stranger = helper.makeMockServerPlayerInLevel();
+
+        ResourceLocation owlId = ResourceLocation.tryParse("corecraft:owl");
+        helper.assertTrue(owlId != null && BuiltInRegistries.ENTITY_TYPE.containsKey(owlId),
+            "source owl entity type is registered");
+        Entity owlEntity = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(owlId),
+            new Vec3(1.5D, 1.0D, 1.5D));
+        helper.assertTrue(owlEntity instanceof CoreCraftEntity,
+            "owl uses the generic CoreCraft entity runtime");
+        CoreCraftEntity owl = (CoreCraftEntity) owlEntity;
+        owl.setBedrockOwnerUUID(owner.getUUID());
+
+        var ownerMatches = BedrockEntityEventRuntime.evaluateFilterLeaf(owl, owner,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_owner\",\"value\":true}").getAsJsonObject());
+        helper.assertTrue(ownerMatches.supported() && ownerMatches.matches(),
+            "is_owner matches the owner of the calling entity");
+        var defaultOwnerMatches = BedrockEntityEventRuntime.evaluateFilterLeaf(owl, owner,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_owner\"}").getAsJsonObject());
+        helper.assertTrue(defaultOwnerMatches.supported() && defaultOwnerMatches.matches(),
+            "is_owner defaults value to true");
+        var strangerDoesNotMatch = BedrockEntityEventRuntime.evaluateFilterLeaf(owl, stranger,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_owner\",\"value\":true,\"operator\":\"==\" }").getAsJsonObject());
+        helper.assertTrue(strangerDoesNotMatch.supported() && !strangerDoesNotMatch.matches(),
+            "is_owner rejects a player who is not the caller's owner");
+        var inverseMatches = BedrockEntityEventRuntime.evaluateFilterLeaf(owl, stranger,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_owner\",\"value\":true,\"operator\":\"!=\" }").getAsJsonObject());
+        helper.assertTrue(inverseMatches.supported() && inverseMatches.matches(),
+            "is_owner supports the inequality operator");
+
+        CompoundTag savedOwl = new CompoundTag();
+        owl.addAdditionalSaveData(savedOwl);
+        CoreCraftEntity restoredOwl = new CoreCraftEntity(owl.getType(), helper.getLevel());
+        restoredOwl.readAdditionalSaveData(savedOwl);
+        var restoredOwnerMatches = BedrockEntityEventRuntime.evaluateFilterLeaf(restoredOwl, owner,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_owner\",\"value\":true}").getAsJsonObject());
+        helper.assertTrue(restoredOwnerMatches.supported() && restoredOwnerMatches.matches(),
+            "CoreCraft owner UUID survives NBT save and restore");
+
+        ResourceLocation spiritId = ResourceLocation.tryParse("corecraft:end_spirit");
+        helper.assertTrue(spiritId != null && BuiltInRegistries.ENTITY_TYPE.containsKey(spiritId),
+            "source spirit entity type is registered");
+        Entity spiritEntity = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(spiritId),
+            new Vec3(4.5D, 1.0D, 1.5D));
+        helper.assertTrue(spiritEntity instanceof SpiritMob,
+            "spirit variants use the dedicated SpiritMob runtime");
+        SpiritMob spirit = (SpiritMob) spiritEntity;
+        spirit.setBedrockOwnerUUID(owner.getUUID());
+        var spiritOwnerMatches = BedrockEntityEventRuntime.evaluateFilterLeaf(spirit, owner,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_owner\",\"value\":true}").getAsJsonObject());
+        helper.assertTrue(spiritOwnerMatches.supported() && spiritOwnerMatches.matches(),
+            "is_owner resolves owners on dedicated spirit entities");
+        CompoundTag savedSpirit = new CompoundTag();
+        spirit.addAdditionalSaveData(savedSpirit);
+        SpiritMob restoredSpirit = new SpiritMob(spirit.getType(), helper.getLevel());
+        restoredSpirit.readAdditionalSaveData(savedSpirit);
+        var restoredSpiritOwner = BedrockEntityEventRuntime.evaluateFilterLeaf(restoredSpirit, owner,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_owner\",\"value\":true}").getAsJsonObject());
+        helper.assertTrue(restoredSpiritOwner.supported() && restoredSpiritOwner.matches(),
+            "SpiritMob owner UUID survives NBT save and restore");
+
+        Entity nonOwnable = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE,
+            new Vec3(7.5D, 1.0D, 1.5D));
+        var unsupportedCaller = BedrockEntityEventRuntime.evaluateFilterLeaf(nonOwnable, owner,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_owner\",\"value\":true}").getAsJsonObject());
+        helper.assertTrue(!unsupportedCaller.supported() && !unsupportedCaller.matches(),
+            "is_owner fails closed when the calling entity has no owner contract");
+
+        CoreCraftEntity untamedOwl = new CoreCraftEntity(owl.getType(), helper.getLevel());
+        var noOwnerFalse = BedrockEntityEventRuntime.evaluateFilterLeaf(untamedOwl, owner,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_owner\",\"value\":false}").getAsJsonObject());
+        helper.assertTrue(noOwnerFalse.supported() && noOwnerFalse.matches(),
+            "is_owner false matches an ownable entity with no assigned owner");
+        helper.succeed();
+    }
+
 }
