@@ -1,6 +1,7 @@
 package dev.theosis.corecraft.entity;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import com.google.gson.JsonElement;
@@ -49,6 +50,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     private final Set<String> bedrockComponentGroups = new LinkedHashSet<>();
     private final CompoundTag bedrockProperties = new CompoundTag();
     private final Map<String, Integer> bedrockTimerState = new java.util.LinkedHashMap<>();
+    private final Set<Class<?>> bedrockGoalTypes = new LinkedHashSet<>();
     private boolean bedrockRootTimerInitialized;
     private UUID bedrockOwnerUUID;
 
@@ -80,6 +82,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     public CoreCraftEntity(EntityType<? extends CoreCraftEntity> type, Level level) {
         super(type, level);
         initializeBedrockPropertyDefaults();
+        rebuildBedrockGoals();
     }
 
     @Override
@@ -262,6 +265,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         if (changed) {
             BedrockEntityTimerRuntime.onGroupAdded(this, key);
             refreshBedrockComponentAttributes();
+            rebuildBedrockGoals();
         }
         return changed;
     }
@@ -552,7 +556,163 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             this.bedrockProperties.merge(tag.getCompound(BEDROCK_PROPERTIES_TAG).copy());
         }
         refreshBedrockComponentAttributes();
+        rebuildBedrockGoals();
         BedrockEntityTimerRuntime.restoreActiveTimers(this);
+    }
+
+    /**
+     * Rebuilds the safe generic AI subset from root components and active groups.
+     * Group values override root values; unsupported behavior components are
+     * deliberately left to later dedicated adapters.
+     */
+    private void rebuildBedrockGoals() {
+        this.goalSelector.removeAllGoals(goal -> true);
+        this.targetSelector.removeAllGoals(goal -> true);
+        this.bedrockGoalTypes.clear();
+
+        String entityId = getBedrockEntityId();
+        Map<String, JsonElement> behaviors = new java.util.LinkedHashMap<>();
+        for (String componentId : BedrockEntityEventRegistry.getRootComponentKeys(entityId)) {
+            if (componentId.startsWith("minecraft:behavior.")) {
+                JsonElement component = BedrockEntityEventRegistry.getRootComponent(entityId, componentId);
+                if (component != null) behaviors.put(componentId, component);
+            }
+        }
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
+            if (group == null || !group.isJsonObject()) continue;
+            for (Map.Entry<String, JsonElement> entry : group.getAsJsonObject().entrySet()) {
+                if (entry.getKey().startsWith("minecraft:behavior.")) {
+                    behaviors.put(entry.getKey(), entry.getValue());
+                }
+            }
+        }
+
+        for (Map.Entry<String, JsonElement> entry : behaviors.entrySet()) {
+            if (!entry.getValue().isJsonObject()) continue;
+            String behavior = entry.getKey();
+            JsonObject options = entry.getValue().getAsJsonObject();
+            int fallbackPriority = switch (behavior) {
+                case "minecraft:behavior.float" -> 0;
+                case "minecraft:behavior.hurt_by_target" -> 1;
+                case "minecraft:behavior.panic" -> 2;
+                case "minecraft:behavior.melee_attack" -> 3;
+                case "minecraft:behavior.tempt" -> 4;
+                case "minecraft:behavior.random_stroll" -> 5;
+                case "minecraft:behavior.look_at_player" -> 6;
+                case "minecraft:behavior.random_look_around" -> 7;
+                default -> 5;
+            };
+            Integer priority = readBedrockGoalPriority(options.get("priority"), fallbackPriority);
+            if (priority == null) continue;
+
+            switch (behavior) {
+                case "minecraft:behavior.float" ->
+                    addBedrockGoal(priority, new FloatGoal(this), false);
+                case "minecraft:behavior.look_at_player" -> {
+                    double distance = readGoalNumber(options, "look_distance",
+                        readGoalNumber(options, "target_distance", 8.0D));
+                    double probability = readGoalNumber(options, "probability", 0.02D);
+                    if (distance > 0.0D && distance <= 128.0D
+                        && probability >= 0.0D && probability <= 1.0D) {
+                        addBedrockGoal(priority, new LookAtPlayerGoal(
+                            this, Player.class, (float) distance, (float) probability), false);
+                    }
+                }
+                case "minecraft:behavior.random_look_around" ->
+                    addBedrockGoal(priority, new RandomLookAroundGoal(this), false);
+                case "minecraft:behavior.random_stroll" -> {
+                    double speed = readGoalNumber(options, "speed_multiplier", 1.0D);
+                    if (speed > 0.0D && speed <= 16.0D) {
+                        addBedrockGoal(priority, new WaterAvoidingRandomStrollGoal(this, speed), false);
+                    }
+                }
+                case "minecraft:behavior.panic" -> {
+                    double speed = readGoalNumber(options, "speed_multiplier", 1.0D);
+                    if (speed > 0.0D && speed <= 16.0D) {
+                        addBedrockGoal(priority, new net.minecraft.world.entity.ai.goal.PanicGoal(this, speed), false);
+                    }
+                }
+                case "minecraft:behavior.hurt_by_target" -> {
+                    // Entity-type filter lists are not approximated: a broad
+                    // retaliation goal would attack entities Bedrock excludes.
+                    if (!options.has("entity_types")) {
+                        addBedrockGoal(priority,
+                            new net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal(this), true);
+                    }
+                }
+                case "minecraft:behavior.melee_attack" -> {
+                    double speed = readGoalNumber(options, "speed_multiplier", 1.0D);
+                    if (speed > 0.0D && speed <= 16.0D) {
+                        addBedrockGoal(priority, new net.minecraft.world.entity.ai.goal.MeleeAttackGoal(
+                            this, speed, true), false);
+                    }
+                }
+                case "minecraft:behavior.tempt" -> {
+                    JsonElement itemValues = options.get("items");
+                    if (itemValues == null || !itemValues.isJsonArray() || itemValues.getAsJsonArray().isEmpty()) {
+                        continue;
+                    }
+                    List<net.minecraft.world.item.Item> items = new java.util.ArrayList<>();
+                    boolean valid = true;
+                    for (JsonElement itemValue : itemValues.getAsJsonArray()) {
+                        if (!itemValue.isJsonPrimitive() || !itemValue.getAsJsonPrimitive().isString()) {
+                            valid = false;
+                            break;
+                        }
+                        String id = itemValue.getAsString();
+                        if (id.startsWith("cc:")) id = "corecraft:" + id.substring(3);
+                        else if (!id.contains(":")) id = "minecraft:" + id;
+                        ResourceLocation itemId = ResourceLocation.tryParse(id);
+                        if (itemId == null || !BuiltInRegistries.ITEM.containsKey(itemId)) {
+                            valid = false;
+                            break;
+                        }
+                        items.add(BuiltInRegistries.ITEM.get(itemId));
+                    }
+                    double speed = readGoalNumber(options, "speed_multiplier", 1.0D);
+                    if (valid && !items.isEmpty() && speed > 0.0D && speed <= 16.0D) {
+                        boolean canScare = !options.has("can_get_scared")
+                            || !options.get("can_get_scared").isJsonPrimitive()
+                            || !options.get("can_get_scared").getAsJsonPrimitive().isBoolean()
+                            || options.get("can_get_scared").getAsBoolean();
+                        addBedrockGoal(priority, new net.minecraft.world.entity.ai.goal.TemptGoal(
+                            this, speed,
+                            net.minecraft.world.item.crafting.Ingredient.of(items.toArray(new net.minecraft.world.item.Item[0])),
+                            canScare), false);
+                    }
+                }
+                default -> {
+                    // Behavior is preserved in source data but not guessed here.
+                }
+            }
+        }
+    }
+
+    private void addBedrockGoal(int priority, net.minecraft.world.entity.ai.goal.Goal goal,
+                                boolean targetGoal) {
+        if (targetGoal) this.targetSelector.addGoal(priority, goal);
+        else this.goalSelector.addGoal(priority, goal);
+        this.bedrockGoalTypes.add(goal.getClass());
+    }
+
+    private static Integer readBedrockGoalPriority(JsonElement value, int fallback) {
+        if (value == null) return fallback;
+        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) return null;
+        double number = value.getAsDouble();
+        if (!Double.isFinite(number) || number != Math.rint(number) || number < 0.0D || number > 100.0D) {
+            return null;
+        }
+        return (int) number;
+    }
+
+    private static double readGoalNumber(JsonObject options, String key, double fallback) {
+        Double value = readFiniteNumber(options.get(key));
+        return value == null ? fallback : value;
+    }
+
+    final boolean hasBedrockGoal(Class<?> goalClass) {
+        return this.bedrockGoalTypes.contains(goalClass);
     }
 
     /**
