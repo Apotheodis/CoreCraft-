@@ -302,6 +302,14 @@ public final class BedrockEntityEventRuntime {
             return evaluateIsVariant(subjectCore.getBedrockVariant(), filter.get("value"), operator);
         }
 
+        if ("is_skin_id".equals(test) || "is_mark_variant".equals(test)) {
+            if (filter.has("domain") || subjectCore == null) return new FilterResult(false, false);
+            Integer actual = "is_skin_id".equals(test)
+                ? subjectCore.getBedrockSkinId()
+                : subjectCore.getBedrockMarkVariant();
+            return evaluateIsVariant(actual, filter.get("value"), operator);
+        }
+
         if ("has_component".equals(test)) {
             if (filter.has("domain")) return new FilterResult(false, false);
             if (subjectCore == null) return new FilterResult(false, false);
