@@ -7,6 +7,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
+import dev.theosis.corecraft.registry.EntityRegistry;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
@@ -288,6 +289,55 @@ public final class BedrockBiomeTagGameTests {
                 "is_on_ground remains supported as the existing Java-facing alias");
             helper.succeed();
         });
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockHasTradeSupplyReadsMerchantOfferAvailability(GameTestHelper helper) {
+        var ordinaryMob = helper.spawn(net.minecraft.world.entity.EntityType.COW,
+            new Vec3(1.5D, 1.0D, 1.5D));
+        var nonMerchantFalse = BedrockEntityEventRuntime.evaluateFilterLeaf(ordinaryMob, null,
+            JsonParser.parseString("{\"test\":\"has_trade_supply\",\"value\":false}").getAsJsonObject());
+        helper.assertTrue(nonMerchantFalse.supported() && nonMerchantFalse.matches(),
+            "has_trade_supply is false for entities that do not implement Merchant");
+
+        var nonMerchantDefault = BedrockEntityEventRuntime.evaluateFilterLeaf(ordinaryMob, null,
+            JsonParser.parseString("{\"test\":\"has_trade_supply\"}").getAsJsonObject());
+        helper.assertTrue(nonMerchantDefault.supported() && !nonMerchantDefault.matches(),
+            "has_trade_supply defaults to true and rejects a non-merchant");
+
+        var merchant = helper.spawn(EntityRegistry.ADVANCED_ARCTIC_VILLAGER.get(),
+            new Vec3(5.5D, 1.0D, 1.5D));
+        var offers = merchant.getOffers();
+        helper.assertTrue(!offers.isEmpty(),
+            "AdvancedVillager exposes its source-backed trade offers");
+
+        var stocked = BedrockEntityEventRuntime.evaluateFilterLeaf(merchant, null,
+            JsonParser.parseString("{\"test\":\"has_trade_supply\",\"value\":true}").getAsJsonObject());
+        helper.assertTrue(stocked.supported() && stocked.matches(),
+            "has_trade_supply detects an in-stock AdvancedVillager offer");
+
+        var otherStocked = BedrockEntityEventRuntime.evaluateFilterLeaf(ordinaryMob, merchant,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"has_trade_supply\",\"value\":true}").getAsJsonObject());
+        helper.assertTrue(otherStocked.supported() && otherStocked.matches(),
+            "has_trade_supply evaluates the supplied other merchant");
+
+        offers.forEach(net.minecraft.world.item.trading.MerchantOffer::setToOutOfStock);
+        var depleted = BedrockEntityEventRuntime.evaluateFilterLeaf(merchant, null,
+            JsonParser.parseString("{\"test\":\"has_trade_supply\",\"value\":true}").getAsJsonObject());
+        helper.assertTrue(depleted.supported() && !depleted.matches(),
+            "has_trade_supply becomes false when all merchant offers are out of stock");
+
+        var depletedFalse = BedrockEntityEventRuntime.evaluateFilterLeaf(merchant, null,
+            JsonParser.parseString("{\"test\":\"has_trade_supply\",\"value\":false}").getAsJsonObject());
+        helper.assertTrue(depletedFalse.supported() && depletedFalse.matches(),
+            "has_trade_supply false matches a merchant with no remaining trade supply");
+
+        var invalidDomain = BedrockEntityEventRuntime.evaluateFilterLeaf(merchant, null,
+            JsonParser.parseString("{\"test\":\"has_trade_supply\",\"domain\":\"hand\",\"value\":false}").getAsJsonObject());
+        helper.assertTrue(!invalidDomain.supported() && !invalidDomain.matches(),
+            "has_trade_supply rejects unsupported domain fields");
+        helper.succeed();
     }
 
     @PrefixGameTestTemplate(false)
