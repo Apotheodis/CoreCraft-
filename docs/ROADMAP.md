@@ -53,6 +53,7 @@
 
 - Bedrock fluid-state filters `in_water` and `in_lava` now map to the selected entity's live fluid contact; omitted `in_lava` values default to true.
 - Bedrock `has_tag` now evaluates source `tag @s add/remove` state against the selected entity's scoreboard tags, covering all 69 source-pack biome-marker tag filters.
+- Bedrock `has_trade_supply` now reads the selected Merchant's available offers and defaults its expected value to true; non-merchants and exhausted merchants report false, covering 107 source-pack NPC checks.
 
 - Bedrock `is_skin_id` and `is_mark_variant` filters now resolve integer values from root components and active component groups, preserving the implicit zero default.
 - Advanced villagers now share the Bedrock variant-subject contract and persist component-group membership, enabling source-backed skin and biome variant filters on their real entity classes.
