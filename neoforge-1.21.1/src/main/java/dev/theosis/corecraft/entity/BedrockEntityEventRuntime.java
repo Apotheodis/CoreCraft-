@@ -272,7 +272,12 @@ public final class BedrockEntityEventRuntime {
 
         if (isBooleanEntityStateFilter(test)) {
             if (filter.has("domain")) return new FilterResult(false, false);
-            return evaluateBooleanFilter(readBooleanEntityState(test, filterSubject), filter.get("value"), operator);
+            JsonElement expectedState = filter.get("value");
+            // Bedrock's in_lava predicate defaults to true when value is omitted.
+            if (expectedState == null && "in_lava".equals(test)) {
+                expectedState = new JsonPrimitive(true);
+            }
+            return evaluateBooleanFilter(readBooleanEntityState(test, filterSubject), expectedState, operator);
         }
 
         if ("has_target".equals(test)) {
@@ -424,7 +429,7 @@ public final class BedrockEntityEventRuntime {
 
     private static boolean isBooleanEntityStateFilter(String test) {
         return switch (test) {
-            case "is_alive", "is_baby", "is_daytime", "is_in_water", "is_leashed",
+            case "in_lava", "in_water", "is_alive", "is_baby", "is_daytime", "is_in_water",
                  "is_moving", "is_on_ground", "is_riding", "is_sleeping",
                  "is_sneaking", "is_sprinting", "is_tamed", "is_wet" -> true;
             default -> false;
@@ -436,7 +441,8 @@ public final class BedrockEntityEventRuntime {
             case "is_alive" -> subject.isAlive();
             case "is_baby" -> subject instanceof AgeableMob ageable ? ageable.isBaby() : null;
             case "is_daytime" -> subject.level().isDay();
-            case "is_in_water" -> subject.isInWater();
+            case "in_lava" -> subject.isInLava();
+            case "in_water", "is_in_water" -> subject.isInWater();
             case "is_leashed" -> subject instanceof Mob mob ? mob.isLeashed() : null;
             case "is_moving" -> subject.getDeltaMovement().lengthSqr() > 1.0E-6D;
             case "is_on_ground" -> subject.onGround();
