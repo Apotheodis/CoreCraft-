@@ -250,6 +250,7 @@ public final class BedrockEntityEventRuntime {
         };
         if (filterSubject == null) return new FilterResult(false, false);
         CoreCraftEntity subjectCore = filterSubject instanceof CoreCraftEntity core ? core : null;
+        BedrockVariantSubject subjectVariant = filterSubject instanceof BedrockVariantSubject variant ? variant : null;
         Mob subjectMob = filterSubject instanceof Mob mob ? mob : null;
         LivingEntity subjectLiving = filterSubject instanceof LivingEntity living ? living : null;
 
@@ -303,15 +304,15 @@ public final class BedrockEntityEventRuntime {
 
         if ("is_variant".equals(test)) {
             if (filter.has("domain")) return new FilterResult(false, false);
-            if (subjectCore == null) return new FilterResult(false, false);
-            return evaluateIsVariant(subjectCore.getBedrockVariant(), filter.get("value"), operator);
+            if (subjectVariant == null) return new FilterResult(false, false);
+            return evaluateIsVariant(subjectVariant.getBedrockVariant(), filter.get("value"), operator);
         }
 
         if ("is_skin_id".equals(test) || "is_mark_variant".equals(test)) {
-            if (filter.has("domain") || subjectCore == null) return new FilterResult(false, false);
+            if (filter.has("domain") || subjectVariant == null) return new FilterResult(false, false);
             Integer actual = "is_skin_id".equals(test)
-                ? subjectCore.getBedrockSkinId()
-                : subjectCore.getBedrockMarkVariant();
+                ? subjectVariant.getBedrockSkinId()
+                : subjectVariant.getBedrockMarkVariant();
             return evaluateIsVariant(actual, filter.get("value"), operator);
         }
 
