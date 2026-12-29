@@ -424,5 +424,21 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn("has_target fails closed for subjects that are not Mobs", tests)
         self.assertEqual(runtimes[0], runtimes[1])
 
+
+    def test_fluid_state_filters_cover_water_lava_and_other_subjects(self):
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        for loader in LOADERS:
+            runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            tests = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            self.assertIn('"in_lava"', runtime)
+            self.assertIn('"in_water"', runtime)
+            self.assertIn("subject.isInLava()", runtime)
+            self.assertIn("subject.isInWater()", runtime)
+            self.assertIn("bedrockFluidStateFiltersEvaluateWaterAndLava", tests)
+            self.assertIn("in_lava defaults to true when its value is omitted", tests)
+            self.assertIn("in_water evaluates the supplied other entity", tests)
+
+
 if __name__ == "__main__":
     unittest.main()
