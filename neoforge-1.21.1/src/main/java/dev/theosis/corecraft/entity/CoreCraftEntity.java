@@ -55,6 +55,8 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     private final CompoundTag bedrockProperties = new CompoundTag();
     private final Map<String, Integer> bedrockTimerState = new java.util.LinkedHashMap<>();
     private final Set<Class<?>> bedrockGoalTypes = new LinkedHashSet<>();
+    private final Set<net.minecraft.world.entity.ai.goal.Goal> bedrockGoals = new LinkedHashSet<>();
+    private final Set<net.minecraft.world.entity.ai.goal.Goal> bedrockTargetGoals = new LinkedHashSet<>();
     private boolean bedrockRootTimerInitialized;
     private UUID bedrockOwnerUUID;
 
@@ -570,8 +572,10 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
      * deliberately left to later dedicated adapters.
      */
     private void rebuildBedrockGoals() {
-        this.goalSelector.removeAllGoals(goal -> true);
-        this.targetSelector.removeAllGoals(goal -> true);
+        this.goalSelector.removeAllGoals(this.bedrockGoals::contains);
+        this.targetSelector.removeAllGoals(this.bedrockTargetGoals::contains);
+        this.bedrockGoals.clear();
+        this.bedrockTargetGoals.clear();
         this.bedrockGoalTypes.clear();
 
         String entityId = getBedrockEntityId();
@@ -751,8 +755,13 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
     private void addBedrockGoal(int priority, net.minecraft.world.entity.ai.goal.Goal goal,
                                 boolean targetGoal) {
-        if (targetGoal) this.targetSelector.addGoal(priority, goal);
-        else this.goalSelector.addGoal(priority, goal);
+        if (targetGoal) {
+            this.targetSelector.addGoal(priority, goal);
+            this.bedrockTargetGoals.add(goal);
+        } else {
+            this.goalSelector.addGoal(priority, goal);
+            this.bedrockGoals.add(goal);
+        }
         this.bedrockGoalTypes.add(goal.getClass());
     }
 
