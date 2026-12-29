@@ -670,11 +670,13 @@ public final class BedrockBiomeTagGameTests {
         Entity callerEntity = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(villagerTypeId), new Vec3(1.5D, 1.0D, 1.5D));
         Entity selectedVillagerEntity = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(villagerTypeId), new Vec3(4.5D, 1.0D, 1.5D));
         Entity defaultVillagerEntity = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(villagerTypeId), new Vec3(7.5D, 1.0D, 1.5D));
-        helper.assertTrue(callerEntity instanceof CoreCraftEntity && selectedVillagerEntity instanceof CoreCraftEntity,
-            "advanced villager instances use CoreCraftEntity source state");
-        CoreCraftEntity caller = (CoreCraftEntity) callerEntity;
-        CoreCraftEntity selectedVillager = (CoreCraftEntity) selectedVillagerEntity;
-        CoreCraftEntity defaultVillager = (CoreCraftEntity) defaultVillagerEntity;
+        helper.assertTrue(callerEntity instanceof AdvancedVillager
+                && selectedVillagerEntity instanceof AdvancedVillager
+                && defaultVillagerEntity instanceof AdvancedVillager,
+            "advanced arctic villagers use the dedicated AdvancedVillager runtime");
+        AdvancedVillager caller = (AdvancedVillager) callerEntity;
+        AdvancedVillager selectedVillager = (AdvancedVillager) selectedVillagerEntity;
+        AdvancedVillager defaultVillager = (AdvancedVillager) defaultVillagerEntity;
         selectedVillager.addBedrockComponentGroup("villager_skin_3");
         selectedVillager.addBedrockComponentGroup("snow_villager");
 
@@ -686,6 +688,23 @@ public final class BedrockBiomeTagGameTests {
             JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_mark_variant\",\"value\":4}").getAsJsonObject());
         helper.assertTrue(selectedMark.supported() && selectedMark.matches(),
             "is_mark_variant resolves the other villager's biome group");
+        CompoundTag savedVillagerState = new CompoundTag();
+        selectedVillager.addAdditionalSaveData(savedVillagerState);
+        AdvancedVillager restoredVillager =
+            new AdvancedVillager(selectedVillager.getType(), helper.getLevel());
+        restoredVillager.readAdditionalSaveData(savedVillagerState);
+        helper.assertTrue(restoredVillager.getBedrockComponentGroups().contains("villager_skin_3")
+                && restoredVillager.getBedrockComponentGroups().contains("snow_villager"),
+            "advanced villager component groups survive NBT save and restore");
+        var restoredSkin = BedrockEntityEventRuntime.evaluateFilterLeaf(caller, restoredVillager,
+            JsonParser.parseString("{\\"subject\\":\\"other\\",\\"test\\":\\"is_skin_id\\",\\"value\\":3}").getAsJsonObject());
+        helper.assertTrue(restoredSkin.supported() && restoredSkin.matches(),
+            "is_skin_id reads the restored advanced villager state");
+        var restoredMark = BedrockEntityEventRuntime.evaluateFilterLeaf(caller, restoredVillager,
+            JsonParser.parseString("{\\"subject\\":\\"other\\",\\"test\\":\\"is_mark_variant\\",\\"value\\":4}").getAsJsonObject());
+        helper.assertTrue(restoredMark.supported() && restoredMark.matches(),
+            "is_mark_variant reads the restored advanced villager state");
+
         var wrongSkin = BedrockEntityEventRuntime.evaluateFilterLeaf(caller, selectedVillager,
             JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_skin_id\",\"value\":2}").getAsJsonObject());
         helper.assertTrue(wrongSkin.supported() && !wrongSkin.matches(),
