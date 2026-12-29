@@ -19,6 +19,7 @@ class GenericBedrockAiTests(unittest.TestCase):
             "minecraft:behavior.panic",
             "minecraft:behavior.hurt_by_target",
             "minecraft:behavior.nearest_attackable_target",
+            "minecraft:behavior.avoid_mob_type",
             "minecraft:behavior.melee_attack",
             "minecraft:behavior.tempt",
         ):
@@ -45,6 +46,8 @@ class GenericBedrockAiTests(unittest.TestCase):
             self.assertIn("LookAtPlayerGoal.class", source)
             self.assertIn("TemptGoal.class", source)
             self.assertIn("nearestAttackableTargetUsesSourceFamilyFilters", source)
+            self.assertIn("avoidMobTypeUsesSourceFilters", source)
+            self.assertIn("AvoidEntityGoal.class", source)
 
 
 if __name__ == "__main__":

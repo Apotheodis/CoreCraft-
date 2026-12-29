@@ -42,6 +42,9 @@
 
 ## In progress
 
+- Added filter-aware `minecraft:behavior.avoid_mob_type` support for generic entities. It reuses the nearest-target entity-type/filter matching, honors each entry's `max_dist`, and applies source walk/sprint speed multipliers; unsupported filter predicates remain rejected.
+
+
 - Added filter-aware `minecraft:behavior.nearest_attackable_target` for generic entities. Target candidates are evaluated against source `entity_types`, per-entry `max_dist`, and shared Bedrock filters; vanilla entities expose conservative family aliases from their Java types. Unsupported predicates remain rejected.
 
 
