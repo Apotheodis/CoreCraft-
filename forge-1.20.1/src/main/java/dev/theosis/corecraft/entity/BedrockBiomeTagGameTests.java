@@ -637,6 +637,41 @@ public final class BedrockBiomeTagGameTests {
     }
     @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockSkinAndMarkVariantReadRootAndGroupOverrides(GameTestHelper helper) {
+        var rootSkin = JsonParser.parseString("{\\"value\\":2}");
+        var rootSkinId = CoreCraftEntity.resolveBedrockIntegerComponent(
+            rootSkin, java.util.List.of(), "minecraft:skin_id");
+        helper.assertTrue(rootSkinId != null && rootSkinId == 2,
+            "root minecraft:skin_id is resolved");
+
+        var skinOverride = JsonParser.parseString("{\\"minecraft:skin_id\\":{\\"value\\":5}}");
+        var rootAndSkinGroup = CoreCraftEntity.resolveBedrockIntegerComponent(
+            rootSkin, java.util.List.of(skinOverride), "minecraft:skin_id");
+        helper.assertTrue(rootAndSkinGroup != null && rootAndSkinGroup == 5,
+            "active group minecraft:skin_id overrides the root skin id");
+
+        var rootMark = JsonParser.parseString("{\\"value\\":1}");
+        var markOverride = JsonParser.parseString("{\\"minecraft:mark_variant\\":{\\"value\\":4}}");
+        var rootAndMarkGroup = CoreCraftEntity.resolveBedrockIntegerComponent(
+            rootMark, java.util.List.of(markOverride), "minecraft:mark_variant");
+        helper.assertTrue(rootAndMarkGroup != null && rootAndMarkGroup == 4,
+            "active group minecraft:mark_variant overrides the root mark variant");
+
+        var implicitZero = CoreCraftEntity.resolveBedrockIntegerComponent(
+            null, java.util.List.of(), "minecraft:mark_variant");
+        helper.assertTrue(implicitZero != null && implicitZero == 0,
+            "missing integer components retain Bedrock's implicit zero value");
+
+        var malformed = CoreCraftEntity.resolveBedrockIntegerComponent(
+            JsonParser.parseString("{\\"value\\":\\"invalid\\"}"),
+            java.util.List.of(), "minecraft:skin_id");
+        helper.assertTrue(malformed == null,
+            "malformed skin and mark variant values fail closed");
+        helper.succeed();
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockVariantReadsRootThenActiveGroupOverrides(GameTestHelper helper) {
         var root = JsonParser.parseString("{\"value\":4}");
         var rootOnly = CoreCraftEntity.resolveBedrockVariant(root, java.util.List.of());
