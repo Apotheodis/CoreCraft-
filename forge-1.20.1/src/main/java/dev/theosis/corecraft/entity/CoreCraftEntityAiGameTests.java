@@ -5,6 +5,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.ai.goal.AvoidEntityGoal;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.PanicGoal;
@@ -49,6 +50,37 @@ public final class CoreCraftEntityAiGameTests {
         helper.runAfterDelay(80, () -> {
             helper.assertTrue(bear.getTarget() == fox,
                 "the source is_family fox filter selects the fox and rejects the nearer zombie");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
+    public static void avoidMobTypeUsesSourceFilters(GameTestHelper helper) {
+        ResourceLocation npcId = ResourceLocation.tryParse("corecraft:adventure_1_1_quest_npc");
+        CoreCraftEntity npc = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(1.5D, 1.0D, 1.5D));
+        Zombie zombie = helper.spawn(EntityType.ZOMBIE, new Vec3(5.5D, 1.0D, 1.5D));
+        zombie.setNoAi(true);
+
+        helper.assertTrue(npc.addBedrockComponentGroup("cc:panic"),
+            "source panic group activates avoid_mob_type");
+        helper.assertTrue(npc.hasBedrockGoal(AvoidEntityGoal.class),
+            "active group registers the avoid-entity goal");
+
+        var group = BedrockEntityEventRegistry.getComponentGroup(
+            npc.getBedrockEntityId(), "cc:panic");
+        var behavior = group.getAsJsonObject().getAsJsonObject("minecraft:behavior.avoid_mob_type");
+        var filters = behavior.getAsJsonArray("entity_types").get(0).getAsJsonObject().get("filters");
+        BedrockEntityEventRuntime.FilterResult filterResult =
+            BedrockEntityEventRuntime.evaluateFilters(npc, zombie, filters);
+        helper.assertTrue(filterResult.supported() && filterResult.matches(),
+            "the source zombie family filter accepts a vanilla zombie");
+
+        double initialDistance = npc.distanceTo(zombie);
+        helper.runAfterDelay(25, () -> {
+            helper.assertTrue(npc.distanceTo(zombie) > initialDistance + 0.5D,
+                "the source avoid_mob_type goal moves the NPC away from the zombie");
             helper.succeed();
         });
     }
