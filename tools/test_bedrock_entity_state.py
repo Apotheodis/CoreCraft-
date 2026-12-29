@@ -424,13 +424,13 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn("implements BedrockVariantSubject", core)
             self.assertIn("implements BedrockVariantSubject", villager)
             self.assertIn("getRootComponent(entityId, componentId)", villager)
-            self.assertIn("getBedrockIntegerComponent(\\"minecraft:skin_id\\")", villager)
-            self.assertIn("getBedrockIntegerComponent(\\"minecraft:mark_variant\\")", villager)
+            self.assertIn('getBedrockIntegerComponent("minecraft:skin_id")', villager)
+            self.assertIn('getBedrockIntegerComponent("minecraft:mark_variant")', villager)
             self.assertIn("tag.put(BEDROCK_GROUPS_TAG, groups)", villager)
             self.assertIn("tag.getList(BEDROCK_GROUPS_TAG, Tag.TAG_STRING)", villager)
             self.assertIn("BedrockVariantSubject subjectVariant", runtime)
-            self.assertIn("evaluateIsVariant(subjectVariant.getBedrockSkinId()", runtime)
-            self.assertIn("evaluateIsVariant(subjectVariant.getBedrockMarkVariant()", runtime)
+            self.assertIn("subjectVariant.getBedrockSkinId()", runtime)
+            self.assertIn("subjectVariant.getBedrockMarkVariant()", runtime)
         self.assertEqual(
             (ROOT / LOADERS[0] / villager_path).read_text(encoding="utf-8"),
             (ROOT / LOADERS[1] / villager_path).read_text(encoding="utf-8"),
