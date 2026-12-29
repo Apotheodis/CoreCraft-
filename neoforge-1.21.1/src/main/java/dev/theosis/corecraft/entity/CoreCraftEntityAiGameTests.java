@@ -87,6 +87,50 @@ public final class CoreCraftEntityAiGameTests {
 
     @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 100)
+    public static void hurtByTargetHonorsSourceEntityFilters(GameTestHelper helper) {
+        ResourceLocation deerId = ResourceLocation.tryParse("corecraft:deer");
+        ResourceLocation bearId = ResourceLocation.tryParse("corecraft:bear");
+        CoreCraftEntity deer = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(deerId), new Vec3(1.5D, 1.0D, 1.5D));
+        CoreCraftEntity bear = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(bearId), new Vec3(5.5D, 1.0D, 1.5D));
+        Zombie zombie = helper.spawn(EntityType.ZOMBIE, new Vec3(3.5D, 1.0D, 1.5D));
+        bear.setNoAi(true);
+        zombie.setNoAi(true);
+
+        helper.assertTrue(deer.hasBedrockGoal(HurtByTargetGoal.class),
+            "deer's filtered hurt_by_target behavior is registered");
+        var hurtBehavior = BedrockEntityEventRegistry.getRootComponent(
+            deer.getBedrockEntityId(), "minecraft:behavior.hurt_by_target");
+        var entityTypes = hurtBehavior.getAsJsonObject().get("entity_types");
+        var filters = entityTypes.isJsonArray()
+            ? entityTypes.getAsJsonArray().get(0).getAsJsonObject().get("filters")
+            : entityTypes.getAsJsonObject().get("filters");
+
+        BedrockEntityEventRuntime.FilterResult rejected =
+            BedrockEntityEventRuntime.evaluateFilters(deer, zombie, filters);
+        BedrockEntityEventRuntime.FilterResult accepted =
+            BedrockEntityEventRuntime.evaluateFilters(deer, bear, filters);
+        helper.assertTrue(rejected.supported() && !rejected.matches(),
+            "source hurt_by_target filters reject a zombie");
+        helper.assertTrue(accepted.supported() && accepted.matches(),
+            "source hurt_by_target filters accept a bear");
+
+        deer.hurt(zombie.damageSources().mobAttack(zombie), 1.0F);
+        helper.runAfterDelay(10, () -> {
+            helper.assertTrue(deer.getTarget() == null,
+                "the deer does not retaliate against a filtered-out zombie");
+            deer.hurt(bear.damageSources().mobAttack(bear), 1.0F);
+            helper.runAfterDelay(10, () -> {
+                helper.assertTrue(deer.getTarget() == bear,
+                    "the deer retaliates against a source-allowed bear");
+                helper.succeed();
+            });
+        });
+    }
+
     public static void bearRegistersItsCommonBedrockAiGoals(GameTestHelper helper) {
         ResourceLocation bearId = ResourceLocation.tryParse("corecraft:bear");
         helper.assertTrue(bearId != null && BuiltInRegistries.ENTITY_TYPE.containsKey(bearId),
