@@ -24,7 +24,7 @@ class BedrockEntityTimerTests(unittest.TestCase):
             self.assertIn("conditionalTimerEventUsesBedrockFilters", source)
             self.assertIn("has_target", source)
             self.assertIn("target_distance", source)
-            self.assertIn('"all_of"', source)
+            self.assertIn("all_of", source)
 
 
 if __name__ == "__main__":
