@@ -8,6 +8,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -1300,6 +1302,31 @@ public final class BedrockBiomeTagGameTests {
         helper.assertTrue(lightningMatchesFamily.supported() && lightningMatchesFamily.matches(),
             "lightning bolts resolve to the Bedrock lightning family");
         helper.succeed();
+    }
+
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockDamageSensorTransformsAdvancedVillagerOnLightning(GameTestHelper helper) {
+        var villager = helper.spawn(EntityRegistry.ADVANCED_ARCTIC_VILLAGER.get(),
+            new Vec3(4.5D, 1.0D, 4.5D));
+        var lightningDamage = helper.getLevel().damageSources().lightningBolt();
+        boolean prevented = BedrockDamageSensorRuntime.handleDamage(
+            villager, lightningDamage, 4.0F,
+            BedrockDamageSensorRuntime.Phase.INCOMING, false);
+        helper.assertTrue(prevented,
+            "AdvancedVillager lightning damage sensor suppresses the incoming hit");
+        helper.assertTrue(villager.getBedrockComponentGroups().contains("become_witch"),
+            "lightning damage event activates the source-defined become_witch group");
+
+        var origin = villager.blockPosition();
+        helper.runAtTickTime(12, () -> {
+            boolean witchSpawned = !helper.getLevel().getEntitiesOfClass(
+                Witch.class, new AABB(origin).inflate(3.0D)).isEmpty();
+            helper.assertTrue(witchSpawned,
+                "the active transformation group converts AdvancedVillager into a Witch after its 0.5-second delay");
+            helper.succeed();
+        });
     }
 
 }
