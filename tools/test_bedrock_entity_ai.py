@@ -27,6 +27,15 @@ class GenericBedrockAiTests(unittest.TestCase):
         self.assertIn("getRootComponentKeys(entityId)", source)
         self.assertIn("matchesBedrockTargetTypes", source)
 
+    def test_target_filters_support_vanilla_family_aliases(self):
+        relative = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        sources = [(ROOT / loader / relative).read_text(encoding="utf-8") for loader in LOADERS]
+        self.assertEqual(sources[0], sources[1])
+        self.assertIn("static FilterResult evaluateFilters", sources[0])
+        self.assertIn("getEntityFamilies(filterSubject)", sources[0])
+        self.assertIn('families.add("animal")', sources[0])
+        self.assertIn('families.add("monster")', sources[0])
+
     def test_loader_gametests_cover_common_bear_ai_goals(self):
         relative = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntityAiGameTests.java")
         for loader in LOADERS:
