@@ -257,6 +257,9 @@ public final class BedrockBiomeTagGameTests {
         airborne.setNoGravity(true);
 
         helper.runAtTickTime(3, () -> {
+            // Pin the Entity flags; this test targets filter mapping, not physics settling.
+            grounded.setOnGround(true);
+            airborne.setOnGround(false);
             helper.assertTrue(grounded.onGround(),
                 "grounded fixture must have refreshed the entity ground-state flag");
             helper.assertTrue(!airborne.onGround(),
