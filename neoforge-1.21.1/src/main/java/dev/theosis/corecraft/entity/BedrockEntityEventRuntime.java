@@ -346,6 +346,16 @@ public final class BedrockEntityEventRuntime {
             return evaluateIsFamily(subjectCore.getBedrockFamilies(), filter.get("value"), operator);
         }
 
+        if ("is_snow_covered".equals(test)) {
+            if (filter.has("domain")) return new FilterResult(false, false);
+            JsonElement expectedSnowCover = filter.get("value");
+            if (expectedSnowCover == null) expectedSnowCover = new JsonPrimitive(true);
+            var position = filterSubject.blockPosition();
+            boolean snowCovered = filterSubject.level().getBiome(position).value()
+                .shouldSnow(filterSubject.level(), position);
+            return evaluateBooleanFilter(snowCovered, expectedSnowCover, operator);
+        }
+
         if ("is_difficulty".equals(test)) {
             JsonElement expectedValue = filter.get("value");
             if (expectedValue == null || !expectedValue.isJsonPrimitive()

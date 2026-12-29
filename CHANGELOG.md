@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Bedrock `is_snow_covered` filters now use the subject's biome snow-placement condition on Forge and NeoForge.
 - Source-driven Bedrock `minecraft:tameable` support for the owl, including rabbit/cod/salmon inputs, its 33% per-use probability, owner UUID persistence, and the original `cc:tamed` event.
 - Bedrock `playsound` now supports source-pack `@a` and `@a[r=15]` recipients, compact `~~~` and standard relative coordinates, and documented volume/pitch/minimum-volume ranges. It sends targeted server sound packets, including cross-dimension `@a` broadcasts and dimension-local radius selection.
 - Bedrock `is_skin_id` and `is_mark_variant` filters now read root and active component-group values, including implicit zero defaults, for selected CoreCraft entities.

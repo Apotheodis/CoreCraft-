@@ -548,5 +548,19 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertEqual(entities[0], entities[1])
 
 
+    def test_is_snow_covered_filter_uses_biome_snow_placement(self):
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        runtimes = []
+        for loader in LOADERS:
+            runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            tests = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            runtimes.append(runtime)
+            self.assertIn('if ("is_snow_covered".equals(test))', runtime)
+            self.assertIn("shouldSnow(filterSubject.level(), position)", runtime)
+            self.assertIn("is_snow_covered matches the biome's snow-placement condition", tests)
+            self.assertIn("is_snow_covered defaults to true when value is omitted", tests)
+        self.assertEqual(runtimes[0], runtimes[1])
+
 if __name__ == "__main__":
     unittest.main()
