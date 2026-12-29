@@ -27,6 +27,7 @@ class GenericBedrockAiTests(unittest.TestCase):
         self.assertIn("rebuildBedrockGoals();", source)
         self.assertIn("getRootComponentKeys(entityId)", source)
         self.assertIn("matchesBedrockTargetTypes", source)
+        self.assertIn("FilteredHurtByTargetGoal", source)
 
     def test_target_filters_support_vanilla_family_aliases(self):
         relative = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
@@ -47,6 +48,7 @@ class GenericBedrockAiTests(unittest.TestCase):
             self.assertIn("TemptGoal.class", source)
             self.assertIn("nearestAttackableTargetUsesSourceFamilyFilters", source)
             self.assertIn("avoidMobTypeUsesSourceFilters", source)
+            self.assertIn("hurtByTargetHonorsSourceEntityFilters", source)
             self.assertIn("AvoidEntityGoal.class", source)
 
 
