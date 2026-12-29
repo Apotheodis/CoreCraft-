@@ -2,10 +2,12 @@ package dev.theosis.corecraft.entity;
 
 import java.util.Collections;
 import java.util.LinkedHashSet;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.Set;
 import java.util.UUID;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
@@ -14,12 +16,18 @@ import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 /**
@@ -48,6 +56,21 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     /** Sets the source-backed owner reference used by Bedrock owner filters. */
     public final void setBedrockOwnerUUID(UUID ownerUUID) {
         this.bedrockOwnerUUID = ownerUUID;
+    }
+
+    private record BedrockTameableDefinition(Set<ResourceLocation> itemIds,
+                                                 float probability,
+                                                 String eventName) {
+        private boolean accepts(ItemStack stack) {
+            if (stack == null || stack.isEmpty()) return false;
+            for (ResourceLocation itemId : this.itemIds) {
+                if (BuiltInRegistries.ITEM.containsKey(itemId)
+                    && stack.is(BuiltInRegistries.ITEM.get(itemId))) {
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 
     public CoreCraftEntity(EntityType<? extends CoreCraftEntity> type, Level level) {
@@ -79,6 +102,125 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             return new BedrockEntityEventRuntime.ExecutionResult(0, 1);
         }
         return BedrockEntityEventRuntime.execute(this, other, action);
+    }
+
+    /**
+     * Handles the Bedrock {@code minecraft:tameable} component from the entity's
+     * original root-component data. Only declared tame items are accepted.
+     */
+    @Override
+    public InteractionResult mobInteract(Player player, InteractionHand hand) {
+        BedrockTameableDefinition tameable = getBedrockTameableDefinition();
+        ItemStack held = player.getItemInHand(hand);
+        if (this.getOwnerUUID() == null && tameable != null && tameable.accepts(held)) {
+            if (!this.level().isClientSide) {
+                tryBedrockTame(player.getUUID(), player, held, player.getAbilities().instabuild,
+                    this.random.nextFloat());
+            }
+            return InteractionResult.sidedSuccess(this.level().isClientSide);
+        }
+        return super.mobInteract(player, hand);
+    }
+
+    private BedrockTameableDefinition getBedrockTameableDefinition() {
+        ResourceLocation entityKey = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType());
+        if (entityKey == null) return null;
+        String javaEntityId = entityKey.toString();
+        JsonElement source = BedrockEntityEventRegistry.getRootComponent(
+            javaEntityId, "minecraft:tameable");
+        if (source == null || !source.isJsonObject()) return null;
+
+        JsonObject component = source.getAsJsonObject();
+        JsonElement tameItems = component.get("tame_items");
+        if (tameItems == null || !tameItems.isJsonArray() || tameItems.getAsJsonArray().isEmpty()) {
+            return null;
+        }
+
+        Set<ResourceLocation> itemIds = new LinkedHashSet<>();
+        for (JsonElement item : tameItems.getAsJsonArray()) {
+            if (!item.isJsonPrimitive() || !item.getAsJsonPrimitive().isString()) return null;
+            String identifier = item.getAsString().trim();
+            if (identifier.isEmpty()) return null;
+            if (identifier.startsWith("cc:")) {
+                identifier = "corecraft:" + identifier.substring("cc:".length());
+            } else if (!identifier.contains(":")) {
+                identifier = "minecraft:" + identifier;
+            }
+            ResourceLocation itemId = ResourceLocation.tryParse(identifier);
+            if (itemId == null || !BuiltInRegistries.ITEM.containsKey(itemId)) return null;
+            itemIds.add(itemId);
+        }
+        if (itemIds.isEmpty()) return null;
+
+        float probability = 1.0F;
+        JsonElement probabilityElement = component.get("probability");
+        if (probabilityElement != null) {
+            if (!probabilityElement.isJsonPrimitive()
+                || !probabilityElement.getAsJsonPrimitive().isNumber()) return null;
+            double value = probabilityElement.getAsDouble();
+            if (!Double.isFinite(value) || value < 0.0D || value > 1.0D) return null;
+            probability = (float) value;
+        }
+
+        String eventName = null;
+        JsonElement eventElement = component.get("tame_event");
+        if (eventElement != null) {
+            if (eventElement.isJsonPrimitive()
+                && eventElement.getAsJsonPrimitive().isString()) {
+                eventName = eventElement.getAsString();
+            } else if (eventElement.isJsonObject()) {
+                JsonObject event = eventElement.getAsJsonObject();
+                JsonElement name = event.get("event");
+                JsonElement target = event.get("target");
+                if (name == null || !name.isJsonPrimitive()
+                    || !name.getAsJsonPrimitive().isString()) return null;
+                if (target != null && (!target.isJsonPrimitive()
+                    || !target.getAsJsonPrimitive().isString()
+                    || !"self".equals(target.getAsString()))) return null;
+                eventName = name.getAsString();
+            } else {
+                return null;
+            }
+            if (eventName == null || eventName.isBlank()
+                || BedrockEntityEventRegistry.getEventAction(javaEntityId, eventName) == null) {
+                return null;
+            }
+        }
+
+        return new BedrockTameableDefinition(Set.copyOf(itemIds), probability, eventName);
+    }
+
+    /**
+     * Applies one source-defined taming attempt. The source probability is checked
+     * per eligible item use; failed attempts still consume one item unless creative.
+     * Package visibility keeps the behavior deterministic in GameTests.
+     */
+    boolean tryBedrockTame(UUID ownerUuid, Entity other, ItemStack held,
+                           boolean creative, float roll) {
+        if (this.level().isClientSide || ownerUuid == null || this.getOwnerUUID() != null
+            || !Float.isFinite(roll) || roll < 0.0F || roll >= 1.0F) {
+            return false;
+        }
+        BedrockTameableDefinition tameable = getBedrockTameableDefinition();
+        if (tameable == null || !tameable.accepts(held)) return false;
+
+        if (!creative) held.shrink(1);
+        boolean succeeded = roll < tameable.probability();
+        if (succeeded) {
+            this.setBedrockOwnerUUID(ownerUuid);
+            if (tameable.eventName() != null) {
+                triggerBedrockEvent(tameable.eventName(), other);
+            }
+        }
+
+        if (this.level() instanceof ServerLevel serverLevel) {
+            serverLevel.sendParticles(
+                succeeded ? ParticleTypes.HEART : ParticleTypes.SMOKE,
+                this.getX(), this.getY() + this.getBbHeight() * 0.5D, this.getZ(),
+                7, 0.35D, 0.35D, 0.35D, 0.02D
+            );
+        }
+        return true;
     }
 
     /**
