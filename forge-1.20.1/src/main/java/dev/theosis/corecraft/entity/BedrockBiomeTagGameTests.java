@@ -664,6 +664,48 @@ public final class BedrockBiomeTagGameTests {
         var malformed = CoreCraftEntity.resolveBedrockIntegerComponent(
             JsonParser.parseString("{\"value\":\"invalid\"}"), java.util.List.of(), "minecraft:skin_id");
         helper.assertTrue(malformed == null, "malformed skin and mark variant values fail closed");
+        ResourceLocation villagerTypeId = ResourceLocation.tryParse("corecraft:advanced_arctic_villager");
+        helper.assertTrue(villagerTypeId != null && BuiltInRegistries.ENTITY_TYPE.containsKey(villagerTypeId),
+            "advanced_arctic_villager source entity type is registered");
+        Entity callerEntity = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(villagerTypeId), new Vec3(1.5D, 1.0D, 1.5D));
+        Entity selectedVillagerEntity = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(villagerTypeId), new Vec3(4.5D, 1.0D, 1.5D));
+        Entity defaultVillagerEntity = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(villagerTypeId), new Vec3(7.5D, 1.0D, 1.5D));
+        helper.assertTrue(callerEntity instanceof CoreCraftEntity && selectedVillagerEntity instanceof CoreCraftEntity,
+            "advanced villager instances use CoreCraftEntity source state");
+        CoreCraftEntity caller = (CoreCraftEntity) callerEntity;
+        CoreCraftEntity selectedVillager = (CoreCraftEntity) selectedVillagerEntity;
+        CoreCraftEntity defaultVillager = (CoreCraftEntity) defaultVillagerEntity;
+        selectedVillager.addBedrockComponentGroup("villager_skin_3");
+        selectedVillager.addBedrockComponentGroup("snow_villager");
+
+        var selectedSkin = BedrockEntityEventRuntime.evaluateFilterLeaf(caller, selectedVillager,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_skin_id\",\"value\":3}").getAsJsonObject());
+        helper.assertTrue(selectedSkin.supported() && selectedSkin.matches(),
+            "is_skin_id resolves the other villager's active skin group");
+        var selectedMark = BedrockEntityEventRuntime.evaluateFilterLeaf(caller, selectedVillager,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_mark_variant\",\"value\":4}").getAsJsonObject());
+        helper.assertTrue(selectedMark.supported() && selectedMark.matches(),
+            "is_mark_variant resolves the other villager's biome group");
+        var wrongSkin = BedrockEntityEventRuntime.evaluateFilterLeaf(caller, selectedVillager,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_skin_id\",\"value\":2}").getAsJsonObject());
+        helper.assertTrue(wrongSkin.supported() && !wrongSkin.matches(),
+            "is_skin_id rejects a mismatched skin id");
+
+        var defaultSkin = BedrockEntityEventRuntime.evaluateFilterLeaf(caller, defaultVillager,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_skin_id\",\"value\":0}").getAsJsonObject());
+        helper.assertTrue(defaultSkin.supported() && defaultSkin.matches(),
+            "is_skin_id resolves the implicit zero for an unmodified villager");
+        var defaultMark = BedrockEntityEventRuntime.evaluateFilterLeaf(caller, defaultVillager,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_mark_variant\",\"value\":0}").getAsJsonObject());
+        helper.assertTrue(defaultMark.supported() && defaultMark.matches(),
+            "is_mark_variant resolves the implicit zero for an unmodified villager");
+
+        Entity nonCoreOther = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE,
+            new Vec3(10.5D, 1.0D, 1.5D));
+        var unsupportedOther = BedrockEntityEventRuntime.evaluateFilterLeaf(caller, nonCoreOther,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_skin_id\",\"value\":0}").getAsJsonObject());
+        helper.assertTrue(!unsupportedOther.supported() && !unsupportedOther.matches(),
+            "skin and mark filters fail closed for non-CoreCraft other entities");
         helper.succeed();
     }
     @PrefixGameTestTemplate(false)
