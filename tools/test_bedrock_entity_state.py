@@ -593,6 +593,21 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn("has_tag reads tags from an explicitly supplied other subject", tests)
         self.assertEqual(runtimes[0], runtimes[1])
 
+    def test_on_ground_filter_uses_entity_ground_state(self):
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        runtimes = []
+        for loader in LOADERS:
+            runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            tests = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            runtimes.append(runtime)
+            self.assertIn('"on_ground"', runtime)
+            self.assertIn('case "on_ground", "is_on_ground" -> subject.onGround();', runtime)
+            self.assertIn("bedrockOnGroundFilterTracksSelfAndOtherEntities", tests)
+            self.assertIn("on_ground evaluates the supplied other entity", tests)
+            self.assertIn("on_ground false matches an airborne entity", tests)
+        self.assertEqual(runtimes[0], runtimes[1])
+
     def test_is_underwater_filter_uses_full_submersion_state(self):
         runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
         test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
