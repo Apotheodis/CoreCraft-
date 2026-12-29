@@ -17,13 +17,13 @@ public final class BedrockQueueCommandGameTests {
 
     @GameTest(template = "empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void replaceitemOnlyChangesTheSelfMainHandSlot(GameTestHelper helper) {
-        ResourceLocation owlId = ResourceLocation.tryParse("corecraft:owl");
+        ResourceLocation owlId = ResourceLocation.tryParse("corecraft:bear");
         helper.assertTrue(owlId != null && BuiltInRegistries.ENTITY_TYPE.containsKey(owlId),
-            "source owl entity type is registered");
+            "source bear entity type is registered");
         var spawned = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(owlId),
             new Vec3(1.5D, 1.0D, 1.5D));
         helper.assertTrue(spawned instanceof CoreCraftEntity,
-            "owl uses the generic CoreCraft runtime");
+            "bear uses the generic CoreCraft runtime");
         CoreCraftEntity entity = (CoreCraftEntity) spawned;
 
         var honeycomb = BedrockEntityEventRuntime.execute(entity, JsonParser.parseString(
