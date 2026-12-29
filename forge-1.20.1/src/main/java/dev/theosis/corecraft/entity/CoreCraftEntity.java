@@ -27,6 +27,10 @@ import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -35,7 +39,7 @@ import net.minecraft.world.level.Level;
  * Transitional registered entity implementation for source-catalogued entities
  * that do not yet have a dedicated Java runtime class. Its dimensions, spawn
  * category and basic combat attributes are sourced per identifier; entity-specific
- * projectile physics, vehicle behavior, AI and models remain separate work.
+ * projectile physics, vehicle behavior, advanced AI and models remain separate work.
  *
  * Bedrock component-group membership and entity properties are persisted as
  * source state. Health, movement and attack payloads are adapted to vanilla attributes.
@@ -672,14 +676,22 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                     }
                     double speed = readGoalNumber(options, "speed_multiplier", 1.0D);
                     if (valid && !items.isEmpty() && speed > 0.0D && speed <= 16.0D) {
-                        boolean canScare = !options.has("can_get_scared")
-                            || !options.get("can_get_scared").isJsonPrimitive()
-                            || !options.get("can_get_scared").getAsJsonPrimitive().isBoolean()
-                            || options.get("can_get_scared").getAsBoolean();
-                        addBedrockGoal(priority, new net.minecraft.world.entity.ai.goal.TemptGoal(
-                            this, speed,
-                            net.minecraft.world.item.crafting.Ingredient.of(items.toArray(new net.minecraft.world.item.Item[0])),
-                            canScare), false);
+                        boolean canScare = true;
+                        JsonElement canScareElement = options.get("can_get_scared");
+                        if (canScareElement != null) {
+                            if (!canScareElement.isJsonPrimitive()
+                                || !canScareElement.getAsJsonPrimitive().isBoolean()) {
+                                valid = false;
+                            } else {
+                                canScare = canScareElement.getAsBoolean();
+                            }
+                        }
+                        if (valid) {
+                            addBedrockGoal(priority, new net.minecraft.world.entity.ai.goal.TemptGoal(
+                                this, speed,
+                                net.minecraft.world.item.crafting.Ingredient.of(items.toArray(new net.minecraft.world.item.Item[0])),
+                                canScare), false);
+                        }
                     }
                 }
                 default -> {
