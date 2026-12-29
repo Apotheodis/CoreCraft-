@@ -187,8 +187,10 @@ class BedrockEntityStateTests(unittest.TestCase):
 
     def test_attribute_adapters_recompute_after_group_changes_and_nbt_load(self):
         source = self.sources[0]
-        self.assertIn("if (changed) refreshBedrockComponentAttributes();", source)
-        self.assertIn("refreshBedrockComponentAttributes();\n    }", source)
+        self.assertIn("BedrockEntityTimerRuntime.onGroupAdded(this, key);", source)
+        self.assertIn("BedrockEntityTimerRuntime.onGroupRemoved(this, key);", source)
+        self.assertIn("refreshBedrockComponentAttributes();", source)
+        self.assertIn("BedrockEntityTimerRuntime.restoreActiveTimers(this);", source)
         self.assertEqual(self.sources[0], self.sources[1])
 
     def test_is_variant_reads_active_component_group_values(self):
