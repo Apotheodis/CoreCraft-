@@ -62,10 +62,15 @@ public final class BedrockEntityEventRuntime {
      * Damage-time state supplied by the loader adapter. The set can contain
      * multiple Bedrock damage types (for example both "attack" and "fatal").
      */
-    record DamageContext(Entity damagedEntity, Set<String> damageTypes) {
+    record DamageContext(Entity damagedEntity, Set<String> damageTypes, Set<String> otherFamilies) {
+        DamageContext(Entity damagedEntity, Set<String> damageTypes) {
+            this(damagedEntity, damageTypes, Set.of());
+        }
+
         DamageContext {
             if (damagedEntity == null) throw new IllegalArgumentException("damagedEntity cannot be null");
             damageTypes = Set.copyOf(damageTypes);
+            otherFamilies = Set.copyOf(otherFamilies);
         }
     }
 
@@ -283,7 +288,11 @@ public final class BedrockEntityEventRuntime {
             case "target" -> entity instanceof Mob mob ? mob.getTarget() : null;
             default -> null;
         };
-        if (filterSubject == null) return new FilterResult(false, false);
+        boolean otherFamilyContextOnly = filterSubject == null && "other".equals(subjectName)
+            && damageContext != null && !damageContext.otherFamilies().isEmpty()
+            && filter.has("test") && filter.get("test").isJsonPrimitive()
+            && "is_family".equals(filter.get("test").getAsString());
+        if (filterSubject == null && !otherFamilyContextOnly) return new FilterResult(false, false);
         CoreCraftEntity subjectCore = filterSubject instanceof CoreCraftEntity core ? core : null;
         BedrockVariantSubject subjectVariant = filterSubject instanceof BedrockVariantSubject variant ? variant : null;
         Mob subjectMob = filterSubject instanceof Mob mob ? mob : null;
@@ -401,7 +410,8 @@ public final class BedrockEntityEventRuntime {
 
         if ("is_family".equals(test)) {
             if (filter.has("domain")) return new FilterResult(false, false);
-            Set<String> families = resolveBedrockFamilies(filterSubject, subjectCore);
+            Set<String> families = filterSubject == null && "other".equals(subjectName)
+                ? damageContext.otherFamilies() : resolveBedrockFamilies(filterSubject, subjectCore);
             if (families == null) return new FilterResult(false, false);
             return evaluateIsFamily(families, filter.get("value"), operator);
         }
