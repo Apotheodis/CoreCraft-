@@ -23,7 +23,6 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.AgeableMob;
-import net.minecraft.world.entity.MobType;
 import net.minecraft.world.entity.FlyingMob;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -569,15 +568,9 @@ public final class BedrockEntityEventRuntime {
             families.add("hostile");
         }
         if (entity instanceof FlyingMob) families.add("flying");
-        if (entity instanceof WaterAnimal || (entity instanceof LivingEntity living
-            && living.getMobType() == MobType.WATER)) {
+        if (entity instanceof WaterAnimal) {
             families.add("water");
             families.add("aquatic");
-        }
-        if (entity instanceof LivingEntity living) {
-            if (living.getMobType() == MobType.UNDEAD) families.add("undead");
-            if (living.getMobType() == MobType.ARTHROPOD) families.add("arthropod");
-            if (living.getMobType() == MobType.ILLAGER) families.add("illager");
         }
         return families;
     }
