@@ -200,10 +200,10 @@ class BedrockEntityStateTests(unittest.TestCase):
             entity = (ROOT / loader / entity_path).read_text(encoding="utf-8")
             runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
             self.assertIn('getBedrockVariant()', entity)
-            self.assertIn('resolveBedrockVariant(null, activeGroupComponents)', entity)
-            self.assertIn('get("minecraft:variant")', entity)
+            self.assertIn('getBedrockIntegerComponent("minecraft:variant")', entity)
+            self.assertIn('get(componentId)', entity)
             self.assertIn('if ("is_variant".equals(test))', runtime)
-            self.assertIn('evaluateIsVariant(subjectCore.getBedrockVariant(), filter.get("value"), operator)', runtime)
+            self.assertIn('evaluateIsVariant(subjectVariant.getBedrockVariant(), filter.get("value"), operator)', runtime)
 
 
     def test_event_runtime_is_identical_across_loaders(self):
@@ -263,7 +263,7 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn('!"self".equals(subjectName)', source)
         self.assertIn('if ("has_component_group".equals(test))', source)
         self.assertIn('if ("is_variant".equals(test))', source)
-        self.assertIn('evaluateIsVariant(subjectCore.getBedrockVariant(), filter.get("value"), operator)', source)
+        self.assertIn('evaluateIsVariant(subjectVariant.getBedrockVariant(), filter.get("value"), operator)', source)
         self.assertIn('if ("has_component".equals(test))', source)
         self.assertIn('evaluateHasComponent(subjectCore.getBedrockComponentIds(), filter.get("value"), operator)', source)
         self.assertIn('evaluateHasComponentGroup(subjectCore.getBedrockComponentGroups(), filter.get("value"), operator)', source)
@@ -401,13 +401,60 @@ class BedrockEntityStateTests(unittest.TestCase):
         entity_path = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
         for loader in LOADERS:
             source = (ROOT / loader / entity_path).read_text(encoding="utf-8")
-            self.assertIn('getRootComponent(entityId, "minecraft:variant")', source)
-            self.assertIn('resolveBedrockVariant(rootVariant, activeGroupComponents)', source)
+            self.assertIn('getRootComponent(entityId, componentId)', source)
+            self.assertIn('resolveBedrockIntegerComponent(rootVariant, activeGroupComponents, "minecraft:variant")', source)
             self.assertIn('return resolveBedrockVariant(null, activeGroupComponents);', source)
-            self.assertIn('Integer variant = readBedrockVariant(rootVariant);', source)
-            self.assertIn('if (rootVariant == null) variant = Integer.valueOf(0);', source)
-            self.assertIn('if (variant == null) return null;', source)
+            self.assertIn('Integer value = readBedrockVariant(rootComponent);', source)
+            self.assertIn('if (rootComponent == null) value = Integer.valueOf(0);', source)
+            self.assertIn('if (value == null) return null;', source)
 
+
+    def test_variant_subject_contract_covers_advanced_villagers_and_persists_groups(self):
+        interface_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockVariantSubject.java")
+        core_path = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
+        villager_path = Path("src/main/java/dev/theosis/corecraft/entity/AdvancedVillager.java")
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        for loader in LOADERS:
+            interface = (ROOT / loader / interface_path).read_text(encoding="utf-8")
+            core = (ROOT / loader / core_path).read_text(encoding="utf-8")
+            villager = (ROOT / loader / villager_path).read_text(encoding="utf-8")
+            runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            self.assertIn("Integer getBedrockSkinId();", interface)
+            self.assertIn("Integer getBedrockMarkVariant();", interface)
+            self.assertIn("implements BedrockVariantSubject", core)
+            self.assertIn("implements BedrockVariantSubject", villager)
+            self.assertIn("getRootComponent(entityId, componentId)", villager)
+            self.assertIn('getBedrockIntegerComponent("minecraft:skin_id")', villager)
+            self.assertIn('getBedrockIntegerComponent("minecraft:mark_variant")', villager)
+            self.assertIn("tag.put(BEDROCK_GROUPS_TAG, groups)", villager)
+            self.assertIn("tag.getList(BEDROCK_GROUPS_TAG, Tag.TAG_STRING)", villager)
+            self.assertIn("BedrockVariantSubject subjectVariant", runtime)
+            self.assertIn("subjectVariant.getBedrockSkinId()", runtime)
+            self.assertIn("subjectVariant.getBedrockMarkVariant()", runtime)
+        self.assertEqual(
+            (ROOT / LOADERS[0] / villager_path).read_text(encoding="utf-8"),
+            (ROOT / LOADERS[1] / villager_path).read_text(encoding="utf-8"),
+        )
+
+    def test_skin_and_mark_variant_filters_resolve_source_components(self):
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        entity_path = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
+        runtimes = []
+        entities = []
+        for loader in LOADERS:
+            runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            entity = (ROOT / loader / entity_path).read_text(encoding="utf-8")
+            runtimes.append(runtime)
+            entities.append(entity)
+            self.assertIn('"is_skin_id".equals(test)', runtime)
+            self.assertIn('"is_mark_variant".equals(test)', runtime)
+            self.assertIn("subjectVariant.getBedrockSkinId()", runtime)
+            self.assertIn("subjectVariant.getBedrockMarkVariant()", runtime)
+            self.assertIn("resolveBedrockIntegerComponent", entity)
+            self.assertIn('"minecraft:skin_id"', entity)
+            self.assertIn('"minecraft:mark_variant"', entity)
+        self.assertEqual(runtimes[0], runtimes[1])
+        self.assertEqual(entities[0], entities[1])
 
     def test_has_target_filter_uses_live_mob_target_and_fails_closed(self):
         runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")

@@ -29,7 +29,7 @@ import net.minecraft.world.level.Level;
  * Bedrock component-group membership and entity properties are persisted as
  * source state. Health, movement and attack payloads are adapted to vanilla attributes.
  */
-public class CoreCraftEntity extends PathfinderMob {
+public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubject {
     private static final String BEDROCK_GROUPS_TAG = "CoreCraftBedrockGroups";
     private static final String BEDROCK_PROPERTIES_TAG = "CoreCraftBedrockProperties";
 
@@ -149,15 +149,30 @@ public class CoreCraftEntity extends PathfinderMob {
      * components from active groups in their persisted insertion order.
      * Malformed values fail closed by returning null.
      */
+    @Override
     public final Integer getBedrockVariant() {
+        return getBedrockIntegerComponent("minecraft:variant");
+    }
+
+    @Override
+    public final Integer getBedrockSkinId() {
+        return getBedrockIntegerComponent("minecraft:skin_id");
+    }
+
+    @Override
+    public final Integer getBedrockMarkVariant() {
+        return getBedrockIntegerComponent("minecraft:mark_variant");
+    }
+
+    private Integer getBedrockIntegerComponent(String componentId) {
         java.util.List<JsonElement> activeGroupComponents = new java.util.ArrayList<>();
         String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
         for (String groupId : this.bedrockComponentGroups) {
             JsonElement group = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
             if (group != null) activeGroupComponents.add(group);
         }
-        JsonElement rootVariant = BedrockEntityEventRegistry.getRootComponent(entityId, "minecraft:variant");
-        return resolveBedrockVariant(rootVariant, activeGroupComponents);
+        JsonElement rootComponent = BedrockEntityEventRegistry.getRootComponent(entityId, componentId);
+        return resolveBedrockIntegerComponent(rootComponent, activeGroupComponents, componentId);
     }
 
     static Integer resolveBedrockVariant(Iterable<JsonElement> activeGroupComponents) {
@@ -166,19 +181,27 @@ public class CoreCraftEntity extends PathfinderMob {
 
     static Integer resolveBedrockVariant(JsonElement rootVariant,
                                          Iterable<JsonElement> activeGroupComponents) {
-        Integer variant = readBedrockVariant(rootVariant);
-        if (rootVariant == null) variant = Integer.valueOf(0);
-        if (variant == null) return null;
-        if (activeGroupComponents == null) return variant;
+        return resolveBedrockIntegerComponent(rootVariant, activeGroupComponents, "minecraft:variant");
+    }
+
+    /** Resolves a root integer component followed by active-group overrides in insertion order. */
+    static Integer resolveBedrockIntegerComponent(JsonElement rootComponent,
+                                                  Iterable<JsonElement> activeGroupComponents,
+                                                  String componentId) {
+        if (componentId == null || componentId.isBlank()) return null;
+        Integer value = readBedrockVariant(rootComponent);
+        if (rootComponent == null) value = Integer.valueOf(0);
+        if (value == null) return null;
+        if (activeGroupComponents == null) return value;
         for (JsonElement group : activeGroupComponents) {
             if (group == null || !group.isJsonObject()) continue;
-            JsonElement component = group.getAsJsonObject().get("minecraft:variant");
+            JsonElement component = group.getAsJsonObject().get(componentId);
             if (component != null) {
-                variant = readBedrockVariant(component);
-                if (variant == null) return null;
+                value = readBedrockVariant(component);
+                if (value == null) return null;
             }
         }
-        return variant;
+        return value;
     }
 
     static Integer readBedrockVariant(JsonElement component) {
