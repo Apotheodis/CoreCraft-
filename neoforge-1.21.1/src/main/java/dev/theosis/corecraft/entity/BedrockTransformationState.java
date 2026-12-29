@@ -64,9 +64,12 @@ final class BedrockTransformationState {
         boolean zombieVillagerTarget = "minecraft:zombie_villager_v2".equals(this.target);
         EntityType<?> targetType = zombieVillagerTarget
             ? EntityType.ZOMBIE_VILLAGER : BuiltInRegistries.ENTITY_TYPE.get(targetId);
+        if (targetType == null) {
+            clear();
+            return;
+        }
         ResourceLocation registeredTargetId = BuiltInRegistries.ENTITY_TYPE.getKey(targetType);
-        if (targetType == null || registeredTargetId == null
-            || !BuiltInRegistries.ENTITY_TYPE.containsKey(registeredTargetId)) {
+        if (registeredTargetId == null || !BuiltInRegistries.ENTITY_TYPE.containsKey(registeredTargetId)) {
             clear();
             return;
         }
