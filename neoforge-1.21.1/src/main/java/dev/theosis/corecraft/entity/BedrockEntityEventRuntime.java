@@ -208,6 +208,10 @@ public final class BedrockEntityEventRuntime {
         return evaluateFilters(entity, other, filters, null);
     }
 
+    static FilterResult evaluateEventFilters(Entity entity, Entity other, JsonElement filters) {
+        return evaluateFilters(entity, other, filters, null);
+    }
+
     static FilterResult evaluateDamageFilters(Entity entity, Entity other, JsonElement filters,
                                               DamageContext damageContext) {
         return evaluateFilters(entity, other, filters, damageContext);
