@@ -99,6 +99,38 @@ public final class BedrockBiomeTagGameTests {
 
     @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockIsSnowCoveredUsesBiomeSnowConditions(GameTestHelper helper) {
+        ResourceLocation owlId = ResourceLocation.tryParse("corecraft:owl");
+        helper.assertTrue(owlId != null && BuiltInRegistries.ENTITY_TYPE.containsKey(owlId),
+            "source owl entity type is registered");
+        Entity subject = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(owlId),
+            new Vec3(1.5D, 1.0D, 1.5D));
+        var position = subject.blockPosition();
+        boolean expectedSnowCover = subject.level().getBiome(position).value()
+            .shouldSnow(subject.level(), position);
+
+        var explicit = BedrockEntityEventRuntime.evaluateFilterLeaf(subject, null,
+            JsonParser.parseString("{\"test\":\"is_snow_covered\",\"value\":"
+                + expectedSnowCover + "}").getAsJsonObject());
+        helper.assertTrue(explicit.supported() && explicit.matches(),
+            "is_snow_covered matches the biome's snow-placement condition");
+
+        var inverse = BedrockEntityEventRuntime.evaluateFilterLeaf(subject, null,
+            JsonParser.parseString("{\"test\":\"is_snow_covered\",\"value\":"
+                + !expectedSnowCover + "}").getAsJsonObject());
+        helper.assertTrue(inverse.supported() && !inverse.matches(),
+            "is_snow_covered rejects the inverse biome snow-placement condition");
+
+        var defaultValue = BedrockEntityEventRuntime.evaluateFilterLeaf(subject, null,
+            JsonParser.parseString("{\"test\":\"is_snow_covered\"}").getAsJsonObject());
+        helper.assertTrue(defaultValue.supported()
+                && defaultValue.matches() == expectedSnowCover,
+            "is_snow_covered defaults to true when value is omitted");
+        helper.succeed();
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockBooleanEntityStateFiltersCompareAndFailClosed(GameTestHelper helper) {
         var positive = BedrockEntityEventRuntime.evaluateBooleanFilter(
             true, JsonParser.parseString("true"), "=="
