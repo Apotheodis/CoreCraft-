@@ -818,4 +818,102 @@ public final class BedrockBiomeTagGameTests {
             helper.succeed();
         });
     }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockIsOwnerMatchesTheCallingEntityOwner(GameTestHelper helper) {
+        Entity owner = helper.spawn(net.minecraft.world.entity.EntityType.COW,
+            new Vec3(7.5D, 1.0D, 1.5D));
+        Entity stranger = helper.spawn(net.minecraft.world.entity.EntityType.SHEEP,
+            new Vec3(10.5D, 1.0D, 1.5D));
+
+        ResourceLocation owlId = ResourceLocation.tryParse("corecraft:owl");
+        helper.assertTrue(owlId != null && BuiltInRegistries.ENTITY_TYPE.containsKey(owlId),
+            "source owl entity type is registered");
+        Entity owlEntity = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(owlId),
+            new Vec3(1.5D, 1.0D, 1.5D));
+        helper.assertTrue(owlEntity instanceof CoreCraftEntity,
+            "owl uses the generic CoreCraft entity runtime");
+        CoreCraftEntity owl = (CoreCraftEntity) owlEntity;
+        owl.setBedrockOwnerUUID(owner.getUUID());
+
+        var ownerMatches = BedrockEntityEventRuntime.evaluateFilterLeaf(owl, owner,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_owner\",\"value\":true}").getAsJsonObject());
+        helper.assertTrue(ownerMatches.supported() && ownerMatches.matches(),
+            "is_owner matches the owner UUID of the calling entity");
+        var defaultOwnerMatches = BedrockEntityEventRuntime.evaluateFilterLeaf(owl, owner,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_owner\"}").getAsJsonObject());
+        helper.assertTrue(defaultOwnerMatches.supported() && defaultOwnerMatches.matches(),
+            "is_owner defaults value to true");
+        var strangerDoesNotMatch = BedrockEntityEventRuntime.evaluateFilterLeaf(owl, stranger,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_owner\",\"value\":true}").getAsJsonObject());
+        helper.assertTrue(strangerDoesNotMatch.supported() && !strangerDoesNotMatch.matches(),
+            "is_owner rejects a subject whose UUID is not the caller's owner UUID");
+        var inverseMatches = BedrockEntityEventRuntime.evaluateFilterLeaf(owl, stranger,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_owner\",\"operator\":\"!=\",\"value\":true}").getAsJsonObject());
+        helper.assertTrue(inverseMatches.supported() && inverseMatches.matches(),
+            "is_owner supports the inequality operator");
+        var ownerFailsFalse = BedrockEntityEventRuntime.evaluateFilterLeaf(owl, owner,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_owner\",\"value\":false}").getAsJsonObject());
+        helper.assertTrue(ownerFailsFalse.supported() && !ownerFailsFalse.matches(),
+            "is_owner false does not match the assigned owner");
+
+        CompoundTag savedOwl = new CompoundTag();
+        owl.addAdditionalSaveData(savedOwl);
+        Entity restoredOwlEntity = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(owlId),
+            new Vec3(13.5D, 1.0D, 1.5D));
+        helper.assertTrue(restoredOwlEntity instanceof CoreCraftEntity,
+            "restored owl uses the generic CoreCraft runtime");
+        CoreCraftEntity restoredOwl = (CoreCraftEntity) restoredOwlEntity;
+        restoredOwl.readAdditionalSaveData(savedOwl);
+        var restoredOwnerMatches = BedrockEntityEventRuntime.evaluateFilterLeaf(restoredOwl, owner,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_owner\",\"value\":true}").getAsJsonObject());
+        helper.assertTrue(restoredOwnerMatches.supported() && restoredOwnerMatches.matches(),
+            "CoreCraft owner UUID survives NBT save and restore");
+
+        ResourceLocation spiritId = ResourceLocation.tryParse("corecraft:end_spirit");
+        helper.assertTrue(spiritId != null && BuiltInRegistries.ENTITY_TYPE.containsKey(spiritId),
+            "source spirit entity type is registered");
+        Entity spiritEntity = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(spiritId),
+            new Vec3(4.5D, 1.0D, 1.5D));
+        helper.assertTrue(spiritEntity instanceof SpiritMob,
+            "spirit variants use the dedicated SpiritMob runtime");
+        SpiritMob spirit = (SpiritMob) spiritEntity;
+        spirit.setBedrockOwnerUUID(owner.getUUID());
+        var spiritOwnerMatches = BedrockEntityEventRuntime.evaluateFilterLeaf(spirit, owner,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_owner\",\"value\":true}").getAsJsonObject());
+        helper.assertTrue(spiritOwnerMatches.supported() && spiritOwnerMatches.matches(),
+            "is_owner resolves owner UUIDs on dedicated spirit entities");
+        CompoundTag savedSpirit = new CompoundTag();
+        spirit.addAdditionalSaveData(savedSpirit);
+        Entity restoredSpiritEntity = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(spiritId),
+            new Vec3(16.5D, 1.0D, 1.5D));
+        helper.assertTrue(restoredSpiritEntity instanceof SpiritMob,
+            "restored spirit uses the dedicated SpiritMob runtime");
+        SpiritMob restoredSpirit = (SpiritMob) restoredSpiritEntity;
+        restoredSpirit.readAdditionalSaveData(savedSpirit);
+        var restoredSpiritOwner = BedrockEntityEventRuntime.evaluateFilterLeaf(restoredSpirit, owner,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_owner\",\"value\":true}").getAsJsonObject());
+        helper.assertTrue(restoredSpiritOwner.supported() && restoredSpiritOwner.matches(),
+            "SpiritMob owner UUID survives NBT save and restore");
+
+        Entity nonOwnable = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE,
+            new Vec3(19.5D, 1.0D, 1.5D));
+        var unsupportedCaller = BedrockEntityEventRuntime.evaluateFilterLeaf(nonOwnable, owner,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_owner\",\"value\":true}").getAsJsonObject());
+        helper.assertTrue(!unsupportedCaller.supported() && !unsupportedCaller.matches(),
+            "is_owner fails closed when the calling entity has no owner contract");
+
+        Entity untamedOwlEntity = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(owlId),
+            new Vec3(22.5D, 1.0D, 1.5D));
+        helper.assertTrue(untamedOwlEntity instanceof CoreCraftEntity,
+            "unowned owl uses the generic CoreCraft runtime");
+        CoreCraftEntity untamedOwl = (CoreCraftEntity) untamedOwlEntity;
+        var noOwnerMatchesFalse = BedrockEntityEventRuntime.evaluateFilterLeaf(untamedOwl, owner,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_owner\",\"value\":false}").getAsJsonObject());
+        helper.assertTrue(noOwnerMatchesFalse.supported() && noOwnerMatchesFalse.matches(),
+            "is_owner false matches an ownable entity without an assigned owner UUID");
+        helper.succeed();
+    }
+
 }
