@@ -336,7 +336,10 @@ public final class BedrockBiomeTagGameTests {
         helper.assertTrue(otherStocked.supported() && otherStocked.matches(),
             "has_trade_supply evaluates the supplied other merchant");
 
-        offers.forEach(net.minecraft.world.item.trading.MerchantOffer::setToOutOfStock);
+        merchant.getOffers().forEach(net.minecraft.world.item.trading.MerchantOffer::setToOutOfStock);
+        helper.assertTrue(merchant.getOffers().stream()
+                .allMatch(net.minecraft.world.item.trading.MerchantOffer::isOutOfStock),
+            "the actual Merchant offer collection is exhausted before evaluating supply");
         var depleted = BedrockEntityEventRuntime.evaluateFilterLeaf(merchant, null,
             JsonParser.parseString("{\"test\":\"has_trade_supply\",\"value\":true}").getAsJsonObject());
         helper.assertTrue(depleted.supported() && !depleted.matches(),
