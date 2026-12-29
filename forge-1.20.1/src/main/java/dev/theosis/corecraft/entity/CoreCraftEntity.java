@@ -2,7 +2,6 @@ package dev.theosis.corecraft.entity;
 
 import java.util.Collections;
 import java.util.LinkedHashSet;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.Set;
