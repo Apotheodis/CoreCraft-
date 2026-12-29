@@ -171,8 +171,8 @@ public final class BedrockDamageSensorRuntime {
             && value != null && value.isJsonPrimitive() && "fatal".equals(value.getAsString())) {
             return true;
         }
-        for (JsonElement child : object.asMap().values()) {
-            if (containsFatalDamageFilter(child)) return true;
+        for (var entry : object.entrySet()) {
+            if (containsFatalDamageFilter(entry.getValue())) return true;
         }
         return false;
     }
