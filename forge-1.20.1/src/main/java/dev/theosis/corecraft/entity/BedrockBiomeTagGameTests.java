@@ -691,8 +691,11 @@ public final class BedrockBiomeTagGameTests {
             "is_mark_variant resolves the other villager's biome group");
         CompoundTag savedVillagerState = new CompoundTag();
         selectedVillager.addAdditionalSaveData(savedVillagerState);
-        AdvancedVillager restoredVillager =
-            new AdvancedVillager(selectedVillager.getType(), helper.getLevel());
+        Entity restoredVillagerEntity = helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(villagerTypeId), new Vec3(10.5D, 1.0D, 1.5D));
+        helper.assertTrue(restoredVillagerEntity instanceof AdvancedVillager,
+            "restored villager uses the dedicated AdvancedVillager runtime");
+        AdvancedVillager restoredVillager = (AdvancedVillager) restoredVillagerEntity;
         restoredVillager.readAdditionalSaveData(savedVillagerState);
         helper.assertTrue(restoredVillager.getBedrockComponentGroups().contains("villager_skin_3")
                 && restoredVillager.getBedrockComponentGroups().contains("snow_villager"),
