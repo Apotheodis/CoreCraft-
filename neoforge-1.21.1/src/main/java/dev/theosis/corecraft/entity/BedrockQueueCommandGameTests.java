@@ -29,24 +29,24 @@ public final class BedrockQueueCommandGameTests {
         CoreCraftEntity entity = (CoreCraftEntity) spawned;
 
         var honeycomb = BedrockEntityEventRuntime.execute(entity, JsonParser.parseString(
-            "{\\"queue_command\\":{\\"command\\":\\"replaceitem entity @s slot.weapon.mainhand 0 honeycomb\\"}}"));
+            "{\"queue_command\":{\"command\":\"replaceitem entity @s slot.weapon.mainhand 0 honeycomb\"}}"));
         helper.assertTrue(honeycomb.appliedOperations() == 1 && honeycomb.unsupportedOperations() == 0,
             "valid self main-hand replacement is applied");
         helper.assertTrue(entity.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.HONEYCOMB),
             "replacement resolves the vanilla honeycomb item");
 
         var salmon = BedrockEntityEventRuntime.execute(entity, JsonParser.parseString(
-            "{\\"queue_command\\":{\\"command\\":\\"replaceitem entity @s slot.weapon.mainhand 0 salmon\\"}}"));
+            "{\"queue_command\":{\"command\":\"replaceitem entity @s slot.weapon.mainhand 0 salmon\"}}"));
         helper.assertTrue(salmon.appliedOperations() == 1 && entity.getMainHandItem().is(Items.SALMON),
             "a subsequent replacement overwrites the existing main-hand item");
 
         var clear = BedrockEntityEventRuntime.execute(entity, JsonParser.parseString(
-            "{\\"queue_command\\":{\\"command\\":\\"replaceitem entity @s slot.weapon.mainhand 0 air\\"}}"));
+            "{\"queue_command\":{\"command\":\"replaceitem entity @s slot.weapon.mainhand 0 air\"}}"));
         helper.assertTrue(clear.appliedOperations() == 1 && entity.getMainHandItem().isEmpty(),
             "air clears the main-hand slot");
 
         var unsupported = BedrockEntityEventRuntime.execute(entity, JsonParser.parseString(
-            "{\\"queue_command\\":{\\"command\\":\\"replaceitem entity @p slot.weapon.mainhand 0 honeycomb\\"}}"));
+            "{\"queue_command\":{\"command\":\"replaceitem entity @p slot.weapon.mainhand 0 honeycomb\"}}"));
         helper.assertTrue(unsupported.appliedOperations() == 0 && unsupported.unsupportedOperations() == 1,
             "non-self selectors remain unsupported");
         helper.assertTrue(entity.getMainHandItem().isEmpty(),
