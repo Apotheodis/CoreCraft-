@@ -14,6 +14,7 @@
 - Bedrock `in_water` and `in_lava` filters now evaluate the selected entity's live fluid contact on both loaders; omitted `in_lava` values default to true, and `other` subject selection is covered by GameTests.
 - Bedrock `is_underwater` filters now distinguish full eye submersion from ordinary water contact on Forge and NeoForge.
 - Bedrock `has_tag` filters now read the selected entity's scoreboard tags, enabling all 69 source-pack biome-marker tag checks to detect tags written by `tag @s add` operations.
+- Bedrock `on_ground` filters now evaluate the selected entity's live ground state on both loaders, covering all 126 source-pack checks across villagers, quest NPCs, and other entities.
 
 ### Fixed
 - Bedrock `is_variant` now reads the entity's root `minecraft:variant` component before applying active component-group overrides, preserves implicit variant zero, and rejects malformed values without nullable-Integer unboxing failures.
