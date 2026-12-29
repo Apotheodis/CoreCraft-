@@ -923,6 +923,20 @@ public final class BedrockBiomeTagGameTests {
             helper.assertTrue(lavaIsNotWater.supported() && lavaIsNotWater.matches(), "in_water rejects an entity in lava");
             var waterIsNotLava = BedrockEntityEventRuntime.evaluateFilterLeaf(waterEntity, null, JsonParser.parseString("{\"test\":\"in_lava\",\"value\":false}").getAsJsonObject());
             helper.assertTrue(waterIsNotLava.supported() && waterIsNotLava.matches(), "in_lava rejects an entity in water");
+
+            helper.setBlock(7, 1, 1, net.minecraft.world.level.block.Blocks.WATER);
+            helper.setBlock(7, 2, 1, net.minecraft.world.level.block.Blocks.WATER);
+            Entity submergedEntity = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE,
+                new Vec3(7.5D, 1.0D, 1.5D));
+            var submerged = BedrockEntityEventRuntime.evaluateFilterLeaf(submergedEntity, null,
+                JsonParser.parseString("{\"test\":\"is_underwater\",\"value\":true}").getAsJsonObject());
+            helper.assertTrue(submerged.supported() && submerged.matches(),
+                "is_underwater detects an entity whose eyes are submerged");
+
+            var waterContactOnly = BedrockEntityEventRuntime.evaluateFilterLeaf(waterEntity, null,
+                JsonParser.parseString("{\"test\":\"is_underwater\",\"value\":false}").getAsJsonObject());
+            helper.assertTrue(waterContactOnly.supported() && waterContactOnly.matches(),
+                "is_underwater distinguishes partial water contact from full submersion");
             helper.succeed();
         });
     }
