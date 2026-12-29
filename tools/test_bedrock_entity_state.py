@@ -263,7 +263,7 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertIn('!"self".equals(subjectName)', source)
         self.assertIn('if ("has_component_group".equals(test))', source)
         self.assertIn('if ("is_variant".equals(test))', source)
-        self.assertIn('evaluateIsVariant(subjectCore.getBedrockVariant(), filter.get("value"), operator)', source)
+        self.assertIn('evaluateIsVariant(subjectVariant.getBedrockVariant(), filter.get("value"), operator)', source)
         self.assertIn('if ("has_component".equals(test))', source)
         self.assertIn('evaluateHasComponent(subjectCore.getBedrockComponentIds(), filter.get("value"), operator)', source)
         self.assertIn('evaluateHasComponentGroup(subjectCore.getBedrockComponentGroups(), filter.get("value"), operator)', source)
