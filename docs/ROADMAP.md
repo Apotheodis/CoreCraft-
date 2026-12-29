@@ -53,6 +53,8 @@
 
 - Bedrock fluid-state filters `in_water` and `in_lava` now map to the selected entity's live fluid contact; omitted `in_lava` values default to true.
 
+- Bedrock `is_owner` now resolves the selected subject against the calling entity's owner for generic CoreCraft mobs and dedicated spirit mobs; owner UUIDs persist in NBT. Automatic taming/owner assignment remains separate integration work.
+
 ## Remaining work
 
 1. **Entity AI and state transitions**
