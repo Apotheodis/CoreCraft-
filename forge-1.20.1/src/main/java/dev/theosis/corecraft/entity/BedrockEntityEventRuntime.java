@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -26,6 +27,11 @@ import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.LightningBolt;
+import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.TamableAnimal;
@@ -394,8 +400,10 @@ public final class BedrockEntityEventRuntime {
         }
 
         if ("is_family".equals(test)) {
-            if (filter.has("domain") || subjectCore == null) return new FilterResult(false, false);
-            return evaluateIsFamily(subjectCore.getBedrockFamilies(), filter.get("value"), operator);
+            if (filter.has("domain")) return new FilterResult(false, false);
+            Set<String> families = resolveBedrockFamilies(filterSubject, subjectCore);
+            if (families == null) return new FilterResult(false, false);
+            return evaluateIsFamily(families, filter.get("value"), operator);
         }
 
         if ("is_snow_covered".equals(test)) {
@@ -587,6 +595,35 @@ public final class BedrockEntityEventRuntime {
             case "!=", "<>", "not" -> new FilterResult(true, !active);
             default -> new FilterResult(false, false);
         };
+    }
+
+    private static Set<String> resolveBedrockFamilies(Entity subject, CoreCraftEntity subjectCore) {
+        if (subjectCore != null) return subjectCore.getBedrockFamilies();
+        if (subject instanceof AdvancedVillager villager) return villager.getBedrockFamilies();
+
+        Set<String> families = new LinkedHashSet<>();
+        if (subject instanceof Player) {
+            families.add("player");
+        } else if (subject instanceof LightningBolt) {
+            families.add("lightning");
+        } else if (subject instanceof Husk) {
+            families.add("husk");
+            families.add("zombie");
+            families.add("monster");
+            families.add("mob");
+        } else if (subject instanceof Zombie) {
+            families.add("zombie");
+            families.add("monster");
+            families.add("mob");
+        } else if (subject instanceof Monster) {
+            families.add("monster");
+            families.add("mob");
+        } else if (subject instanceof Mob) {
+            families.add("mob");
+        } else {
+            return null;
+        }
+        return families;
     }
 
     /**
