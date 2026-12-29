@@ -409,6 +409,26 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn('if (variant == null) return null;', source)
 
 
+    def test_skin_and_mark_variant_filters_resolve_source_components(self):
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        entity_path = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
+        runtimes = []
+        entities = []
+        for loader in LOADERS:
+            runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            entity = (ROOT / loader / entity_path).read_text(encoding="utf-8")
+            runtimes.append(runtime)
+            entities.append(entity)
+            self.assertIn('"is_skin_id".equals(test)', runtime)
+            self.assertIn('"is_mark_variant".equals(test)', runtime)
+            self.assertIn("subjectCore.getBedrockSkinId()", runtime)
+            self.assertIn("subjectCore.getBedrockMarkVariant()", runtime)
+            self.assertIn("resolveBedrockIntegerComponent", entity)
+            self.assertIn('"minecraft:skin_id"', entity)
+            self.assertIn('"minecraft:mark_variant"', entity)
+        self.assertEqual(runtimes[0], runtimes[1])
+        self.assertEqual(entities[0], entities[1])
+
     def test_has_target_filter_uses_live_mob_target_and_fails_closed(self):
         runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
         test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
