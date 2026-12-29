@@ -30,6 +30,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.trading.Merchant;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.server.level.ServerPlayer;
@@ -285,6 +286,16 @@ public final class BedrockEntityEventRuntime {
         if ("has_tag".equals(test)) {
             if (filter.has("domain")) return new FilterResult(false, false);
             return evaluateHasComponentGroup(filterSubject.getTags(), filter.get("value"), operator);
+        }
+
+        if ("has_trade_supply".equals(test)) {
+            if (filter.has("domain")) return new FilterResult(false, false);
+            JsonElement expectedSupply = filter.get("value");
+            // Bedrock defaults has_trade_supply to true when value is omitted.
+            if (expectedSupply == null) expectedSupply = new JsonPrimitive(true);
+            boolean hasSupply = filterSubject instanceof Merchant merchant
+                && merchant.getOffers().stream().anyMatch(offer -> !offer.isOutOfStock());
+            return evaluateBooleanFilter(hasSupply, expectedSupply, operator);
         }
 
         if ("is_owner".equals(test)) {
