@@ -52,6 +52,18 @@ public final class BedrockEntityEventRuntime {
     private record WeightedAction(double weight, JsonElement action) {}
     record FilterResult(boolean supported, boolean matches) {}
 
+    /**
+     * Damage-time state supplied by the loader adapter. The set can contain
+     * multiple Bedrock damage types (for example both "attack" and "fatal").
+     */
+    record DamageContext(Entity damagedEntity, Set<String> damageTypes) {
+        DamageContext {
+            if (damagedEntity == null) throw new IllegalArgumentException("damagedEntity cannot be null");
+            damageTypes = Set.copyOf(damageTypes);
+        }
+    }
+
+
     private static final class Counter {
         private int applied;
         private int unsupported;
@@ -182,15 +194,25 @@ public final class BedrockEntityEventRuntime {
      * combine all_of, any_of and none_of clauses. Unknown predicates fail closed.
      */
     private static FilterResult evaluateFilters(Entity entity, Entity other, JsonElement filters) {
+        return evaluateFilters(entity, other, filters, null);
+    }
+
+    static FilterResult evaluateDamageFilters(Entity entity, Entity other, JsonElement filters,
+                                              DamageContext damageContext) {
+        return evaluateFilters(entity, other, filters, damageContext);
+    }
+
+    private static FilterResult evaluateFilters(Entity entity, Entity other, JsonElement filters,
+                                                DamageContext damageContext) {
         if (filters == null || filters.isJsonNull()) return new FilterResult(false, false);
         if (filters.isJsonArray()) {
-            return evaluateFilterGroup(entity, other, filters.getAsJsonArray(), "all_of");
+            return evaluateFilterGroup(entity, other, filters.getAsJsonArray(), "all_of", damageContext);
         }
         if (!filters.isJsonObject()) return new FilterResult(false, false);
 
         JsonObject object = filters.getAsJsonObject();
         boolean hasGroup = object.has("all_of") || object.has("any_of") || object.has("none_of");
-        if (!hasGroup) return evaluateFilterLeaf(entity, other, object);
+        if (!hasGroup) return evaluateFilterLeaf(entity, other, object, damageContext);
 
         boolean matches = true;
         for (Map.Entry<String, JsonElement> entry : object.entrySet()) {
@@ -200,7 +222,8 @@ public final class BedrockEntityEventRuntime {
                 return new FilterResult(false, false);
             }
             if (!entry.getValue().isJsonArray()) return new FilterResult(false, false);
-            FilterResult group = evaluateFilterGroup(entity, other, entry.getValue().getAsJsonArray(), groupName);
+            FilterResult group = evaluateFilterGroup(
+                entity, other, entry.getValue().getAsJsonArray(), groupName, damageContext);
             if (!group.supported()) return group;
             matches &= group.matches();
         }
@@ -208,11 +231,11 @@ public final class BedrockEntityEventRuntime {
     }
 
     private static FilterResult evaluateFilterGroup(Entity entity, Entity other, JsonArray filters,
-                                                    String groupName) {
+                                                    String groupName, DamageContext damageContext) {
         boolean any = false;
         boolean all = true;
         for (JsonElement child : filters) {
-            FilterResult result = evaluateFilters(entity, other, child);
+            FilterResult result = evaluateFilters(entity, other, child, damageContext);
             if (!result.supported()) return result;
             any |= result.matches();
             all &= result.matches();
@@ -224,6 +247,11 @@ public final class BedrockEntityEventRuntime {
     }
 
     static FilterResult evaluateFilterLeaf(Entity entity, Entity other, JsonObject filter) {
+        return evaluateFilterLeaf(entity, other, filter, null);
+    }
+
+    private static FilterResult evaluateFilterLeaf(Entity entity, Entity other, JsonObject filter,
+                                                   DamageContext damageContext) {
         for (String key : filter.keySet()) {
             if (!"test".equals(key) && !"subject".equals(key) && !"domain".equals(key)
                 && !"operator".equals(key) && !"value".equals(key)) {
@@ -280,6 +308,25 @@ public final class BedrockEntityEventRuntime {
                 expectedState = new JsonPrimitive(true);
             }
             return evaluateBooleanFilter(readBooleanEntityState(test, filterSubject), expectedState, operator);
+        }
+
+        if ("has_damage".equals(test)) {
+            if (filter.has("domain") || damageContext == null
+                || damageContext.damagedEntity() != filterSubject) {
+                return new FilterResult(false, false);
+            }
+            JsonElement expectedDamage = filter.get("value");
+            if (expectedDamage == null || !expectedDamage.isJsonPrimitive()
+                || !expectedDamage.getAsJsonPrimitive().isString()) {
+                return new FilterResult(false, false);
+            }
+            String expectedType = expectedDamage.getAsString();
+            if (!Set.of("fatal", "attack", "projectile", "fall", "void",
+                    "suffocation", "drowning").contains(expectedType)) {
+                return new FilterResult(false, false);
+            }
+            boolean hasDamageType = damageContext.damageTypes().contains(expectedType);
+            return evaluateBooleanFilter(hasDamageType, new JsonPrimitive(true), operator);
         }
 
         if ("has_tag".equals(test)) {
