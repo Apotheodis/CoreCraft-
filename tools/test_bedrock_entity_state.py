@@ -487,5 +487,46 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn("in_water evaluates the supplied other entity", tests)
 
 
+
+    def test_is_owner_filter_uses_calling_entity_owner_uuid_and_persists_uuid(self):
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        core_path = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
+        spirit_path = Path("src/main/java/dev/theosis/corecraft/entity/SpiritMob.java")
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        for loader in LOADERS:
+            runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            core = (ROOT / loader / core_path).read_text(encoding="utf-8")
+            spirit = (ROOT / loader / spirit_path).read_text(encoding="utf-8")
+            tests = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            self.assertIn('if ("is_owner".equals(test))', runtime)
+            self.assertIn("entity instanceof OwnableEntity ownable", runtime)
+            self.assertIn("ownable.getOwnerUUID()", runtime)
+            self.assertIn("ownerUUID.equals(filterSubject.getUUID())", runtime)
+            self.assertIn("predicate defaults to true when value is omitted", runtime)
+            self.assertIn("implements BedrockVariantSubject, OwnableEntity", core)
+            self.assertIn("implements OwnableEntity", spirit)
+            self.assertIn("getOwnerUUID()", core)
+            self.assertIn("getOwnerUUID()", spirit)
+            self.assertIn('tag.putUUID(BEDROCK_OWNER_TAG, this.bedrockOwnerUUID)', core)
+            self.assertIn('tag.putUUID(BEDROCK_OWNER_TAG, this.bedrockOwnerUUID)', spirit)
+            self.assertIn('tag.hasUUID(BEDROCK_OWNER_TAG)', core)
+            self.assertIn('tag.hasUUID(BEDROCK_OWNER_TAG)', spirit)
+            self.assertIn("bedrockIsOwnerMatchesTheCallingEntityOwner", tests)
+            self.assertIn("is_owner matches the owner UUID of the calling entity", tests)
+            self.assertNotIn("makeMockServerPlayerInLevel", tests)
+        self.assertEqual(
+            (ROOT / LOADERS[0] / runtime_path).read_text(encoding="utf-8"),
+            (ROOT / LOADERS[1] / runtime_path).read_text(encoding="utf-8"),
+        )
+        self.assertEqual(
+            (ROOT / LOADERS[0] / core_path).read_text(encoding="utf-8"),
+            (ROOT / LOADERS[1] / core_path).read_text(encoding="utf-8"),
+        )
+        self.assertEqual(
+            (ROOT / LOADERS[0] / spirit_path).read_text(encoding="utf-8"),
+            (ROOT / LOADERS[1] / spirit_path).read_text(encoding="utf-8"),
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

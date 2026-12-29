@@ -27,6 +27,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.biome.Biome;
@@ -279,6 +280,18 @@ public final class BedrockEntityEventRuntime {
                 expectedState = new JsonPrimitive(true);
             }
             return evaluateBooleanFilter(readBooleanEntityState(test, filterSubject), expectedState, operator);
+        }
+
+        if ("is_owner".equals(test)) {
+            if (filter.has("domain") || !(entity instanceof OwnableEntity ownable)) {
+                return new FilterResult(false, false);
+            }
+            JsonElement expectedOwner = filter.get("value");
+            // Bedrock's is_owner predicate defaults to true when value is omitted.
+            if (expectedOwner == null) expectedOwner = new JsonPrimitive(true);
+            java.util.UUID ownerUUID = ownable.getOwnerUUID();
+            boolean subjectIsOwner = ownerUUID != null && ownerUUID.equals(filterSubject.getUUID());
+            return evaluateBooleanFilter(subjectIsOwner, expectedOwner, operator);
         }
 
         if ("has_target".equals(test)) {

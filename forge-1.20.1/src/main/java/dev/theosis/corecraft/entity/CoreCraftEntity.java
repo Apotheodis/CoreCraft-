@@ -5,6 +5,7 @@ import java.util.LinkedHashSet;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.ByteTag;
 import net.minecraft.nbt.CompoundTag;
@@ -15,6 +16,7 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -29,12 +31,24 @@ import net.minecraft.world.level.Level;
  * Bedrock component-group membership and entity properties are persisted as
  * source state. Health, movement and attack payloads are adapted to vanilla attributes.
  */
-public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubject {
+public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubject, OwnableEntity {
     private static final String BEDROCK_GROUPS_TAG = "CoreCraftBedrockGroups";
     private static final String BEDROCK_PROPERTIES_TAG = "CoreCraftBedrockProperties";
+    private static final String BEDROCK_OWNER_TAG = "CoreCraftBedrockOwner";
 
     private final Set<String> bedrockComponentGroups = new LinkedHashSet<>();
     private final CompoundTag bedrockProperties = new CompoundTag();
+    private UUID bedrockOwnerUUID;
+
+    @Override
+    public final UUID getOwnerUUID() {
+        return this.bedrockOwnerUUID;
+    }
+
+    /** Sets the source-backed owner reference used by Bedrock owner filters. */
+    public final void setBedrockOwnerUUID(UUID ownerUUID) {
+        this.bedrockOwnerUUID = ownerUUID;
+    }
 
     public CoreCraftEntity(EntityType<? extends CoreCraftEntity> type, Level level) {
         super(type, level);
@@ -306,6 +320,11 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
+        if (this.bedrockOwnerUUID != null) {
+            tag.putUUID(BEDROCK_OWNER_TAG, this.bedrockOwnerUUID);
+        } else {
+            tag.remove(BEDROCK_OWNER_TAG);
+        }
 
         ListTag groups = new ListTag();
         for (String group : this.bedrockComponentGroups) {
@@ -318,6 +337,8 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        this.bedrockOwnerUUID = tag.hasUUID(BEDROCK_OWNER_TAG)
+            ? tag.getUUID(BEDROCK_OWNER_TAG) : null;
 
         this.bedrockComponentGroups.clear();
         ListTag groups = tag.getList(BEDROCK_GROUPS_TAG, Tag.TAG_STRING);
