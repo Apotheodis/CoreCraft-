@@ -996,7 +996,7 @@ public final class BedrockBiomeTagGameTests {
             helper.assertTrue(waterContactOnly.supported() && waterContactOnly.matches(),
                 "is_underwater distinguishes partial water contact from full submersion");
             helper.succeed();
-        });        });
+        });
     }
 
     @PrefixGameTestTemplate(false)
