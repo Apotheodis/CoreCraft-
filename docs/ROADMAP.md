@@ -51,6 +51,8 @@
 
 - Bedrock `has_target` filters now resolve the selected Mob's live target, including the source default value and explicit `other` subject.
 
+- Bedrock fluid-state filters `in_water` and `in_lava` now map to the selected entity's live fluid contact; omitted `in_lava` values default to true.
+
 ## Remaining work
 
 1. **Entity AI and state transitions**
