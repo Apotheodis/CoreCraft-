@@ -2,6 +2,7 @@ package dev.theosis.corecraft.entity;
 
 import java.util.Collections;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.Set;
@@ -42,9 +43,13 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     private static final String BEDROCK_GROUPS_TAG = "CoreCraftBedrockGroups";
     private static final String BEDROCK_PROPERTIES_TAG = "CoreCraftBedrockProperties";
     private static final String BEDROCK_OWNER_TAG = "CoreCraftBedrockOwner";
+    private static final String BEDROCK_TIMERS_TAG = "CoreCraftBedrockTimers";
+    private static final String BEDROCK_ROOT_TIMERS_INITIALIZED_TAG = "CoreCraftBedrockRootTimersInitialized";
 
     private final Set<String> bedrockComponentGroups = new LinkedHashSet<>();
     private final CompoundTag bedrockProperties = new CompoundTag();
+    private final Map<String, Integer> bedrockTimerState = new java.util.LinkedHashMap<>();
+    private boolean bedrockRootTimerInitialized;
     private UUID bedrockOwnerUUID;
 
     @Override
@@ -75,6 +80,30 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     public CoreCraftEntity(EntityType<? extends CoreCraftEntity> type, Level level) {
         super(type, level);
         initializeBedrockPropertyDefaults();
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (!this.level().isClientSide) {
+            BedrockEntityTimerRuntime.tick(this);
+        }
+    }
+
+    final String getBedrockEntityId() {
+        return BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
+    }
+
+    final Map<String, Integer> getBedrockTimerState() {
+        return this.bedrockTimerState;
+    }
+
+    final boolean isBedrockRootTimerInitialized() {
+        return this.bedrockRootTimerInitialized;
+    }
+
+    final void setBedrockRootTimerInitialized(boolean initialized) {
+        this.bedrockRootTimerInitialized = initialized;
     }
 
     /**
@@ -228,8 +257,12 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
      * @return true when the group was not already active
      */
     public final boolean addBedrockComponentGroup(String groupId) {
-        boolean changed = this.bedrockComponentGroups.add(requireBedrockKey(groupId));
-        if (changed) refreshBedrockComponentAttributes();
+        String key = requireBedrockKey(groupId);
+        boolean changed = this.bedrockComponentGroups.add(key);
+        if (changed) {
+            BedrockEntityTimerRuntime.onGroupAdded(this, key);
+            refreshBedrockComponentAttributes();
+        }
         return changed;
     }
 
@@ -239,8 +272,12 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
      * @return true when the group was active
      */
     public final boolean removeBedrockComponentGroup(String groupId) {
-        boolean changed = this.bedrockComponentGroups.remove(requireBedrockKey(groupId));
-        if (changed) refreshBedrockComponentAttributes();
+        String key = requireBedrockKey(groupId);
+        boolean changed = this.bedrockComponentGroups.remove(key);
+        if (changed) {
+            BedrockEntityTimerRuntime.onGroupRemoved(this, key);
+            refreshBedrockComponentAttributes();
+        }
         return changed;
     }
 
@@ -473,6 +510,14 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         }
         tag.put(BEDROCK_GROUPS_TAG, groups);
         tag.put(BEDROCK_PROPERTIES_TAG, this.bedrockProperties.copy());
+        CompoundTag timers = new CompoundTag();
+        for (Map.Entry<String, Integer> timer : this.bedrockTimerState.entrySet()) {
+            if (timer.getValue() != null && timer.getValue() > 0) {
+                timers.putInt(timer.getKey(), timer.getValue());
+            }
+        }
+        tag.put(BEDROCK_TIMERS_TAG, timers);
+        tag.putBoolean(BEDROCK_ROOT_TIMERS_INITIALIZED_TAG, this.bedrockRootTimerInitialized);
     }
 
     @Override
@@ -482,6 +527,17 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             ? tag.getUUID(BEDROCK_OWNER_TAG) : null;
 
         this.bedrockComponentGroups.clear();
+        this.bedrockTimerState.clear();
+        this.bedrockRootTimerInitialized = tag.getBoolean(BEDROCK_ROOT_TIMERS_INITIALIZED_TAG);
+        if (tag.contains(BEDROCK_TIMERS_TAG, Tag.TAG_COMPOUND)) {
+            CompoundTag timers = tag.getCompound(BEDROCK_TIMERS_TAG);
+            for (String key : timers.getAllKeys()) {
+                int remaining = timers.getInt(key);
+                if (!key.isBlank() && remaining > 0) {
+                    this.bedrockTimerState.put(key, remaining);
+                }
+            }
+        }
         ListTag groups = tag.getList(BEDROCK_GROUPS_TAG, Tag.TAG_STRING);
         for (int index = 0; index < groups.size(); index++) {
             String group = groups.getString(index);
@@ -496,6 +552,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             this.bedrockProperties.merge(tag.getCompound(BEDROCK_PROPERTIES_TAG).copy());
         }
         refreshBedrockComponentAttributes();
+        BedrockEntityTimerRuntime.restoreActiveTimers(this);
     }
 
     /**
