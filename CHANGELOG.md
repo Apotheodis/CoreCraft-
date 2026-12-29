@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- Bedrock `is_tamed` filters now recognize persisted owner UUIDs on source-backed Core Craft entities while preserving vanilla `TamableAnimal` state on both loaders.
+
 ### Added
 - Bedrock `playsound` now supports source-pack `@a` and `@a[r=15]` recipients, compact `~~~` and standard relative coordinates, and documented volume/pitch/minimum-volume ranges. It sends targeted server sound packets, including cross-dimension `@a` broadcasts and dimension-local radius selection.
 - Bedrock `is_skin_id` and `is_mark_variant` filters now read root and active component-group values, including implicit zero defaults, for selected CoreCraft entities.
