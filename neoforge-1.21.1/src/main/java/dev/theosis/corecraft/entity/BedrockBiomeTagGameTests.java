@@ -881,8 +881,8 @@ public final class BedrockBiomeTagGameTests {
                 }
             }
         }
-        Entity submergedEntity = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE,
-            new Vec3(7.5D, 1.0D, 1.5D));
+        net.minecraft.world.entity.Mob submergedEntity = (net.minecraft.world.entity.Mob) helper.spawn(
+            net.minecraft.world.entity.EntityType.ZOMBIE, new Vec3(7.5D, 1.0D, 1.5D));
         submergedEntity.setNoAi(true);
 
         // Fluid contact and eye-submersion state are refreshed by entity ticks.
