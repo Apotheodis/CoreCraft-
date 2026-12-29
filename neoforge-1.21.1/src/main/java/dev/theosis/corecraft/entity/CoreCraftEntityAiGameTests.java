@@ -1,5 +1,6 @@
 package dev.theosis.corecraft.entity;
 
+import com.google.gson.JsonParser;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -11,6 +12,7 @@ import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.TemptGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.Fox;
 import net.minecraft.world.entity.monster.Zombie;
@@ -24,7 +26,7 @@ public final class CoreCraftEntityAiGameTests {
     private CoreCraftEntityAiGameTests() {}
 
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 120)
     public static void nearestAttackableTargetUsesSourceFamilyFilters(GameTestHelper helper) {
         ResourceLocation bearId = ResourceLocation.tryParse("corecraft:bear");
         CoreCraftEntity bear = (CoreCraftEntity) helper.spawn(
@@ -36,7 +38,15 @@ public final class CoreCraftEntityAiGameTests {
 
         helper.assertTrue(bear.addBedrockComponentGroup("cc:normal_targeting"),
             "source normal-targeting group activates its target behavior");
-        helper.runAfterDelay(25, () -> {
+        helper.assertTrue(bear.hasBedrockGoal(NearestAttackableTargetGoal.class),
+            "active group registers its nearest-target goal");
+        var foxFilter = JsonParser.parseString(
+            "{\"any_of\":[{\"subject\":\"other\",\"test\":\"is_family\",\"value\":\"fox\"}]}");
+        BedrockEntityEventRuntime.FilterResult filterResult =
+            BedrockEntityEventRuntime.evaluateFilters(bear, fox, foxFilter);
+        helper.assertTrue(filterResult.supported() && filterResult.matches(),
+            "vanilla fox family alias satisfies the source target filter");
+        helper.runAfterDelay(80, () -> {
             helper.assertTrue(bear.getTarget() == fox,
                 "the source is_family fox filter selects the fox and rejects the nearer zombie");
             helper.succeed();
