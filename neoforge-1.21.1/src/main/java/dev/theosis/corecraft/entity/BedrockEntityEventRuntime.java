@@ -459,7 +459,7 @@ public final class BedrockEntityEventRuntime {
     private static boolean isBooleanEntityStateFilter(String test) {
         return switch (test) {
             case "in_lava", "in_water", "is_alive", "is_baby", "is_daytime", "is_in_water",
-                 "is_moving", "is_on_ground", "is_riding", "is_sleeping", "is_underwater",
+                 "is_moving", "is_on_ground", "is_riding", "is_sleeping", "is_underwater", "on_ground",
                  "is_sneaking", "is_sprinting", "is_tamed", "is_wet" -> true;
             default -> false;
         };
@@ -475,7 +475,7 @@ public final class BedrockEntityEventRuntime {
             case "is_underwater" -> subject.isUnderWater();
             case "is_leashed" -> subject instanceof Mob mob ? mob.isLeashed() : null;
             case "is_moving" -> subject.getDeltaMovement().lengthSqr() > 1.0E-6D;
-            case "is_on_ground" -> subject.onGround();
+            case "on_ground", "is_on_ground" -> subject.onGround();
             case "is_riding" -> subject.isPassenger();
             case "is_sleeping" -> subject instanceof LivingEntity living ? living.isSleeping() : null;
             case "is_sneaking" -> subject.isShiftKeyDown();
