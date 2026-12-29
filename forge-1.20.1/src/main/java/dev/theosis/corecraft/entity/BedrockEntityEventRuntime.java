@@ -433,7 +433,8 @@ public final class BedrockEntityEventRuntime {
             case "is_alive" -> subject.isAlive();
             case "is_baby" -> subject instanceof AgeableMob ageable ? ageable.isBaby() : null;
             case "is_daytime" -> subject.level().isDay();
-            case "in_lava" -> subject.isInLava();\n            case "in_water", "is_in_water" -> subject.isInWater();
+            case "in_lava" -> subject.isInLava();
+            case "in_water", "is_in_water" -> subject.isInWater();
             case "is_leashed" -> subject instanceof Mob mob ? mob.isLeashed() : null;
             case "is_moving" -> subject.getDeltaMovement().lengthSqr() > 1.0E-6D;
             case "is_on_ground" -> subject.onGround();
