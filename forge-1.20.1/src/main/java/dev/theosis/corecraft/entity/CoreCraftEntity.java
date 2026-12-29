@@ -724,8 +724,13 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         for (JsonElement definition : entityTypes.getAsJsonArray()) {
             if (!definition.isJsonObject()) continue;
             JsonObject type = definition.getAsJsonObject();
-            double maxDistance = readGoalNumber(type, "max_dist",
-                Math.max(1.0D, this.getAttributeValue(Attributes.FOLLOW_RANGE)));
+            JsonElement maxDistanceValue = type.get("max_dist");
+            double maxDistance = Math.max(1.0D, this.getAttributeValue(Attributes.FOLLOW_RANGE));
+            if (maxDistanceValue != null) {
+                if (!maxDistanceValue.isJsonPrimitive()
+                    || !maxDistanceValue.getAsJsonPrimitive().isNumber()) continue;
+                maxDistance = maxDistanceValue.getAsDouble();
+            }
             if (!Double.isFinite(maxDistance) || maxDistance <= 0.0D || maxDistance > 512.0D
                 || this.distanceToSqr(target) > maxDistance * maxDistance) continue;
 
