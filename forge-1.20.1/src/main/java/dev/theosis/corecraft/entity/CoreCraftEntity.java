@@ -599,6 +599,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             int fallbackPriority = switch (behavior) {
                 case "minecraft:behavior.float" -> 0;
                 case "minecraft:behavior.hurt_by_target" -> 1;
+                case "minecraft:behavior.nearest_attackable_target" -> 4;
                 case "minecraft:behavior.panic" -> 2;
                 case "minecraft:behavior.melee_attack" -> 3;
                 case "minecraft:behavior.tempt" -> 4;
@@ -644,6 +645,19 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                         addBedrockGoal(priority,
                             new net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal(this), true);
                     }
+                }
+                case "minecraft:behavior.nearest_attackable_target" -> {
+                    JsonElement entityTypes = options.get("entity_types");
+                    if (entityTypes == null || !entityTypes.isJsonArray()
+                        || entityTypes.getAsJsonArray().isEmpty()) continue;
+                    int scanInterval = readBedrockGoalInteger(options.get("scan_interval"), 10, 1, 1200);
+                    Boolean mustSee = readBedrockGoalBoolean(options.get("must_see"), true);
+                    if (scanInterval <= 0 || mustSee == null) continue;
+                    addBedrockGoal(priority,
+                        new net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal<>(
+                            this, net.minecraft.world.entity.LivingEntity.class, scanInterval,
+                            mustSee, false, target -> matchesBedrockTargetTypes(target, entityTypes)),
+                        true);
                 }
                 case "minecraft:behavior.melee_attack" -> {
                     double speed = readGoalNumber(options, "speed_multiplier", 1.0D);
@@ -699,6 +713,40 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 }
             }
         }
+    }
+
+    private boolean matchesBedrockTargetTypes(net.minecraft.world.entity.LivingEntity target,
+                                               JsonElement entityTypes) {
+        for (JsonElement definition : entityTypes.getAsJsonArray()) {
+            if (!definition.isJsonObject()) continue;
+            JsonObject type = definition.getAsJsonObject();
+            double maxDistance = readGoalNumber(type, "max_dist",
+                Math.max(1.0D, this.getAttributeValue(Attributes.FOLLOW_RANGE)));
+            if (!Double.isFinite(maxDistance) || maxDistance <= 0.0D || maxDistance > 512.0D
+                || this.distanceToSqr(target) > maxDistance * maxDistance) continue;
+
+            JsonElement filters = type.get("filters");
+            if (filters == null) return true;
+            BedrockEntityEventRuntime.FilterResult result =
+                BedrockEntityEventRuntime.evaluateFilters(this, target, filters);
+            if (result.supported() && result.matches()) return true;
+        }
+        return false;
+    }
+
+    private static int readBedrockGoalInteger(JsonElement value, int fallback, int min, int max) {
+        if (value == null) return fallback;
+        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) return -1;
+        double number = value.getAsDouble();
+        if (!Double.isFinite(number) || number != Math.rint(number)
+            || number < min || number > max) return -1;
+        return (int) number;
+    }
+
+    private static Boolean readBedrockGoalBoolean(JsonElement value, boolean fallback) {
+        if (value == null) return fallback;
+        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isBoolean()) return null;
+        return value.getAsBoolean();
     }
 
     private void addBedrockGoal(int priority, net.minecraft.world.entity.ai.goal.Goal goal,
