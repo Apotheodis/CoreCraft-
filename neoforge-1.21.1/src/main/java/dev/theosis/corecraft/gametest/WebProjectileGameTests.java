@@ -172,9 +172,9 @@ public final class WebProjectileGameTests {
 
         BedrockEntityEventRuntime.ExecutionResult stringTrigger =
             capybara.triggerBedrockEvent("cc:feed_rice");
-        helper.assertTrue(stringTrigger.appliedOperations() == 2
-                && stringTrigger.unsupportedOperations() == 2,
-            "string self-trigger must execute the nested event while reporting both unsupported sound and particle commands");
+        helper.assertTrue(stringTrigger.appliedOperations() == 3
+                && stringTrigger.unsupportedOperations() == 1,
+            "string self-trigger must play the mapped cat eating sound, execute the nested event, and report the unsupported particle command");
         helper.assertTrue(capybara.hasBedrockComponentGroup("cc:look_for_mud"),
             "cc:feed_rice must dispatch cc:start_look_for_mud");
 
@@ -680,7 +680,7 @@ public final class WebProjectileGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
-    public static void bedrockQueueCommandSupportsOnlySelfTagOperations(GameTestHelper helper) {
+    public static void bedrockQueueCommandSupportsSelfTagsAndTargetedSounds(GameTestHelper helper) {
         var registration = EntityRegistry.GENERATED_BULK.stream()
             .filter(entry -> "capybara".equals(entry.getId().getPath()))
             .findFirst()
@@ -702,8 +702,8 @@ public final class WebProjectileGameTests {
             """);
         BedrockEntityEventRuntime.ExecutionResult result =
             BedrockEntityEventRuntime.execute(entity, commands);
-        helper.assertTrue(result.appliedOperations() == 2 && result.unsupportedOperations() == 2,
-            "self tag add/remove commands must execute while sound and non-self selectors remain unsupported");
+        helper.assertTrue(result.appliedOperations() == 3 && result.unsupportedOperations() == 1,
+            "self tag add/remove and supported @a playsound commands execute while unsupported @e selectors remain fail-closed");
         helper.assertTrue(entity.getTags().contains("cc:added_by_bedrock_event")
                 && !entity.getTags().contains("cc:remove_me")
                 && !entity.getTags().contains("cc:must_not_target_others"),

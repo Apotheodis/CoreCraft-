@@ -59,6 +59,8 @@
 
 - Bedrock `is_owner` now compares the selected subject UUID with the calling entity's owner UUID. Generic CoreCraft mobs and dedicated spirit mobs persist owner UUIDs; automatic source `minecraft:tameable` owner assignment remains open.
 
+- Bedrock `playsound` now resolves every vanilla sound name used by the source pack (`random.eat`, `mob.cat.eat`, `mob.armor_stand.land`, `step.dirt_with_roots`, `fall.dirt_with_roots` added to the existing mappings) on both loaders; unregistered custom `cc:` sounds remain fail-closed. The `is_leashed` boolean filter now evaluates live Mob leash state instead of failing closed as unsupported.
+
 ## Remaining work
 
 1. **Entity AI and state transitions**

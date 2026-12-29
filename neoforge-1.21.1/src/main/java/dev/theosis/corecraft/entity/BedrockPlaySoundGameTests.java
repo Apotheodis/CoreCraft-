@@ -79,4 +79,38 @@ public final class BedrockPlaySoundGameTests {
             "minimum volume below the Bedrock range is rejected");
         helper.succeed();
     }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockPlaySoundResolvesEverySourcePackSoundName(GameTestHelper helper) {
+        // Every playsound name used by the source pack must resolve to a
+        // registered Java sound event, except the custom cc: sounds, which
+        // have no Java registration and must keep failing closed.
+        String[][] mappings = {
+            {"random.break", "minecraft:entity.item.break"},
+            {"random.pop", "minecraft:entity.item.pickup"},
+            {"random.eat", "minecraft:entity.generic.eat"},
+            {"mob.villager.yes", "minecraft:entity.villager.yes"},
+            {"mob.villager.no", "minecraft:entity.villager.no"},
+            {"mob.sheep.shear", "minecraft:entity.sheep.shear"},
+            {"mob.cat.eat", "minecraft:entity.cat.eat"},
+            {"mob.armor_stand.land", "minecraft:entity.armor_stand.fall"},
+            {"item.shield.block", "minecraft:item.shield.block"},
+            {"step.dirt_with_roots", "minecraft:block.rooted_dirt.step"},
+            {"fall.dirt_with_roots", "minecraft:block.rooted_dirt.fall"},
+        };
+        for (String[] mapping : mappings) {
+            var resolved = BedrockEntityEventRuntime.resolveBedrockSoundId(mapping[0]);
+            helper.assertTrue(resolved != null
+                    && resolved.toString().equals(mapping[1])
+                    && net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.containsKey(resolved),
+                "Bedrock sound " + mapping[0] + " resolves to registered Java sound " + mapping[1]);
+        }
+        var custom = BedrockEntityEventRuntime.resolveBedrockSoundId("cc:backpack.open");
+        helper.assertTrue(custom != null
+                && !net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.containsKey(custom),
+            "unregistered custom cc: sounds remain unsupported instead of being guessed");
+        helper.succeed();
+    }
+
 }
