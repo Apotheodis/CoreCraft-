@@ -53,6 +53,19 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject 
         return Collections.unmodifiableSet(this.bedrockComponentGroups);
     }
 
+    /** Returns the Bedrock type families declared by this villager's source profile. */
+    public final Set<String> getBedrockFamilies() {
+        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
+        Set<String> families = new LinkedHashSet<>();
+        CoreCraftEntity.collectBedrockFamilies(
+            families, BedrockEntityEventRegistry.getRootComponent(entityId, "minecraft:type_family"));
+        for (String groupId : this.bedrockComponentGroups) {
+            CoreCraftEntity.collectBedrockFamilies(
+                families, BedrockEntityEventRegistry.getComponentGroup(entityId, groupId));
+        }
+        return Collections.unmodifiableSet(families);
+    }
+
     @Override
     public final Integer getBedrockVariant() {
         return getBedrockIntegerComponent("minecraft:variant");
