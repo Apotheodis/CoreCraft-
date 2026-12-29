@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -56,13 +57,18 @@ final class BedrockTransformationState {
         if (this.remainingTicks > 0) return;
 
         ResourceLocation targetId = ResourceLocation.tryParse(this.target);
-        if (targetId == null || !BuiltInRegistries.ENTITY_TYPE.containsKey(targetId)) {
+        if (targetId == null) {
             clear();
             return;
         }
-        EntityType<?> targetType = BuiltInRegistries.ENTITY_TYPE.get(targetId);
-        if ("minecraft:zombie_villager_v2".equals(this.target)) {
-            targetType = EntityType.ZOMBIE_VILLAGER;
+        boolean zombieVillagerTarget = "minecraft:zombie_villager_v2".equals(this.target);
+        EntityType<?> targetType = zombieVillagerTarget
+            ? EntityType.ZOMBIE_VILLAGER : BuiltInRegistries.ENTITY_TYPE.get(targetId);
+        ResourceLocation registeredTargetId = BuiltInRegistries.ENTITY_TYPE.getKey(targetType);
+        if (targetType == null || registeredTargetId == null
+            || !BuiltInRegistries.ENTITY_TYPE.containsKey(registeredTargetId)) {
+            clear();
+            return;
         }
 
         float health = source.getHealth();
@@ -100,7 +106,7 @@ final class BedrockTransformationState {
     }
 
     void load(CompoundTag tag) {
-        this.target = tag.contains(TARGET_TAG, CompoundTag.TAG_STRING)
+        this.target = tag.contains(TARGET_TAG, Tag.TAG_STRING)
             ? tag.getString(TARGET_TAG) : null;
         this.remainingTicks = this.target == null ? -1
             : Math.max(0, tag.getInt(TICKS_TAG));
