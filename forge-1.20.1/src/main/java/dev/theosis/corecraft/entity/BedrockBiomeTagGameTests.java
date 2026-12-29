@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -697,11 +698,11 @@ public final class BedrockBiomeTagGameTests {
                 && restoredVillager.getBedrockComponentGroups().contains("snow_villager"),
             "advanced villager component groups survive NBT save and restore");
         var restoredSkin = BedrockEntityEventRuntime.evaluateFilterLeaf(caller, restoredVillager,
-            JsonParser.parseString("{\\"subject\\":\\"other\\",\\"test\\":\\"is_skin_id\\",\\"value\\":3}").getAsJsonObject());
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_skin_id\",\"value\":3}").getAsJsonObject());
         helper.assertTrue(restoredSkin.supported() && restoredSkin.matches(),
             "is_skin_id reads the restored advanced villager state");
         var restoredMark = BedrockEntityEventRuntime.evaluateFilterLeaf(caller, restoredVillager,
-            JsonParser.parseString("{\\"subject\\":\\"other\\",\\"test\\":\\"is_mark_variant\\",\\"value\\":4}").getAsJsonObject());
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_mark_variant\",\"value\":4}").getAsJsonObject());
         helper.assertTrue(restoredMark.supported() && restoredMark.matches(),
             "is_mark_variant reads the restored advanced villager state");
 
