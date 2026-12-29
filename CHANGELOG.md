@@ -4,6 +4,7 @@
 
 ### Added
 - Source-driven Bedrock `minecraft:tameable` support for the owl, including rabbit/cod/salmon inputs, its 33% per-use probability, owner UUID persistence, and the original `cc:tamed` event.
+- Bedrock `is_underwater` now distinguishes full eye submersion from partial water contact for environment/event filters.
 
 ### Fixed
 - Bedrock `is_tamed` filters now recognize persisted owner UUIDs on source-backed Core Craft entities while preserving vanilla `TamableAnimal` state on both loaders.
