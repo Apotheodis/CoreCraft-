@@ -528,5 +528,25 @@ class BedrockEntityStateTests(unittest.TestCase):
         )
 
 
+    def test_bedrock_tameable_runtime_reads_source_items_probability_and_event(self):
+        entity_path = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        entities = []
+        for loader in LOADERS:
+            entity = (ROOT / loader / entity_path).read_text(encoding="utf-8")
+            tests = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            entities.append(entity)
+            self.assertIn("getRootComponent(", entity)
+            self.assertIn('"minecraft:tameable"', entity)
+            self.assertIn('if (!identifier.contains(":"))', entity)
+            self.assertIn("roll < tameable.probability()", entity)
+            self.assertIn("triggerBedrockEvent(tameable.eventName(), other)", entity)
+            self.assertIn("setBedrockOwnerUUID(ownerUuid)", entity)
+            self.assertIn("bedrockTameableUsesSourceItemsProbabilityAndEvent", tests)
+            self.assertIn("source cc:tamed event", tests)
+            self.assertIn("tame owner and component groups survive NBT save and restore", tests)
+        self.assertEqual(entities[0], entities[1])
+
+
 if __name__ == "__main__":
     unittest.main()

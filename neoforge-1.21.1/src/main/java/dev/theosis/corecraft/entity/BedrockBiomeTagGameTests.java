@@ -99,6 +99,76 @@ public final class BedrockBiomeTagGameTests {
 
     @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockTameableUsesSourceItemsProbabilityAndEvent(GameTestHelper helper) {
+        ResourceLocation owlId = ResourceLocation.tryParse("corecraft:owl");
+        helper.assertTrue(owlId != null && BuiltInRegistries.ENTITY_TYPE.containsKey(owlId),
+            "source owl entity type is registered");
+        Entity owlEntity = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(owlId),
+            new Vec3(1.5D, 1.0D, 1.5D));
+        helper.assertTrue(owlEntity instanceof CoreCraftEntity,
+            "source owl uses the generic CoreCraft entity runtime");
+        CoreCraftEntity owl = (CoreCraftEntity) owlEntity;
+        java.util.UUID ownerUuid = java.util.UUID.randomUUID();
+
+        net.minecraft.world.item.ItemStack unsupported = new net.minecraft.world.item.ItemStack(
+            net.minecraft.world.item.Items.BONE, 1);
+        helper.assertTrue(!owl.tryBedrockTame(ownerUuid, null, unsupported, false, 0.1F)
+                && unsupported.getCount() == 1 && owl.getOwnerUUID() == null,
+            "items outside the source tame_items list do not trigger or consume a tame attempt");
+
+        net.minecraft.world.item.ItemStack rabbit = new net.minecraft.world.item.ItemStack(
+            net.minecraft.world.item.Items.RABBIT, 2);
+        net.minecraft.world.item.ItemStack cod = new net.minecraft.world.item.ItemStack(
+            net.minecraft.world.item.Items.COD, 2);
+        net.minecraft.world.item.ItemStack salmon = new net.minecraft.world.item.ItemStack(
+            net.minecraft.world.item.Items.SALMON, 2);
+        helper.assertTrue(owl.tryBedrockTame(ownerUuid, null, rabbit, false, 0.34F)
+                && rabbit.getCount() == 1,
+            "rabbit is accepted and consumed after a failed 33 percent taming roll");
+        helper.assertTrue(owl.tryBedrockTame(ownerUuid, null, cod, false, 0.34F)
+                && cod.getCount() == 1,
+            "cod is accepted and consumed after a failed 33 percent taming roll");
+        helper.assertTrue(owl.tryBedrockTame(ownerUuid, null, salmon, false, 0.34F)
+                && salmon.getCount() == 1 && owl.getOwnerUUID() == null,
+            "salmon is accepted and failed attempts leave the owl untamed");
+
+        net.minecraft.world.item.ItemStack successfulSalmon = new net.minecraft.world.item.ItemStack(
+            net.minecraft.world.item.Items.SALMON, 2);
+        helper.assertTrue(owl.tryBedrockTame(ownerUuid, null, successfulSalmon, false, 0.32F)
+                && successfulSalmon.getCount() == 1,
+            "a successful roll consumes one source tame item");
+        helper.assertTrue(ownerUuid.equals(owl.getOwnerUUID()),
+            "successful taming stores the interacting player's UUID");
+        helper.assertTrue(owl.hasBedrockComponentGroup("cc:tamed")
+                && owl.hasBedrockComponentGroup("cc:find_mount"),
+            "successful taming dispatches the source cc:tamed event and activates its groups");
+
+        net.minecraft.nbt.CompoundTag saved = new net.minecraft.nbt.CompoundTag();
+        owl.addAdditionalSaveData(saved);
+        Entity restoredEntity = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(owlId),
+            new Vec3(4.5D, 1.0D, 1.5D));
+        helper.assertTrue(restoredEntity instanceof CoreCraftEntity,
+            "restored owl uses the generic CoreCraft entity runtime");
+        CoreCraftEntity restored = (CoreCraftEntity) restoredEntity;
+        restored.readAdditionalSaveData(saved);
+        helper.assertTrue(ownerUuid.equals(restored.getOwnerUUID())
+                && restored.hasBedrockComponentGroup("cc:tamed")
+                && restored.hasBedrockComponentGroup("cc:find_mount"),
+            "tame owner and component groups survive NBT save and restore");
+
+        Entity creativeOwlEntity = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(owlId),
+            new Vec3(7.5D, 1.0D, 1.5D));
+        CoreCraftEntity creativeOwl = (CoreCraftEntity) creativeOwlEntity;
+        net.minecraft.world.item.ItemStack creativeItem = new net.minecraft.world.item.ItemStack(
+            net.minecraft.world.item.Items.RABBIT, 2);
+        helper.assertTrue(creativeOwl.tryBedrockTame(java.util.UUID.randomUUID(), null,
+                creativeItem, true, 0.1F) && creativeItem.getCount() == 2,
+            "creative taming does not consume the source tame item");
+        helper.succeed();
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockBooleanEntityStateFiltersCompareAndFailClosed(GameTestHelper helper) {
         var positive = BedrockEntityEventRuntime.evaluateBooleanFilter(
             true, JsonParser.parseString("true"), "=="
