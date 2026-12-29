@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.Map;
 
 /**
- * Executes the audited, self-targeted and unfiltered Bedrock minecraft:timer
+ * Executes the audited, self-targeted Bedrock minecraft:timer
  * subset for generic CoreCraftEntity instances. Timers are scoped to the root
  * entity or to one active component group and are persisted by the entity.
  */
@@ -114,7 +114,7 @@ final class BedrockEntityTimerRuntime {
     private static void start(CoreCraftEntity entity, String scope, JsonElement component) {
         TimerDefinition definition = parseDefinition(entity, component);
         // Zero is a persisted "examined but inactive" marker. It prevents
-        // unsupported conditional timers and completed one-shots from being
+        // malformed timers and completed one-shots from being
         // reparsed/restarted on every entity tick.
         entity.getBedrockTimerState().put(scope,
             definition == null ? 0 : definition.durationTicks());
