@@ -29,7 +29,7 @@ import net.minecraft.world.level.Level;
  * Bedrock component-group membership and entity properties are persisted as
  * source state. Health, movement and attack payloads are adapted to vanilla attributes.
  */
-public class CoreCraftEntity extends PathfinderMob {
+public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubject {
     private static final String BEDROCK_GROUPS_TAG = "CoreCraftBedrockGroups";
     private static final String BEDROCK_PROPERTIES_TAG = "CoreCraftBedrockProperties";
 
@@ -149,14 +149,17 @@ public class CoreCraftEntity extends PathfinderMob {
      * components from active groups in their persisted insertion order.
      * Malformed values fail closed by returning null.
      */
+    @Override
     public final Integer getBedrockVariant() {
         return getBedrockIntegerComponent("minecraft:variant");
     }
 
+    @Override
     public final Integer getBedrockSkinId() {
         return getBedrockIntegerComponent("minecraft:skin_id");
     }
 
+    @Override
     public final Integer getBedrockMarkVariant() {
         return getBedrockIntegerComponent("minecraft:mark_variant");
     }
