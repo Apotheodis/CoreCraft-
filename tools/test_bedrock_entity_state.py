@@ -579,6 +579,20 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertNotIn("makeMockServerPlayerInLevel", tests)
         self.assertEqual(runtimes[0], runtimes[1])
 
+    def test_is_underwater_filter_uses_full_submersion_state(self):
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        runtimes = []
+        for loader in LOADERS:
+            runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            tests = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            runtimes.append(runtime)
+            self.assertIn('"is_underwater"', runtime)
+            self.assertIn('case "is_underwater" -> subject.isUnderWater();', runtime)
+            self.assertIn("is_underwater detects an entity whose eyes are submerged", tests)
+            self.assertIn("is_underwater distinguishes partial water contact from full submersion", tests)
+        self.assertEqual(runtimes[0], runtimes[1])
+
 
 if __name__ == "__main__":
     unittest.main()
