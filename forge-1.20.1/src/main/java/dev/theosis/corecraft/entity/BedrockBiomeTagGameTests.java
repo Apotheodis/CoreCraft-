@@ -1222,4 +1222,69 @@ public final class BedrockBiomeTagGameTests {
         helper.succeed();
     }
 
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockDamageFiltersUseEventContextAndVanillaFamilies(GameTestHelper helper) {
+        Entity victim = helper.spawn(net.minecraft.world.entity.EntityType.COW,
+            new Vec3(1.5D, 1.0D, 1.5D));
+        Entity zombie = helper.spawn(net.minecraft.world.entity.EntityType.ZOMBIE,
+            new Vec3(4.5D, 1.0D, 1.5D));
+        Entity husk = helper.spawn(net.minecraft.world.entity.EntityType.HUSK,
+            new Vec3(7.5D, 1.0D, 1.5D));
+        Entity lightning = helper.spawn(net.minecraft.world.entity.EntityType.LIGHTNING_BOLT,
+            new Vec3(10.5D, 1.0D, 1.5D));
+
+        JsonElement fatalFilter = JsonParser.parseString(
+            "{\"subject\":\"self\",\"test\":\"has_damage\",\"value\":\"fatal\"}");
+        var lethalZombieHit = BedrockEntityEventRuntime.evaluateDamageFilters(
+            victim, zombie, fatalFilter,
+            new BedrockEntityEventRuntime.DamageContext(victim, java.util.Set.of("attack", "fatal")));
+        helper.assertTrue(lethalZombieHit.supported() && lethalZombieHit.matches(),
+            "has_damage fatal matches only with an event context that marks the received hit lethal");
+
+        var nonLethalZombieHit = BedrockEntityEventRuntime.evaluateDamageFilters(
+            victim, zombie, fatalFilter,
+            new BedrockEntityEventRuntime.DamageContext(victim, java.util.Set.of("attack")));
+        helper.assertTrue(nonLethalZombieHit.supported() && !nonLethalZombieHit.matches(),
+            "has_damage fatal does not infer lethality from the entity's health alone");
+
+        JsonElement missingContext = JsonParser.parseString(
+            "{\"test\":\"has_damage\",\"value\":\"fatal\"}");
+        var noDamageContext = BedrockEntityEventRuntime.evaluateFilterLeaf(
+            victim, zombie, missingContext.getAsJsonObject());
+        helper.assertTrue(!noDamageContext.supported() && !noDamageContext.matches(),
+            "has_damage fails closed outside an actual damage-event context");
+
+        JsonElement otherSubjectFatal = JsonParser.parseString(
+            "{\"subject\":\"other\",\"test\":\"has_damage\",\"value\":\"fatal\"}");
+        var otherIsNotDamagedSubject = BedrockEntityEventRuntime.evaluateDamageFilters(
+            victim, zombie, otherSubjectFatal,
+            new BedrockEntityEventRuntime.DamageContext(victim, java.util.Set.of("fatal")));
+        helper.assertTrue(!otherIsNotDamagedSubject.supported() && !otherIsNotDamagedSubject.matches(),
+            "has_damage is scoped to the entity that received the hit, not the attacker");
+
+        JsonElement zombieFamily = JsonParser.parseString(
+            "{\"subject\":\"other\",\"test\":\"is_family\",\"value\":\"zombie\"}");
+        var zombieMatchesFamily = BedrockEntityEventRuntime.evaluateFilterLeaf(
+            victim, zombie, zombieFamily.getAsJsonObject());
+        helper.assertTrue(zombieMatchesFamily.supported() && zombieMatchesFamily.matches(),
+            "vanilla zombies resolve to the Bedrock zombie family");
+
+        JsonElement huskFamily = JsonParser.parseString(
+            "{\"subject\":\"other\",\"test\":\"is_family\",\"value\":\"husk\"}");
+        var huskMatchesFamily = BedrockEntityEventRuntime.evaluateFilterLeaf(
+            victim, husk, huskFamily.getAsJsonObject());
+        helper.assertTrue(huskMatchesFamily.supported() && huskMatchesFamily.matches(),
+            "vanilla husks resolve to the Bedrock husk family");
+
+        JsonElement lightningFamily = JsonParser.parseString(
+            "{\"subject\":\"other\",\"test\":\"is_family\",\"value\":\"lightning\"}");
+        var lightningMatchesFamily = BedrockEntityEventRuntime.evaluateFilterLeaf(
+            victim, lightning, lightningFamily.getAsJsonObject());
+        helper.assertTrue(lightningMatchesFamily.supported() && lightningMatchesFamily.matches(),
+            "lightning bolts resolve to the Bedrock lightning family");
+        helper.succeed();
+    }
+
 }
