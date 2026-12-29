@@ -128,7 +128,7 @@ public final class BedrockBiomeTagGameTests {
             "vanilla wolf uses TamableAnimal state");
         net.minecraft.world.entity.TamableAnimal wolf =
             (net.minecraft.world.entity.TamableAnimal) wolfEntity;
-        wolf.setTame(true);
+        wolf.tame(helper.makeMockPlayer());
         var vanillaTamed = BedrockEntityEventRuntime.evaluateFilterLeaf(wolf, null,
             JsonParser.parseString("{\"test\":\"is_tamed\",\"value\":true}").getAsJsonObject());
         helper.assertTrue(vanillaTamed.supported() && vanillaTamed.matches(),
