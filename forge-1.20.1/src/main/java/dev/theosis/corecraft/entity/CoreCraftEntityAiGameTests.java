@@ -1,0 +1,55 @@
+package dev.theosis.corecraft.entity;
+
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.PanicGoal;
+import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.ai.goal.TemptGoal;
+import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.gametest.GameTestHolder;
+import net.minecraftforge.gametest.PrefixGameTestTemplate;
+
+/** Runtime checks for the common source-backed generic Bedrock AI adapters. */
+@GameTestHolder("corecraft")
+public final class CoreCraftEntityAiGameTests {
+    private CoreCraftEntityAiGameTests() {}
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bearRegistersItsCommonBedrockAiGoals(GameTestHelper helper) {
+        ResourceLocation bearId = ResourceLocation.tryParse("corecraft:bear");
+        helper.assertTrue(bearId != null && BuiltInRegistries.ENTITY_TYPE.containsKey(bearId),
+            "source bear entity type is registered");
+        var spawned = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(bearId),
+            new Vec3(1.5D, 1.0D, 1.5D));
+        helper.assertTrue(spawned instanceof CoreCraftEntity,
+            "bear uses the generic CoreCraft runtime");
+        CoreCraftEntity bear = (CoreCraftEntity) spawned;
+
+        helper.assertTrue(bear.hasBedrockGoal(FloatGoal.class),
+            "root minecraft:behavior.float becomes FloatGoal");
+        helper.assertTrue(bear.hasBedrockGoal(LookAtPlayerGoal.class),
+            "root minecraft:behavior.look_at_player becomes LookAtPlayerGoal");
+        helper.assertTrue(bear.hasBedrockGoal(PanicGoal.class),
+            "root minecraft:behavior.panic becomes PanicGoal");
+        helper.assertTrue(bear.hasBedrockGoal(RandomLookAroundGoal.class),
+            "root minecraft:behavior.random_look_around becomes RandomLookAroundGoal");
+        helper.assertTrue(bear.hasBedrockGoal(WaterAvoidingRandomStrollGoal.class),
+            "root minecraft:behavior.random_stroll becomes WaterAvoidingRandomStrollGoal");
+        helper.assertTrue(bear.hasBedrockGoal(TemptGoal.class),
+            "root minecraft:behavior.tempt resolves its source item list");
+        helper.assertTrue(bear.hasBedrockGoal(HurtByTargetGoal.class),
+            "unfiltered root minecraft:behavior.hurt_by_target becomes a target goal");
+
+        bear.addBedrockComponentGroup("cc:tamed");
+        helper.assertTrue(bear.hasBedrockGoal(FloatGoal.class),
+            "rebuilding active-group goals preserves root goals");
+        helper.succeed();
+    }
+}
