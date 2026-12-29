@@ -759,7 +759,11 @@ public final class BedrockBiomeTagGameTests {
 
         CompoundTag savedOwl = new CompoundTag();
         owl.addAdditionalSaveData(savedOwl);
-        CoreCraftEntity restoredOwl = new CoreCraftEntity(owl.getType(), helper.getLevel());
+        Entity restoredOwlEntity = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(owlId),
+            new Vec3(10.5D, 1.0D, 1.5D));
+        helper.assertTrue(restoredOwlEntity instanceof CoreCraftEntity,
+            "restored owl uses the generic CoreCraft runtime");
+        CoreCraftEntity restoredOwl = (CoreCraftEntity) restoredOwlEntity;
         restoredOwl.readAdditionalSaveData(savedOwl);
         var restoredOwnerMatches = BedrockEntityEventRuntime.evaluateFilterLeaf(restoredOwl, owner,
             JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_owner\",\"value\":true}").getAsJsonObject());
@@ -781,7 +785,11 @@ public final class BedrockBiomeTagGameTests {
             "is_owner resolves owners on dedicated spirit entities");
         CompoundTag savedSpirit = new CompoundTag();
         spirit.addAdditionalSaveData(savedSpirit);
-        SpiritMob restoredSpirit = new SpiritMob(spirit.getType(), helper.getLevel());
+        Entity restoredSpiritEntity = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(spiritId),
+            new Vec3(13.5D, 1.0D, 1.5D));
+        helper.assertTrue(restoredSpiritEntity instanceof SpiritMob,
+            "restored spirit uses the dedicated SpiritMob runtime");
+        SpiritMob restoredSpirit = (SpiritMob) restoredSpiritEntity;
         restoredSpirit.readAdditionalSaveData(savedSpirit);
         var restoredSpiritOwner = BedrockEntityEventRuntime.evaluateFilterLeaf(restoredSpirit, owner,
             JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_owner\",\"value\":true}").getAsJsonObject());
@@ -795,7 +803,11 @@ public final class BedrockBiomeTagGameTests {
         helper.assertTrue(!unsupportedCaller.supported() && !unsupportedCaller.matches(),
             "is_owner fails closed when the calling entity has no owner contract");
 
-        CoreCraftEntity untamedOwl = new CoreCraftEntity(owl.getType(), helper.getLevel());
+        Entity untamedOwlEntity = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(owlId),
+            new Vec3(16.5D, 1.0D, 1.5D));
+        helper.assertTrue(untamedOwlEntity instanceof CoreCraftEntity,
+            "untamed owl uses the generic CoreCraft runtime");
+        CoreCraftEntity untamedOwl = (CoreCraftEntity) untamedOwlEntity;
         var noOwnerFalse = BedrockEntityEventRuntime.evaluateFilterLeaf(untamedOwl, owner,
             JsonParser.parseString("{\"subject\":\"other\",\"test\":\"is_owner\",\"value\":false}").getAsJsonObject());
         helper.assertTrue(noOwnerFalse.supported() && noOwnerFalse.matches(),
