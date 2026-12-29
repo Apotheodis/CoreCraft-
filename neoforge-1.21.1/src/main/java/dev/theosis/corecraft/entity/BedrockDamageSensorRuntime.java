@@ -114,7 +114,7 @@ public final class BedrockDamageSensorRuntime {
             if (phase == Phase.INCOMING && fatalFilter) continue;
             if (phase == Phase.FINAL && !fatalFilter) continue;
 
-            if (!matchesCause(trigger.get("cause"), context, victim)) continue;
+            if (!matchesCause(trigger.get("cause"), context)) continue;
             if (filters != null) {
                 BedrockEntityEventRuntime.FilterResult filterResult =
                     BedrockEntityEventRuntime.evaluateDamageFilters(victim, other, filters, context);
@@ -178,13 +178,11 @@ public final class BedrockDamageSensorRuntime {
     }
 
     private static boolean matchesCause(JsonElement causeValue,
-                                        BedrockEntityEventRuntime.DamageContext context,
-                                        LivingEntity victim) {
+                                        BedrockEntityEventRuntime.DamageContext context) {
         if (causeValue == null) return true;
         if (!causeValue.isJsonPrimitive() || !causeValue.getAsJsonPrimitive().isString()) return false;
         String cause = causeValue.getAsString();
-        DamageSource source = null;
-        // Damage type matching is performed through the damage context where possible.
+        // Damage type matching is performed through the damage context.
         return switch (cause) {
             case "all" -> true;
             case "entity_attack" -> context.damageTypes().contains("attack");
