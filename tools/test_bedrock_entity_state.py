@@ -608,6 +608,28 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn("on_ground false matches an airborne entity", tests)
         self.assertEqual(runtimes[0], runtimes[1])
 
+    def test_has_damage_filter_uses_real_event_context_and_vanilla_attacker_families(self):
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        game_test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        villager_path = Path("src/main/java/dev/theosis/corecraft/entity/AdvancedVillager.java")
+        runtimes = []
+        for loader in LOADERS:
+            runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            game_tests = (ROOT / loader / game_test_path).read_text(encoding="utf-8")
+            villager = (ROOT / loader / villager_path).read_text(encoding="utf-8")
+            runtimes.append(runtime)
+            self.assertIn("record DamageContext(Entity damagedEntity, Set<String> damageTypes)", runtime)
+            self.assertIn("evaluateDamageFilters(Entity entity, Entity other, JsonElement filters", runtime)
+            self.assertIn('if ("has_damage".equals(test))', runtime)
+            self.assertIn("damageContext.damagedEntity() != filterSubject", runtime)
+            self.assertIn("resolveBedrockFamilies(filterSubject, subjectCore)", runtime)
+            self.assertIn("subject instanceof LightningBolt", runtime)
+            self.assertIn("subject instanceof Husk", runtime)
+            self.assertIn("subject instanceof Zombie", runtime)
+            self.assertIn("bedrockDamageFiltersUseEventContextAndVanillaFamilies", game_tests)
+            self.assertIn("getBedrockFamilies()", villager)
+        self.assertEqual(runtimes[0], runtimes[1])
+
     def test_is_underwater_filter_uses_full_submersion_state(self):
         runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
         test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
