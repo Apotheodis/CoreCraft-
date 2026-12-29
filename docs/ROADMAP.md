@@ -42,6 +42,9 @@
 
 ## In progress
 
+- Generic `CoreCraftEntity` now runs audited unfiltered Bedrock `minecraft:timer` components on Forge and NeoForge, including root/group scopes, numeric and random-range durations, looping, self-targeted events, timer cancellation when a group is removed, and NBT persistence. The 21 source timers with filters remain explicitly deferred until filter execution is integrated; the source audit found 215 unfiltered timers.
+
+
 - In-game parity validation of soldier ranged combat, shield timing/reflect behavior, Ender Bat orb trajectory/impact, projectile bounce/collision, and representative entity visuals across both loaders.
 - Source-mapped swordsman shield cycle: 1–2 second trigger delay, 1–3 second block duration, reduced movement speed, source-listed projectile reflection, and axe-triggered unblock.
 - Validate the Ender Bat one-health death transition and charged ranged-attack animation against the source animation-controller sequence.
