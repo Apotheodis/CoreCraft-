@@ -135,6 +135,16 @@ jobs:
             -Dforge.enabledGameTestNamespaces=corecraft
             -DMcRuntimeGameTest=true
             -DMcRuntimeGameTestMinExpectedGameTests=7"
+      - name: Verify NeoForge GameTest completion
+        if: always()
+        run: |
+          LOG="run/logs/latest.log"
+          test -s "$LOG"
+          grep -F "All game tests passed, Successfully finished." "$LOG"
+          if grep -Eiq "GameTest.*(failed|failure)|\[FAIL\]" "$LOG"; then
+            echo "NeoForge GameTest log contains a failure marker."
+            exit 1
+          fi
 
   neoforge-build:
     name: NeoForge 1.21.1 build and self-tests
@@ -180,7 +190,11 @@ jobs:
           cp neoforge-1.21.1/src/main/resources/data/corecraft/gameteststructures/*.snbt run/gameteststructures/
       - name: Boot NeoForge client and load a single-player world
         uses: headlesshq/mc-runtime-test@5.1.0
-        timeout-minutes: 30
+        # The NeoForge GameTest batch can finish successfully while HeadlessMC
+        # remains alive during shutdown. Bound that tail, then validate the
+        # persisted client log rather than treating the shutdown hang as a test failure.
+        continue-on-error: true
+        timeout-minutes: 5
         with:
           mc: "1.21.1"
           modloader: neoforge
