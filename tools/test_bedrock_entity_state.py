@@ -201,7 +201,7 @@ class BedrockEntityStateTests(unittest.TestCase):
             runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
             self.assertIn('getBedrockVariant()', entity)
             self.assertIn('resolveBedrockVariant(null, activeGroupComponents)', entity)
-            self.assertIn('get("minecraft:variant")', entity)
+            self.assertIn('get(componentId)', entity)
             self.assertIn('if ("is_variant".equals(test))', runtime)
             self.assertIn('evaluateIsVariant(subjectCore.getBedrockVariant(), filter.get("value"), operator)', runtime)
 
@@ -401,7 +401,7 @@ class BedrockEntityStateTests(unittest.TestCase):
         entity_path = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
         for loader in LOADERS:
             source = (ROOT / loader / entity_path).read_text(encoding="utf-8")
-            self.assertIn('getRootComponent(entityId, "minecraft:variant")', source)
+            self.assertIn('getRootComponent(entityId, componentId)', source)
             self.assertIn('resolveBedrockVariant(rootVariant, activeGroupComponents)', source)
             self.assertIn('return resolveBedrockVariant(null, activeGroupComponents);', source)
             self.assertIn('Integer variant = readBedrockVariant(rootVariant);', source)
@@ -443,6 +443,22 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn("bedrockHasTargetFiltersResolveSelfAndOtherMobs", tests)
             self.assertIn("has_target fails closed for subjects that are not Mobs", tests)
         self.assertEqual(runtimes[0], runtimes[1])
+
+
+    def test_fluid_state_filters_cover_water_lava_and_other_subjects(self):
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        for loader in LOADERS:
+            runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            tests = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            self.assertIn('"in_lava"', runtime)
+            self.assertIn('"in_water"', runtime)
+            self.assertIn("subject.isInLava()", runtime)
+            self.assertIn("subject.isInWater()", runtime)
+            self.assertIn("bedrockFluidStateFiltersEvaluateWaterAndLava", tests)
+            self.assertIn("in_lava defaults to true when its value is omitted", tests)
+            self.assertIn("in_water evaluates the supplied other entity", tests)
+
 
 if __name__ == "__main__":
     unittest.main()
