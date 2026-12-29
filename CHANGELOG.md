@@ -5,6 +5,7 @@
 ### Added
 - Bedrock `playsound` now supports source-pack `@a` and `@a[r=15]` recipients, compact `~~~` and standard relative coordinates, and documented volume/pitch/minimum-volume ranges. It sends targeted server sound packets, including cross-dimension `@a` broadcasts and dimension-local radius selection.
 - Bedrock `is_skin_id` and `is_mark_variant` filters now read root and active component-group values, including implicit zero defaults, for selected CoreCraft entities.
+- Dedicated `AdvancedVillager` entities now expose the same Bedrock variant contract as generic entities, and persist active component groups so `is_skin_id`, `is_mark_variant`, and `is_variant` can inspect actual villager state.
 - Bedrock `has_target` filters now evaluate the selected Mob's current target, support self/other subjects and the implicit true default, and fail closed for non-Mob subjects.
 - Bedrock `in_water` and `in_lava` filters now evaluate the selected entity's live fluid contact on both loaders; omitted `in_lava` values default to true, and `other` subject selection is covered by GameTests.
 
