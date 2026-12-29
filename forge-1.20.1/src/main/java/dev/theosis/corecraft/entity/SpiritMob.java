@@ -1,6 +1,8 @@
 package dev.theosis.corecraft.entity;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -19,6 +21,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.EnumSet;
+import java.util.UUID;
 
 /**
  * Shared source-mapped runtime for the six Bedrock spirit variants.
@@ -27,7 +30,9 @@ import java.util.EnumSet;
  * panic response, and bounded random-hover movement. It has no target or attack
  * components, so this class deliberately does not add hostile combat behavior.
  */
-public class SpiritMob extends PathfinderMob {
+public class SpiritMob extends PathfinderMob implements OwnableEntity {
+    private static final String BEDROCK_OWNER_TAG = "CoreCraftBedrockOwner";
+    private UUID bedrockOwnerUUID;
     public static final double BASE_HEALTH = 15.0D;
     public static final double BASE_MOVEMENT_SPEED = 0.1D;
     public static final double BASE_FLYING_SPEED = 0.1D;
@@ -45,6 +50,33 @@ public class SpiritMob extends PathfinderMob {
         super(type, level);
         this.moveControl = new FlyingMoveControl(this, 20, true);
         this.setNoGravity(true);
+    }
+
+    @Override
+    public final UUID getOwnerUUID() {
+        return this.bedrockOwnerUUID;
+    }
+
+    /** Sets the source-backed owner reference used by Bedrock owner filters. */
+    public final void setBedrockOwnerUUID(UUID ownerUUID) {
+        this.bedrockOwnerUUID = ownerUUID;
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        if (this.bedrockOwnerUUID != null) {
+            tag.putUUID(BEDROCK_OWNER_TAG, this.bedrockOwnerUUID);
+        } else {
+            tag.remove(BEDROCK_OWNER_TAG);
+        }
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        this.bedrockOwnerUUID = tag.hasUUID(BEDROCK_OWNER_TAG)
+            ? tag.getUUID(BEDROCK_OWNER_TAG) : null;
     }
 
     @Override
