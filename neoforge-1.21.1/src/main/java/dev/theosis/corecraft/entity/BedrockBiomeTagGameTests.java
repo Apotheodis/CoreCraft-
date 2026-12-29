@@ -336,6 +336,50 @@ public final class BedrockBiomeTagGameTests {
 
     @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockHasTagReadsEntityScoreboardTags(GameTestHelper helper) {
+        var marker = net.minecraft.world.entity.EntityType.ZOMBIE.create(helper.getLevel());
+        helper.assertTrue(marker != null, "has_tag test entity must be created");
+        if (marker == null) {
+            helper.succeed();
+            return;
+        }
+
+        var absentNegation = BedrockEntityEventRuntime.evaluateFilterLeaf(marker, null,
+            JsonParser.parseString("{\"test\":\"has_tag\",\"value\":\"cc:rain\",\"operator\":\"!=\"}").getAsJsonObject());
+        helper.assertTrue(absentNegation.supported() && absentNegation.matches(),
+            "has_tag inequality matches when the entity does not have the source tag");
+
+        var absentEquality = BedrockEntityEventRuntime.evaluateFilterLeaf(marker, null,
+            JsonParser.parseString("{\"test\":\"has_tag\",\"value\":\"cc:rain\"}").getAsJsonObject());
+        helper.assertTrue(absentEquality.supported() && !absentEquality.matches(),
+            "has_tag equality rejects a tag that is not present");
+
+        marker.addTag("cc:rain");
+        var presentEquality = BedrockEntityEventRuntime.evaluateFilterLeaf(marker, null,
+            JsonParser.parseString("{\"test\":\"has_tag\",\"value\":\"cc:rain\"}").getAsJsonObject());
+        helper.assertTrue(presentEquality.supported() && presentEquality.matches(),
+            "has_tag equality detects a tag written to the entity scoreboard tags");
+
+        var presentNegation = BedrockEntityEventRuntime.evaluateFilterLeaf(marker, null,
+            JsonParser.parseString("{\"test\":\"has_tag\",\"value\":\"cc:rain\",\"operator\":\"!=\"}").getAsJsonObject());
+        helper.assertTrue(presentNegation.supported() && !presentNegation.matches(),
+            "has_tag inequality rejects a tag that is present");
+
+        var otherSubject = BedrockEntityEventRuntime.evaluateFilterLeaf(null, marker,
+            JsonParser.parseString("{\"subject\":\"other\",\"test\":\"has_tag\",\"value\":\"cc:rain\"}").getAsJsonObject());
+        helper.assertTrue(otherSubject.supported() && otherSubject.matches(),
+            "has_tag reads tags from an explicitly supplied other subject");
+
+        var invalidDomain = BedrockEntityEventRuntime.evaluateFilterLeaf(marker, null,
+            JsonParser.parseString("{\"test\":\"has_tag\",\"domain\":\"hand\",\"value\":\"cc:rain\"}").getAsJsonObject());
+        helper.assertTrue(!invalidDomain.supported() && !invalidDomain.matches(),
+            "has_tag rejects unsupported domain fields");
+
+        helper.succeed();
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockTargetDistanceFilterChecksComparisonAndMissingTarget(GameTestHelper helper) {
         var nearEnough = BedrockEntityEventRuntime.evaluateTargetDistance(
             3.5, JsonParser.parseString("6"), "<="
