@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Added
+- Bedrock `queue_command` now supports the source-used `replaceitem entity @s slot.weapon.mainhand 0 <item>` form on both loaders, including vanilla/Core Craft item ID resolution and `air` slot clearing; selectors and other slot mutations remain fail-closed and are covered by GameTests.
 - Bedrock `playsound` now resolves every remaining vanilla sound name used by the source pack on both loaders: `random.eat` → `entity.generic.eat`, `mob.cat.eat` → `entity.cat.eat`, `mob.armor_stand.land` → `entity.armor_stand.fall`, `step.dirt_with_roots` → `block.rooted_dirt.step`, and `fall.dirt_with_roots` → `block.rooted_dirt.fall`. Custom `cc:` sounds (for example `cc:backpack.open`) have no Java registration and remain unsupported instead of being guessed; a GameTest asserts every mapping resolves to a registered Java sound event.
 - Bedrock `is_tamed` filters now recognize both vanilla tameable entities and source-backed CoreCraft owner UUIDs.
 - Bedrock `is_snow_covered` filters now use the subject's biome snow-placement condition on Forge and NeoForge.
