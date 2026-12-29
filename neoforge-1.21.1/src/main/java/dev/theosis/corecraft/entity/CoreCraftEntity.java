@@ -512,7 +512,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         tag.put(BEDROCK_PROPERTIES_TAG, this.bedrockProperties.copy());
         CompoundTag timers = new CompoundTag();
         for (Map.Entry<String, Integer> timer : this.bedrockTimerState.entrySet()) {
-            if (timer.getValue() != null && timer.getValue() > 0) {
+            if (timer.getValue() != null && timer.getValue() >= 0) {
                 timers.putInt(timer.getKey(), timer.getValue());
             }
         }
@@ -533,7 +533,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             CompoundTag timers = tag.getCompound(BEDROCK_TIMERS_TAG);
             for (String key : timers.getAllKeys()) {
                 int remaining = timers.getInt(key);
-                if (!key.isBlank() && remaining > 0) {
+                if (!key.isBlank() && remaining >= 0) {
                     this.bedrockTimerState.put(key, remaining);
                 }
             }
