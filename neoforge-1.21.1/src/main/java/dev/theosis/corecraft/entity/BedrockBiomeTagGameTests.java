@@ -1242,6 +1242,21 @@ public final class BedrockBiomeTagGameTests {
         helper.assertTrue(lethalZombieHit.supported() && lethalZombieHit.matches(),
             "has_damage fatal matches only with an event context that marks the received hit lethal");
 
+        JsonElement sourceFatalZombieFilter = JsonParser.parseString(
+            "{\"all_of\":[{\"test\":\"has_damage\",\"value\":\"fatal\"},"
+                + "{\"any_of\":[{\"subject\":\"other\",\"test\":\"is_family\",\"value\":\"zombie\"},"
+                + "{\"subject\":\"other\",\"test\":\"is_family\",\"value\":\"husk\"}]}]}");
+        var sourceFatalZombieMatch = BedrockEntityEventRuntime.evaluateDamageFilters(
+            victim, zombie, sourceFatalZombieFilter,
+            new BedrockEntityEventRuntime.DamageContext(victim, java.util.Set.of("attack", "fatal")));
+        helper.assertTrue(sourceFatalZombieMatch.supported() && sourceFatalZombieMatch.matches(),
+            "nested source all_of/any_of damage filters match a fatal hit from a zombie");
+        var sourceFatalHuskMatch = BedrockEntityEventRuntime.evaluateDamageFilters(
+            victim, husk, sourceFatalZombieFilter,
+            new BedrockEntityEventRuntime.DamageContext(victim, java.util.Set.of("attack", "fatal")));
+        helper.assertTrue(sourceFatalHuskMatch.supported() && sourceFatalHuskMatch.matches(),
+            "nested source all_of/any_of damage filters match a fatal hit from a husk");
+
         var nonLethalZombieHit = BedrockEntityEventRuntime.evaluateDamageFilters(
             victim, zombie, fatalFilter,
             new BedrockEntityEventRuntime.DamageContext(victim, java.util.Set.of("attack")));
