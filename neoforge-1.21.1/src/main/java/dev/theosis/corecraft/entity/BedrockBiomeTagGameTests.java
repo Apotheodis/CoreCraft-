@@ -122,19 +122,19 @@ public final class BedrockBiomeTagGameTests {
             net.minecraft.world.item.Items.COD, 2);
         net.minecraft.world.item.ItemStack salmon = new net.minecraft.world.item.ItemStack(
             net.minecraft.world.item.Items.SALMON, 2);
-        helper.assertTrue(owl.tryBedrockTame(ownerUuid, null, rabbit, false, 0.9F)
+        helper.assertTrue(owl.tryBedrockTame(ownerUuid, null, rabbit, false, 0.34F)
                 && rabbit.getCount() == 1,
             "rabbit is accepted and consumed after a failed 33 percent taming roll");
-        helper.assertTrue(owl.tryBedrockTame(ownerUuid, null, cod, false, 0.9F)
+        helper.assertTrue(owl.tryBedrockTame(ownerUuid, null, cod, false, 0.34F)
                 && cod.getCount() == 1,
             "cod is accepted and consumed after a failed 33 percent taming roll");
-        helper.assertTrue(owl.tryBedrockTame(ownerUuid, null, salmon, false, 0.9F)
+        helper.assertTrue(owl.tryBedrockTame(ownerUuid, null, salmon, false, 0.34F)
                 && salmon.getCount() == 1 && owl.getOwnerUUID() == null,
             "salmon is accepted and failed attempts leave the owl untamed");
 
         net.minecraft.world.item.ItemStack successfulSalmon = new net.minecraft.world.item.ItemStack(
             net.minecraft.world.item.Items.SALMON, 2);
-        helper.assertTrue(owl.tryBedrockTame(ownerUuid, null, successfulSalmon, false, 0.1F)
+        helper.assertTrue(owl.tryBedrockTame(ownerUuid, null, successfulSalmon, false, 0.32F)
                 && successfulSalmon.getCount() == 1,
             "a successful roll consumes one source tame item");
         helper.assertTrue(ownerUuid.equals(owl.getOwnerUUID()),
