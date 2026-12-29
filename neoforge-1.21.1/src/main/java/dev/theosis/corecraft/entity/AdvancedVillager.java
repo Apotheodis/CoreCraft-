@@ -32,6 +32,7 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject 
     private static final String BEDROCK_GROUPS_TAG = "CoreCraftBedrockGroups";
 
     private final Set<String> bedrockComponentGroups = new LinkedHashSet<>();
+    private final BedrockTransformationState bedrockTransformation = new BedrockTransformationState();
     public AdvancedVillager(EntityType<? extends Villager> type, Level level) {
         super(type, level);
     }
@@ -41,7 +42,9 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject 
         if (groupId == null || groupId.isBlank()) {
             throw new IllegalArgumentException("Bedrock component-group identifiers must not be blank");
         }
-        return this.bedrockComponentGroups.add(groupId);
+        boolean changed = this.bedrockComponentGroups.add(groupId);
+        if (changed) this.bedrockTransformation.scheduleFromGroup(this, groupId);
+        return changed;
     }
 
     /** Removes a source-defined Bedrock component group from this villager. */
@@ -197,6 +200,7 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject 
             groups.add(StringTag.valueOf(group));
         }
         tag.put(BEDROCK_GROUPS_TAG, groups);
+        this.bedrockTransformation.save(tag);
     }
 
     @Override
@@ -208,12 +212,27 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject 
             String group = groups.getString(index);
             if (!group.isBlank()) this.bedrockComponentGroups.add(group);
         }
+
+        this.bedrockTransformation.load(tag);
+        if (!this.bedrockTransformation.isPending()) {
+            for (String groupId : this.bedrockComponentGroups) {
+                this.bedrockTransformation.scheduleFromGroup(this, groupId);
+                if (this.bedrockTransformation.isPending()) break;
+            }
+        }
     }
 
     /**
      * Right-click always falls through to normal villager trading. Soldier recruitment is
      * Sneak + Attack (left-click) and is handled by {@link SoldierRecruitment#onAttackEntity}.
      */
+
+    @Override
+    public void tick() {
+        super.tick();
+        this.bedrockTransformation.tick(this);
+    }
+
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         return super.mobInteract(player, hand);
