@@ -99,6 +99,45 @@ public final class BedrockBiomeTagGameTests {
 
     @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void bedrockIsTamedReadsCoreCraftOwnerUuid(GameTestHelper helper) {
+        ResourceLocation owlId = ResourceLocation.tryParse("corecraft:owl");
+        helper.assertTrue(owlId != null && BuiltInRegistries.ENTITY_TYPE.containsKey(owlId),
+            "source owl entity type is registered");
+        Entity owner = helper.spawn(net.minecraft.world.entity.EntityType.COW,
+            new Vec3(7.5D, 1.0D, 1.5D));
+        Entity owlEntity = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(owlId),
+            new Vec3(1.5D, 1.0D, 1.5D));
+        helper.assertTrue(owlEntity instanceof CoreCraftEntity,
+            "owl uses the generic CoreCraft entity runtime");
+        CoreCraftEntity owl = (CoreCraftEntity) owlEntity;
+
+        var untamed = BedrockEntityEventRuntime.evaluateFilterLeaf(owl, null,
+            JsonParser.parseString("{\"test\":\"is_tamed\",\"value\":false}").getAsJsonObject());
+        helper.assertTrue(untamed.supported() && untamed.matches(),
+            "is_tamed treats an unowned CoreCraft entity as untamed");
+
+        owl.setBedrockOwnerUUID(owner.getUUID());
+        var tamed = BedrockEntityEventRuntime.evaluateFilterLeaf(owl, null,
+            JsonParser.parseString("{\"test\":\"is_tamed\",\"value\":true}").getAsJsonObject());
+        helper.assertTrue(tamed.supported() && tamed.matches(),
+            "is_tamed recognizes a persisted CoreCraft owner UUID");
+
+        Entity wolfEntity = helper.spawn(net.minecraft.world.entity.EntityType.WOLF,
+            new Vec3(4.5D, 1.0D, 1.5D));
+        helper.assertTrue(wolfEntity instanceof net.minecraft.world.entity.TamableAnimal,
+            "vanilla wolf uses TamableAnimal state");
+        net.minecraft.world.entity.TamableAnimal wolf =
+            (net.minecraft.world.entity.TamableAnimal) wolfEntity;
+        wolf.setTame(true, true);
+        var vanillaTamed = BedrockEntityEventRuntime.evaluateFilterLeaf(wolf, null,
+            JsonParser.parseString("{\"test\":\"is_tamed\",\"value\":true}").getAsJsonObject());
+        helper.assertTrue(vanillaTamed.supported() && vanillaTamed.matches(),
+            "is_tamed preserves vanilla TamableAnimal behavior");
+        helper.succeed();
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockBooleanEntityStateFiltersCompareAndFailClosed(GameTestHelper helper) {
         var positive = BedrockEntityEventRuntime.evaluateBooleanFilter(
             true, JsonParser.parseString("true"), "=="
