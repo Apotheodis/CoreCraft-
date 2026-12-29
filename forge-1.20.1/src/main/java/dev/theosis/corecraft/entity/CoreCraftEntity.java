@@ -45,6 +45,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
     private final Set<String> bedrockComponentGroups = new LinkedHashSet<>();
     private final CompoundTag bedrockProperties = new CompoundTag();
+    private final BedrockTransformationState bedrockTransformation = new BedrockTransformationState();
     private UUID bedrockOwnerUUID;
 
     @Override
@@ -229,7 +230,10 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
      */
     public final boolean addBedrockComponentGroup(String groupId) {
         boolean changed = this.bedrockComponentGroups.add(requireBedrockKey(groupId));
-        if (changed) refreshBedrockComponentAttributes();
+        if (changed) {
+            refreshBedrockComponentAttributes();
+            this.bedrockTransformation.scheduleFromGroup(this, groupId);
+        }
         return changed;
     }
 
@@ -458,6 +462,13 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         return value;
     }
 
+
+    @Override
+    public void tick() {
+        super.tick();
+        this.bedrockTransformation.tick(this);
+    }
+
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
@@ -473,6 +484,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         }
         tag.put(BEDROCK_GROUPS_TAG, groups);
         tag.put(BEDROCK_PROPERTIES_TAG, this.bedrockProperties.copy());
+        this.bedrockTransformation.save(tag);
     }
 
     @Override
@@ -487,6 +499,14 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             String group = groups.getString(index);
             if (!group.isBlank()) {
                 this.bedrockComponentGroups.add(group);
+            }
+        }
+
+        this.bedrockTransformation.load(tag);
+        if (!this.bedrockTransformation.isPending()) {
+            for (String groupId : this.bedrockComponentGroups) {
+                this.bedrockTransformation.scheduleFromGroup(this, groupId);
+                if (this.bedrockTransformation.isPending()) break;
             }
         }
 
