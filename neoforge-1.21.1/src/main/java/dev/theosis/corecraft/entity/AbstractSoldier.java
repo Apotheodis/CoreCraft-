@@ -8,7 +8,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -46,7 +45,7 @@ import java.util.UUID;
  * when hurt (alerting nearby soldiers), optionally engages hostile monsters, and applies the
  * configurable combat scaling from {@link CoreCraftConfig}.
  */
-public abstract class AbstractSoldier extends PathfinderMob implements RangedAttackMob {
+public abstract class AbstractSoldier extends CoreCraftEntity implements RangedAttackMob {
     public static final double BASE_HEALTH = 24.0D;
     public static final double BASE_SPEED = 0.28D;
     public static final double BASE_DAMAGE = 4.0D;
@@ -75,7 +74,7 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
         return this.shieldBlocking;
     }
 
-    protected AbstractSoldier(EntityType<? extends PathfinderMob> type, Level level) {
+    protected AbstractSoldier(EntityType<? extends CoreCraftEntity> type, Level level) {
         super(type, level);
     }
 
