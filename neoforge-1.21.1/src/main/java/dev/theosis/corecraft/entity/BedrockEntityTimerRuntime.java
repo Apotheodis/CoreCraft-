@@ -27,19 +27,25 @@ final class BedrockEntityTimerRuntime {
         if (timers.isEmpty()) return;
         for (String scope : new ArrayList<>(timers.keySet())) {
             Integer remaining = timers.get(scope);
-            if (remaining == null) continue;
+            if (remaining == null || remaining <= 0) continue;
             if (remaining > 1) {
                 timers.put(scope, remaining - 1);
                 continue;
             }
 
             TimerDefinition definition = definitionFor(entity, scope);
-            timers.remove(scope);
-            if (definition == null) continue;
+            if (definition == null) {
+                timers.put(scope, 0);
+                continue;
+            }
             if (definition.looping()) {
                 // Schedule before dispatch: the event may remove or re-add this
                 // component group, which must take precedence over this timer.
                 timers.put(scope, definition.durationTicks());
+            } else {
+                // Keep a completed one-shot scope marked as initialized so the
+                // active group scanner cannot accidentally restart it next tick.
+                timers.put(scope, 0);
             }
             entity.triggerBedrockEvent(definition.eventName());
         }
@@ -89,9 +95,11 @@ final class BedrockEntityTimerRuntime {
 
     private static void start(CoreCraftEntity entity, String scope, JsonElement component) {
         TimerDefinition definition = parseDefinition(entity, component);
-        if (definition != null) {
-            entity.getBedrockTimerState().put(scope, definition.durationTicks());
-        }
+        // Zero is a persisted "examined but inactive" marker. It prevents
+        // unsupported conditional timers and completed one-shots from being
+        // reparsed/restarted on every entity tick.
+        entity.getBedrockTimerState().put(scope,
+            definition == null ? 0 : definition.durationTicks());
     }
 
     private static TimerDefinition parseDefinition(CoreCraftEntity entity, JsonElement component) {
