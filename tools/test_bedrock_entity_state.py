@@ -512,7 +512,7 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn('tag.hasUUID(BEDROCK_OWNER_TAG)', core)
             self.assertIn('tag.hasUUID(BEDROCK_OWNER_TAG)', spirit)
             self.assertIn("bedrockIsOwnerMatchesTheCallingEntityOwner", tests)
-            self.assertIn("is_owner UUID of the calling entity", tests)
+            self.assertIn("is_owner matches the owner UUID of the calling entity", tests)
             self.assertNotIn("makeMockServerPlayerInLevel", tests)
         self.assertEqual(
             (ROOT / LOADERS[0] / runtime_path).read_text(encoding="utf-8"),
