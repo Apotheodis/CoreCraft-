@@ -1285,4 +1285,40 @@ public final class BedrockBiomeTagGameTests {
         helper.succeed();
     }
 
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void dedicatedVillagerFamiliesIncludeActiveProfessionGroups(GameTestHelper helper) {
+        var spawned = helper.spawn(EntityRegistry.ADVANCED_ARCTIC_VILLAGER.get(),
+            new Vec3(1.5D, 1.0D, 1.5D));
+        helper.assertTrue(spawned instanceof AdvancedVillager,
+            "advanced arctic villager uses the dedicated villager runtime");
+        AdvancedVillager villager = (AdvancedVillager) spawned;
+
+        helper.assertTrue(villager.getBedrockFamilies().contains("villager")
+                && villager.getBedrockFamilies().contains("cc:can_transform_into_soldier"),
+            "dedicated villager exposes its root Bedrock type families");
+
+        helper.assertTrue(villager.addBedrockComponentGroup("farmer"),
+            "the source farmer profession group activates");
+        helper.assertTrue(villager.getBedrockFamilies().contains("farmer")
+                && villager.getBedrockFamilies().contains("peasant"),
+            "active profession group families are included");
+
+        var farmerFilter = JsonParser.parseString(
+            "{\"test\":\"is_family\",\"value\":\"farmer\"}");
+        BedrockEntityEventRuntime.FilterResult active =
+            BedrockEntityEventRuntime.evaluateFilters(villager, null, farmerFilter);
+        helper.assertTrue(active.supported() && active.matches(),
+            "is_family recognizes an active dedicated-villager profession family");
+
+        helper.assertTrue(villager.removeBedrockComponentGroup("farmer"),
+            "the source farmer profession group deactivates");
+        BedrockEntityEventRuntime.FilterResult removed =
+            BedrockEntityEventRuntime.evaluateFilters(villager, null, farmerFilter);
+        helper.assertTrue(removed.supported() && !removed.matches(),
+            "is_family no longer sees a removed dedicated-villager profession family");
+        helper.succeed();
+    }
+
+
 }

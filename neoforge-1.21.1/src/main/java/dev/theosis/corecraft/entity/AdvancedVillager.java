@@ -25,7 +25,7 @@ import net.minecraft.world.level.Level;
 /**
  * Custom villager that injects Core Craft trade tables after vanilla profession offers.
  */
-public class AdvancedVillager extends Villager implements BedrockVariantSubject {
+public class AdvancedVillager extends Villager implements BedrockVariantSubject, BedrockFamilySubject {
     private static final String BEDROCK_GROUPS_TAG = "CoreCraftBedrockGroups";
 
     private final Set<String> bedrockComponentGroups = new LinkedHashSet<>();
@@ -51,6 +51,27 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject 
 
     public final Set<String> getBedrockComponentGroups() {
         return Collections.unmodifiableSet(this.bedrockComponentGroups);
+    }
+
+    /**
+     * Returns source root and active component-group families for Bedrock filters.
+     */
+    @Override
+    public final Set<String> getBedrockFamilies() {
+        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
+        Set<String> families = new LinkedHashSet<>();
+        JsonElement rootTypeFamily = BedrockEntityEventRegistry.getRootComponent(
+            entityId, "minecraft:type_family");
+        if (rootTypeFamily != null) {
+            com.google.gson.JsonObject rootComponents = new com.google.gson.JsonObject();
+            rootComponents.add("minecraft:type_family", rootTypeFamily);
+            CoreCraftEntity.collectBedrockFamilies(families, rootComponents);
+        }
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
+            CoreCraftEntity.collectBedrockFamilies(families, group);
+        }
+        return Collections.unmodifiableSet(families);
     }
 
     @Override

@@ -101,6 +101,23 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn("is_family matches a family contributed by an active group", source)
             self.assertIn("malformed is_family values fail closed", source)
 
+    def test_dedicated_villagers_expose_source_root_and_active_group_families(self):
+        family_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockVariantSubject.java")
+        villager_path = Path("src/main/java/dev/theosis/corecraft/entity/AdvancedVillager.java")
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockBiomeTagGameTests.java")
+        for loader in LOADERS:
+            family = (ROOT / loader / family_path).read_text(encoding="utf-8")
+            villager = (ROOT / loader / villager_path).read_text(encoding="utf-8")
+            runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            tests = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            self.assertIn("interface BedrockFamilySubject", family)
+            self.assertIn("implements BedrockVariantSubject, BedrockFamilySubject", villager)
+            self.assertIn("getBedrockFamilies()", villager)
+            self.assertIn("instanceof BedrockFamilySubject familySubject", runtime)
+            self.assertIn("dedicatedVillagerFamiliesIncludeActiveProfessionGroups", tests)
+            self.assertIn("active profession group families are included", tests)
+
     def test_is_family_runtime_uses_source_root_and_active_group_type_family(self):
         registry_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRegistry.java")
         entity_path = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
