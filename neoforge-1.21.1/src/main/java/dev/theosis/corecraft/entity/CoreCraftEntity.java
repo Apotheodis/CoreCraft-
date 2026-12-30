@@ -1723,8 +1723,15 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         }
 
         private boolean isAtTarget() {
-            return this.destination != null
-                && this.mob.distanceToSqr(this.destination) <= this.goalRadiusSqr;
+            if (this.destination == null) return false;
+            double distanceSqr = this.mob.distanceToSqr(this.destination);
+            if (distanceSqr <= this.goalRadiusSqr) return true;
+
+            // Ground navigation considers a path complete when its final node is
+            // within the navigator's arrival tolerance. Bedrock radii can be much
+            // smaller (e.g. 0.1 for capybara mud), so accept a completed path only
+            // when the entity is also within one block of the requested destination.
+            return this.mob.getNavigation().isDone() && distanceSqr <= 1.0D;
         }
 
         @Override
