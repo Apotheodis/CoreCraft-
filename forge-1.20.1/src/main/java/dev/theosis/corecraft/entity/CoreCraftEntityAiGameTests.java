@@ -177,8 +177,8 @@ public final class CoreCraftEntityAiGameTests {
         ResourceLocation entityId = ResourceLocation.tryParse("corecraft:quest_master_adventure");
         CoreCraftEntity entity = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(entityId), new Vec3(1.5D, 1.0D, 1.5D));
-        // This isolates the Bedrock inventory route from vanilla's separate loot-pickup flag.
-        entity.setCanPickUpLoot(true);
+        helper.assertTrue(entity.canPickUpLoot(),
+            "root minecraft:behavior.pickup_items enables vanilla item eligibility");
 
         helper.assertTrue(entity.getInventory().getContainerSize() == 8,
             "root minecraft:inventory creates the source-declared eight-slot private inventory");
@@ -215,10 +215,14 @@ public final class CoreCraftEntityAiGameTests {
             "root minecraft:inventory creates the source-declared one-slot private inventory");
         helper.assertTrue(!seagull.hasBedrockGoal(CoreCraftEntity.BedrockPickupItemsGoal.class),
             "the source pickup goal is absent until cc:find_item is active");
+        helper.assertTrue(!seagull.canPickUpLoot(),
+            "inactive source pickup behavior leaves vanilla item eligibility disabled");
         helper.assertTrue(seagull.addBedrockComponentGroup("cc:find_item"),
             "source cc:find_item component group activates");
         helper.assertTrue(seagull.hasBedrockGoal(CoreCraftEntity.BedrockPickupItemsGoal.class),
             "component-group minecraft:behavior.pickup_items registers its source goal");
+        helper.assertTrue(seagull.canPickUpLoot(),
+            "active Bedrock pickup behavior enables vanilla item eligibility");
         helper.assertTrue(seagull.isBedrockPickupToEquipmentEnabled(),
             "group pickup settings use the hand/equipment collection route");
 
