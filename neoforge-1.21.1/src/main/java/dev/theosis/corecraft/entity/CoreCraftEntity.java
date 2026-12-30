@@ -933,7 +933,15 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
     private static int readBedrockInventorySize(JsonElement component) {
         if (component == null || !component.isJsonObject()) return 0;
-        return readBedrockGoalInteger(component.getAsJsonObject().get("inventory_size"), 0, 0, 54);
+        JsonObject options = component.getAsJsonObject();
+        JsonElement containerType = options.get("container_type");
+        // Horse containers and strength-scaled slots require a horse inventory adapter;
+        // do not silently expose them as a fixed private SimpleContainer.
+        if (containerType != null && (!containerType.isJsonPrimitive()
+            || !containerType.getAsJsonPrimitive().isString()
+            || !"container".equals(containerType.getAsString()))) return 0;
+        if (options.has("additional_slots_per_strength")) return 0;
+        return readBedrockGoalInteger(options.get("inventory_size"), 0, 0, 54);
     }
 
     /** Resizing never discards occupied slots when a component group is removed. */
