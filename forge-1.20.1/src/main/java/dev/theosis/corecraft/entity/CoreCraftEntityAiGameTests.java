@@ -270,11 +270,11 @@ public final class CoreCraftEntityAiGameTests {
         ResourceLocation cassowaryId = ResourceLocation.tryParse("corecraft:cassowary");
         CoreCraftEntity cassowary = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(cassowaryId), new Vec3(1.5D, 1.0D, 1.5D));
-        // Avoid PlayerList.placeNewPlayer so optional networking mixins cannot send packets
-        // to the GameTest's connection-less mock player. Owner lookup only needs a level player.
+        // Keep this synthetic owner in the level's player lookup list without registering it for
+        // chunk tracking; GameTests have no real network connection for ServerPlayer packets.
         ServerPlayer owner = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(),
             new GameProfile(UUID.randomUUID(), "CoreCraftGameTestOwner"));
-        helper.getLevel().addNewPlayer(owner);
+        helper.getLevel().players().add(owner);
         Vec3 ownerPosition = helper.absoluteVec(new Vec3(12.5D, 1.0D, 1.5D));
         owner.moveTo(ownerPosition.x, ownerPosition.y, ownerPosition.z, 0.0F, 0.0F);
 
@@ -337,6 +337,7 @@ public final class CoreCraftEntityAiGameTests {
                 "removing the source tamed group succeeds");
             helper.assertTrue(!cassowary.hasBedrockGoal(CoreCraftEntity.BedrockFollowOwnerGoal.class),
                 "removing the source tamed group removes the follow_owner goal");
+            helper.getLevel().players().remove(owner);
             helper.succeed();
         });
     }
