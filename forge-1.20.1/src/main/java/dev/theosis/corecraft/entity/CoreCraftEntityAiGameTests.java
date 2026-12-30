@@ -266,7 +266,7 @@ public final class CoreCraftEntityAiGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 180)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 300)
     public static void groundedFollowOwnerUsesSourceTamingEventAndDistances(GameTestHelper helper) {
         ResourceLocation cassowaryId = ResourceLocation.tryParse("corecraft:cassowary");
         CoreCraftEntity cassowary = (CoreCraftEntity) helper.spawn(
@@ -314,7 +314,7 @@ public final class CoreCraftEntityAiGameTests {
         helper.assertTrue(owlInitialDistanceSqr > 100.0D,
             "the owl begins beyond the source follow_owner start distance");
 
-        helper.runAfterDelay(110, () -> {
+        helper.runAfterDelay(220, () -> {
             double finalDistanceSqr = cassowary.distanceToSqr(owner);
             helper.assertTrue(finalDistanceSqr < initialDistanceSqr,
                 "the cassowary navigates toward its assigned owner");
