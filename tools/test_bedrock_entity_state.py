@@ -659,5 +659,17 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertEqual(runtimes[0], runtimes[1])
 
 
+    def test_pickup_items_uses_persistent_inventory_and_group_overrides(self):
+        for loader in LOADERS:
+            source = (ROOT / loader / ENTITY_PATH).read_text(encoding="utf-8")
+            tests = (ROOT / loader / "src/main/java/dev/theosis/corecraft/entity/CoreCraftEntityAiGameTests.java").read_text(encoding="utf-8")
+            self.assertIn("implements BedrockVariantSubject, BedrockFamilySubject, OwnableEntity, InventoryCarrier", source)
+            self.assertIn("InventoryCarrier.super.writeInventoryToTag(tag", source)
+            self.assertIn("InventoryCarrier.super.readInventoryFromTag(tag", source)
+            self.assertIn("new BedrockPickupItemsGoal(this, options)", source)
+            self.assertIn("pickupComponentGroupOverridesEquipmentCollectionMode", tests)
+            self.assertIn("sourcePickupItemsStoresEquipmentEligibleItemsInPrivateInventory", tests)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,7 @@
 package dev.theosis.corecraft.entity;
 
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -24,17 +25,21 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.npc.InventoryCarrier;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.SimpleContainer;
 
 /**
  * Transitional registered entity implementation for source-catalogued entities
@@ -45,7 +50,7 @@ import net.minecraft.world.level.Level;
  * Bedrock component-group membership and entity properties are persisted as
  * source state. Health, movement and attack payloads are adapted to vanilla attributes.
  */
-public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubject, BedrockFamilySubject, OwnableEntity {
+public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubject, BedrockFamilySubject, OwnableEntity, InventoryCarrier {
     private static final String BEDROCK_GROUPS_TAG = "CoreCraftBedrockGroups";
     private static final String BEDROCK_PROPERTIES_TAG = "CoreCraftBedrockProperties";
     private static final String BEDROCK_OWNER_TAG = "CoreCraftBedrockOwner";
@@ -63,6 +68,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     private final Set<net.minecraft.world.entity.ai.goal.Goal> bedrockTargetGoals = new LinkedHashSet<>();
     private boolean bedrockRootTimerInitialized;
     private UUID bedrockOwnerUUID;
+    private SimpleContainer bedrockInventory = new SimpleContainer(0);
 
     @Override
     public final UUID getOwnerUUID() {
@@ -92,6 +98,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     public CoreCraftEntity(EntityType<? extends CoreCraftEntity> type, Level level) {
         super(type, level);
         initializeBedrockPropertyDefaults();
+        refreshBedrockInventoryCapacity();
         rebuildBedrockGoals();
     }
 
@@ -313,6 +320,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         boolean changed = this.bedrockComponentGroups.add(key);
         if (changed) {
             BedrockEntityTimerRuntime.onGroupAdded(this, key);
+            refreshBedrockInventoryCapacity();
             refreshBedrockComponentAttributes();
             rebuildBedrockGoals();
         }
@@ -329,6 +337,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         boolean changed = this.bedrockComponentGroups.remove(key);
         if (changed) {
             BedrockEntityTimerRuntime.onGroupRemoved(this, key);
+            refreshBedrockInventoryCapacity();
             refreshBedrockComponentAttributes();
             rebuildBedrockGoals();
         }
@@ -557,6 +566,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
+        InventoryCarrier.super.writeInventoryToTag(tag, this.registryAccess());
         if (this.bedrockOwnerUUID != null) {
             tag.putUUID(BEDROCK_OWNER_TAG, this.bedrockOwnerUUID);
         } else {
@@ -605,6 +615,8 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             }
         }
 
+        refreshBedrockInventoryCapacity();
+        InventoryCarrier.super.readInventoryFromTag(tag, this.registryAccess());
         initializeBedrockPropertyDefaults();
         if (tag.contains(BEDROCK_PROPERTIES_TAG, Tag.TAG_COMPOUND)) {
             // Saved runtime values override source-declared defaults.
@@ -660,6 +672,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 case "minecraft:behavior.melee_attack" -> 3;
                 case "minecraft:behavior.tempt" -> 4;
                 case "minecraft:behavior.random_stroll" -> 5;
+                case "minecraft:behavior.pickup_items" -> 5;
                 case "minecraft:behavior.look_at_player" -> 6;
                 case "minecraft:behavior.random_look_around" -> 7;
                 default -> 5;
@@ -749,6 +762,11 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                     if (speed > 0.0D && speed <= 16.0D) {
                         addBedrockGoal(priority, new net.minecraft.world.entity.ai.goal.MeleeAttackGoal(
                             this, speed, true), false);
+                    }
+                }
+                case "minecraft:behavior.pickup_items" -> {
+                    if (supportsBedrockPickupItems(options)) {
+                        addBedrockGoal(priority, new BedrockPickupItemsGoal(this, options), false);
                     }
                 }
                 case "minecraft:behavior.tempt" -> {
@@ -892,6 +910,234 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
     final boolean hasBedrockGoal(Class<?> goalClass) {
         return this.bedrockGoalTypes.stream().anyMatch(goalClass::isAssignableFrom);
+    }
+
+    @Override
+    public SimpleContainer getInventory() {
+        return this.bedrockInventory;
+    }
+
+    private int resolveBedrockInventorySize() {
+        String entityId = getBedrockEntityId();
+        int size = readBedrockInventorySize(
+            BedrockEntityEventRegistry.getRootComponent(entityId, "minecraft:inventory"));
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
+            if (group != null && group.isJsonObject()) {
+                size = Math.max(size,
+                    readBedrockInventorySize(group.getAsJsonObject().get("minecraft:inventory")));
+            }
+        }
+        return size;
+    }
+
+    private static int readBedrockInventorySize(JsonElement component) {
+        if (component == null || !component.isJsonObject()) return 0;
+        return readBedrockGoalInteger(component.getAsJsonObject().get("inventory_size"), 0, 0, 54);
+    }
+
+    /** Resizing never discards occupied slots when a component group is removed. */
+    private void refreshBedrockInventoryCapacity() {
+        int requestedSize = resolveBedrockInventorySize();
+        int retainedSize = requestedSize;
+        for (int slot = requestedSize; slot < this.bedrockInventory.getContainerSize(); slot++) {
+            if (!this.bedrockInventory.getItem(slot).isEmpty()) retainedSize = slot + 1;
+        }
+        if (retainedSize == this.bedrockInventory.getContainerSize()) return;
+
+        SimpleContainer replacement = new SimpleContainer(retainedSize);
+        for (int slot = 0; slot < Math.min(this.bedrockInventory.getContainerSize(), retainedSize); slot++) {
+            ItemStack stack = this.bedrockInventory.getItem(slot);
+            if (!stack.isEmpty()) replacement.setItem(slot, stack.copy());
+        }
+        this.bedrockInventory = replacement;
+    }
+
+    final boolean isBedrockPickupToEquipmentEnabled() {
+        JsonObject options = getEffectiveBedrockPickupOptions();
+        return options != null && Boolean.TRUE.equals(
+            readBedrockGoalBoolean(options.get("can_pickup_to_hand_or_equipment"), true));
+    }
+
+    private JsonObject getEffectiveBedrockPickupOptions() {
+        String entityId = getBedrockEntityId();
+        JsonElement root = BedrockEntityEventRegistry.getRootComponent(
+            entityId, "minecraft:behavior.pickup_items");
+        JsonObject effective = root != null && root.isJsonObject()
+            ? root.getAsJsonObject().deepCopy() : null;
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
+            if (group == null || !group.isJsonObject()) continue;
+            JsonElement pickup = group.getAsJsonObject().get("minecraft:behavior.pickup_items");
+            if (pickup != null && pickup.isJsonObject()) effective = pickup.getAsJsonObject().deepCopy();
+        }
+        return effective;
+    }
+
+    private static Double readBedrockFiniteNumber(JsonElement value) {
+        if (value == null || !value.isJsonPrimitive()
+            || !value.getAsJsonPrimitive().isNumber()) return null;
+        double number = value.getAsDouble();
+        return Double.isFinite(number) ? number : null;
+    }
+
+    private static boolean supportsBedrockPickupItems(JsonObject options) {
+        Boolean chance = readBedrockGoalBoolean(options.get("pickup_based_on_chance"), false);
+        if (chance == null || chance) return false;
+        Double cooldown = readBedrockFiniteNumber(options.get("cooldown_after_being_attacked"));
+        if (options.has("cooldown_after_being_attacked") && (cooldown == null || cooldown != 0.0D)) {
+            return false;
+        }
+        Boolean anyItem = readBedrockGoalBoolean(options.get("can_pickup_any_item"), false);
+        Boolean equipment = readBedrockGoalBoolean(
+            options.get("can_pickup_to_hand_or_equipment"), true);
+        if (anyItem == null || equipment == null) return false;
+
+        JsonElement excluded = options.get("excluded_items");
+        if (excluded != null) {
+            if (!excluded.isJsonArray()) return false;
+            for (JsonElement entry : excluded.getAsJsonArray()) {
+                if (entry.isJsonPrimitive() && entry.getAsJsonPrimitive().isString()) continue;
+                if (!entry.isJsonObject() || !entry.getAsJsonObject().has("name")
+                    || entry.getAsJsonObject().has("tags")) return false;
+                JsonElement name = entry.getAsJsonObject().get("name");
+                if (!name.isJsonPrimitive() || !name.getAsJsonPrimitive().isString()) return false;
+            }
+        }
+
+        int maxDistance = readBedrockGoalInteger(options.get("max_dist"), 1, 1, 32);
+        int searchHeight = readBedrockGoalInteger(options.get("search_height"), 1, 0, 32);
+        double radius = readGoalNumber(options, "goal_radius", 0.5D);
+        double speed = readGoalNumber(options, "speed_multiplier", 1.0D);
+        return maxDistance > 0 && searchHeight >= 0
+            && Double.isFinite(radius) && radius > 0.0D && radius <= 16.0D
+            && Double.isFinite(speed) && speed > 0.0D && speed <= 16.0D;
+    }
+
+    private boolean isBedrockPickupItemEligible(ItemEntity itemEntity, JsonObject options) {
+        if (itemEntity == null || !itemEntity.isAlive() || itemEntity.hasPickUpDelay()) return false;
+        ItemStack stack = itemEntity.getItem();
+        if (stack.isEmpty()) return false;
+
+        JsonElement excluded = options.get("excluded_items");
+        if (excluded != null && excluded.isJsonArray()) {
+            ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+            for (JsonElement entry : excluded.getAsJsonArray()) {
+                String name = null;
+                if (entry.isJsonPrimitive() && entry.getAsJsonPrimitive().isString()) {
+                    name = entry.getAsString();
+                } else if (entry.isJsonObject() && entry.getAsJsonObject().has("name")) {
+                    name = entry.getAsJsonObject().get("name").getAsString();
+                }
+                if (name != null) {
+                    if (!name.contains(":")) name = "minecraft:" + name;
+                    ResourceLocation excludedId = ResourceLocation.tryParse(name);
+                    if (itemId.equals(excludedId)) return false;
+                }
+            }
+        }
+
+        boolean anyItem = Boolean.TRUE.equals(
+            readBedrockGoalBoolean(options.get("can_pickup_any_item"), false));
+        return anyItem || this.canTakeItem(stack);
+    }
+
+    private boolean pickUpBedrockItem(ItemEntity itemEntity, JsonObject options) {
+        if (!isBedrockPickupItemEligible(itemEntity, options)) return false;
+        boolean equipment = Boolean.TRUE.equals(
+            readBedrockGoalBoolean(options.get("can_pickup_to_hand_or_equipment"), true));
+        if (equipment) {
+            int before = itemEntity.getItem().getCount();
+            this.pickUpItem(itemEntity);
+            return !itemEntity.isAlive() || itemEntity.getItem().getCount() < before;
+        }
+
+        ItemStack source = itemEntity.getItem();
+        ItemStack remainder = this.bedrockInventory.addItem(source.copy());
+        int pickedUp = source.getCount() - remainder.getCount();
+        if (pickedUp <= 0) return false;
+
+        this.onItemPickup(itemEntity);
+        this.take(itemEntity, pickedUp);
+        source.shrink(pickedUp);
+        if (source.isEmpty()) itemEntity.discard();
+        return true;
+    }
+
+    static final class BedrockPickupItemsGoal extends Goal {
+        private final CoreCraftEntity owner;
+        private final JsonObject options;
+        private final int maxDistance;
+        private final int searchHeight;
+        private final double goalRadius;
+        private final double speedMultiplier;
+        private ItemEntity target;
+        private int repathDelay;
+
+        BedrockPickupItemsGoal(CoreCraftEntity owner, JsonObject options) {
+            this.owner = owner;
+            this.options = options.deepCopy();
+            this.maxDistance = readBedrockGoalInteger(options.get("max_dist"), 1, 1, 32);
+            this.searchHeight = readBedrockGoalInteger(options.get("search_height"), 1, 0, 32);
+            this.goalRadius = readGoalNumber(options, "goal_radius", 0.5D);
+            this.speedMultiplier = readGoalNumber(options, "speed_multiplier", 1.0D);
+            this.setFlags(EnumSet.of(Goal.Flag.MOVE));
+        }
+
+        @Override
+        public boolean canUse() {
+            if (this.target != null
+                && this.owner.isBedrockPickupItemEligible(this.target, this.options)) return true;
+            this.target = null;
+            double closestDistance = this.maxDistance * this.maxDistance;
+            for (ItemEntity candidate : this.owner.level().getEntitiesOfClass(
+                ItemEntity.class,
+                this.owner.getBoundingBox().inflate(this.maxDistance, this.searchHeight, this.maxDistance),
+                item -> this.owner.isBedrockPickupItemEligible(item, this.options))) {
+                double distance = this.owner.distanceToSqr(candidate);
+                if (distance <= closestDistance) {
+                    closestDistance = distance;
+                    this.target = candidate;
+                }
+            }
+            return this.target != null;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return this.target != null
+                && this.owner.isBedrockPickupItemEligible(this.target, this.options)
+                && this.owner.distanceToSqr(this.target)
+                    <= (this.maxDistance + 1.0D) * (this.maxDistance + 1.0D);
+        }
+
+        @Override
+        public void start() {
+            this.repathDelay = 0;
+            if (this.target != null) this.owner.getNavigation().moveTo(this.target, this.speedMultiplier);
+        }
+
+        @Override
+        public void tick() {
+            if (this.target == null) return;
+            if (this.owner.distanceToSqr(this.target) <= this.goalRadius * this.goalRadius) {
+                ItemEntity pickup = this.target;
+                this.target = null;
+                this.owner.getNavigation().stop();
+                this.owner.pickUpBedrockItem(pickup, this.options);
+                return;
+            }
+            if (this.repathDelay-- <= 0) {
+                this.repathDelay = 10;
+                this.owner.getNavigation().moveTo(this.target, this.speedMultiplier);
+            }
+        }
+
+        @Override
+        public void stop() {
+            this.target = null;
+            this.owner.getNavigation().stop();
+        }
     }
 
     private static final class FilteredHurtByTargetGoal
