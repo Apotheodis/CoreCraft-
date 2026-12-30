@@ -1685,8 +1685,20 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                         }
                     }
                 }
-                if (selected != null && selectedDistance <= (radius + 1.0D) * (radius + 1.0D)) {
-                    break;
+                if (selected != null) {
+                    int nextRadius = radius + 1;
+                    double minXDistance = Math.min(
+                        Math.abs(origin.getX() + nextRadius + 0.5D - this.mob.getX()),
+                        Math.abs(origin.getX() - nextRadius + 0.5D - this.mob.getX()));
+                    double minZDistance = Math.min(
+                        Math.abs(origin.getZ() + nextRadius + 0.5D - this.mob.getZ()),
+                        Math.abs(origin.getZ() - nextRadius + 0.5D - this.mob.getZ()));
+                    // Every block in a future ring is at least this far away on either
+                    // its X or Z boundary. Ignore its other axes for a safe lower bound.
+                    double nextRingLowerBound = Math.min(minXDistance, minZDistance);
+                    if (selectedDistance <= nextRingLowerBound * nextRingLowerBound) {
+                        break;
+                    }
                 }
             }
             return selected;
