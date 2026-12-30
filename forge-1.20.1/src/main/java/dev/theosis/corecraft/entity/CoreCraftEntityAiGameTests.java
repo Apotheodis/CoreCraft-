@@ -28,6 +28,7 @@ import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
@@ -270,9 +271,9 @@ public final class CoreCraftEntityAiGameTests {
         ResourceLocation cassowaryId = ResourceLocation.tryParse("corecraft:cassowary");
         CoreCraftEntity cassowary = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(cassowaryId), new Vec3(1.5D, 1.0D, 1.5D));
-        // Keep this synthetic owner in the level's player lookup list without registering it for
-        // chunk tracking; GameTests have no real network connection for ServerPlayer packets.
-        ServerPlayer owner = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(),
+        // Loader FakePlayer supplies a safe synthetic network handler for item/stat updates,
+        // while avoiding PlayerList login hooks that try to sync AzureLib client configuration.
+        ServerPlayer owner = FakePlayerFactory.get(helper.getLevel(),
             new GameProfile(UUID.randomUUID(), "CoreCraftGameTestOwner"));
         helper.getLevel().players().add(owner);
         Vec3 ownerPosition = helper.absoluteVec(new Vec3(12.5D, 1.0D, 1.5D));
@@ -342,7 +343,6 @@ public final class CoreCraftEntityAiGameTests {
         });
     }
 
-
     @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 100)
     public static void randomFlyUsesSourceFlightGroupsAndFindsDestinations(GameTestHelper helper) {
@@ -374,6 +374,7 @@ public final class CoreCraftEntityAiGameTests {
             helper.succeed();
         });
     }
+
 
 
 }
