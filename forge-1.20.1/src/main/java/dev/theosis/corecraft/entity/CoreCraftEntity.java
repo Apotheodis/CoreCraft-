@@ -1369,11 +1369,13 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 for (int dy = -2; dy <= 2; dy++) {
                     for (int dz = -3; dz <= 3; dz++) {
                         net.minecraft.core.BlockPos leaves = center.offset(dx, dy, dz);
-                        if (!this.mob.level().getBlockState(leaves).is(net.minecraft.tags.BlockTags.LEAVES)) {
+                        if (!this.mob.level().hasChunkAt(leaves)
+                            || !this.mob.level().getBlockState(leaves).is(net.minecraft.tags.BlockTags.LEAVES)) {
                             continue;
                         }
                         net.minecraft.core.BlockPos landing = leaves.above();
-                        if (!this.mob.level().getBlockState(landing).isAir()) continue;
+                        if (!this.mob.level().hasChunkAt(landing)
+                            || !this.mob.level().getBlockState(landing).isAir()) continue;
                         Vec3 candidate = new Vec3(
                             leaves.getX() + 0.5D, leaves.getY() + 1.0D, leaves.getZ() + 0.5D);
                         double distance = candidate.distanceToSqr(around);
@@ -1388,10 +1390,14 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         }
 
         private boolean isSafeDestination(Vec3 candidate) {
-            net.minecraft.core.BlockPos feet = net.minecraft.core.BlockPos.containing(candidate);
-            if (!this.mob.level().hasChunkAt(feet)
+            net.minecraft.core.BlockPos feet = net.minecraft.core.BlockPos.containing(
+                candidate.x, candidate.y, candidate.z);
+            net.minecraft.core.BlockPos head = feet.above();
+            if (!this.mob.level().hasChunkAt(feet) || !this.mob.level().hasChunkAt(head)
                 || !this.mob.level().getBlockState(feet).isAir()
-                || !this.mob.level().getFluidState(feet).isEmpty()) {
+                || !this.mob.level().getBlockState(head).isAir()
+                || !this.mob.level().getFluidState(feet).isEmpty()
+                || !this.mob.level().getFluidState(head).isEmpty()) {
                 return false;
             }
             if (!this.avoidDamageBlocks) return true;
