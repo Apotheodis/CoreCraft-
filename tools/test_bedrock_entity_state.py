@@ -668,6 +668,7 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn("BedrockInventoryPersistence.read(this, tag)", source)
             self.assertIn("additional_slots_per_strength", source)
             self.assertIn('"container".equals(containerType.getAsString())', source)
+            self.assertIn("additionalSlots != 0.0D", source)
             self.assertIn("new BedrockPickupItemsGoal(this, options)", source)
             self.assertIn("this.canHoldItem(stack)", source)
             self.assertIn("this.setCanPickUpLoot(true)", source)
