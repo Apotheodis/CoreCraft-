@@ -177,8 +177,8 @@ public final class CoreCraftEntityAiGameTests {
         ResourceLocation entityId = ResourceLocation.tryParse("corecraft:quest_master_adventure");
         CoreCraftEntity entity = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(entityId), new Vec3(1.5D, 1.0D, 1.5D));
-        helper.assertTrue(entity.canPickUpLoot(),
-            "root minecraft:behavior.pickup_items enables vanilla item eligibility");
+        helper.assertTrue(!entity.canPickUpLoot(),
+            "Bedrock pickup uses its explicit goal without enabling vanilla global pickup");
 
         helper.assertTrue(entity.getInventory().getContainerSize() == 8,
             "root minecraft:inventory creates the source-declared eight-slot private inventory");
@@ -221,8 +221,8 @@ public final class CoreCraftEntityAiGameTests {
             "source cc:find_item component group activates");
         helper.assertTrue(seagull.hasBedrockGoal(CoreCraftEntity.BedrockPickupItemsGoal.class),
             "component-group minecraft:behavior.pickup_items registers its source goal");
-        helper.assertTrue(seagull.canPickUpLoot(),
-            "active Bedrock pickup behavior enables vanilla item eligibility");
+        helper.assertTrue(!seagull.canPickUpLoot(),
+            "active Bedrock pickup does not enable vanilla global pickup");
         helper.assertTrue(seagull.isBedrockPickupToEquipmentEnabled(),
             "group pickup settings use the hand/equipment collection route");
 
@@ -232,6 +232,8 @@ public final class CoreCraftEntityAiGameTests {
         helper.runAfterDelay(30, () -> {
             helper.assertTrue(seagull.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.IRON_SWORD),
                 "group pickup goal equips an eligible dropped sword");
+            helper.assertTrue(!seagull.canPickUpLoot(),
+                "explicit equipment pickup restores vanilla's global pickup flag");
             helper.assertTrue(seagull.removeBedrockComponentGroup("cc:find_item"),
                 "source cc:find_item component group deactivates");
             helper.assertTrue(!seagull.hasBedrockGoal(CoreCraftEntity.BedrockPickupItemsGoal.class),
