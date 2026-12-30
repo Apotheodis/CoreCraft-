@@ -10,6 +10,8 @@ on:
   pull_request:
     branches:
       - main
+      # Keep dependent feature PRs independently build- and runtime-tested.
+      - "feat/bedrock-*"
   workflow_dispatch:
 
 # Keep only the newest run for a given branch across push and pull_request
