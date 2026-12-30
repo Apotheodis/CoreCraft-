@@ -413,6 +413,11 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             refreshBedrockInventoryCapacity();
             refreshBedrockComponentAttributes();
             this.bedrockGoalsDirty = true;
+            // Navigation and physics are safe to refresh outside this entity's AI tick.
+            // Keep GoalSelector mutations deferred while selectors may be iterating.
+            if (!this.bedrockAiTicking) {
+                configureBedrockNavigation(getBedrockEntityId());
+            }
         }
         return changed;
     }
@@ -430,6 +435,10 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             refreshBedrockInventoryCapacity();
             refreshBedrockComponentAttributes();
             this.bedrockGoalsDirty = true;
+            // Restore navigation immediately when possible; goal removal remains deferred.
+            if (!this.bedrockAiTicking) {
+                configureBedrockNavigation(getBedrockEntityId());
+            }
         }
         return changed;
     }
