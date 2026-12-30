@@ -235,7 +235,7 @@ public final class CoreCraftEntityAiGameTests {
             helper.assertTrue(seagull.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.IRON_SWORD),
                 "group pickup goal equips an eligible dropped sword");
             helper.assertTrue(!seagull.canPickUpLoot(),
-                "explicit equipment pickup restores vanilla's global pickup flag");
+                "equipment pickup uses vanilla slot selection without enabling global loot pickup");
             helper.assertTrue(seagull.removeBedrockComponentGroup("cc:find_item"),
                 "source cc:find_item component group deactivates");
             helper.assertTrue(!seagull.hasBedrockGoal(CoreCraftEntity.BedrockPickupItemsGoal.class),

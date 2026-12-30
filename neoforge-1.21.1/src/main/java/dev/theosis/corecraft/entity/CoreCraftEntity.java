@@ -1079,17 +1079,18 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         boolean equipment = Boolean.TRUE.equals(
             readBedrockGoalBoolean(options.get("can_pickup_to_hand_or_equipment"), true));
         if (equipment) {
-            int before = itemEntity.getItem().getCount();
-            // Use vanilla's equipment-selection logic for this one explicit pickup,
-            // without leaving global AI pickup enabled (which would bypass private storage).
-            boolean previousCanPickUpLoot = this.canPickUpLoot();
-            this.setCanPickUpLoot(true);
-            try {
-                this.pickUpItem(itemEntity);
-            } finally {
-                this.setCanPickUpLoot(previousCanPickUpLoot);
-            }
-            return !itemEntity.isAlive() || itemEntity.getItem().getCount() < before;
+            ItemStack source = itemEntity.getItem();
+            ItemStack offered = source.copy();
+            ItemStack equipped = this.equipItemIfPossible(offered);
+            if (equipped.isEmpty()) return false;
+
+            int pickedUp = Math.min(source.getCount(), equipped.getCount());
+            if (pickedUp <= 0) return false;
+            this.onItemPickup(itemEntity);
+            this.take(itemEntity, pickedUp);
+            source.shrink(pickedUp);
+            if (source.isEmpty()) itemEntity.discard();
+            return true;
         }
 
         ItemStack source = itemEntity.getItem();
