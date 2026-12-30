@@ -523,7 +523,7 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn("ownable.getOwnerUUID()", runtime)
             self.assertIn("ownerUUID.equals(filterSubject.getUUID())", runtime)
             self.assertIn("predicate defaults to true when value is omitted", runtime)
-            self.assertIn("implements BedrockVariantSubject, OwnableEntity", core)
+            self.assertIn("implements BedrockVariantSubject, BedrockFamilySubject, OwnableEntity", core)
             self.assertIn("implements OwnableEntity", spirit)
             self.assertIn("getOwnerUUID()", core)
             self.assertIn("getOwnerUUID()", spirit)
