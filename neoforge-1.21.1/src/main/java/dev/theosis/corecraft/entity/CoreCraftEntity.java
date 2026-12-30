@@ -64,6 +64,9 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     private boolean bedrockNavigationDefaultsCaptured;
     private boolean bedrockDefaultCanOpenDoors;
     private boolean bedrockDefaultCanPassDoors;
+    private boolean bedrockFlightNavigationActive;
+    private boolean bedrockDefaultNoGravity;
+    private net.minecraft.world.entity.ai.control.MoveControl bedrockDefaultMoveControl;
     private final Set<net.minecraft.world.entity.ai.goal.Goal> bedrockGoals = new LinkedHashSet<>();
     private final Set<net.minecraft.world.entity.ai.goal.Goal> bedrockTargetGoals = new LinkedHashSet<>();
     private boolean bedrockRootTimerInitialized;
@@ -97,6 +100,8 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
     public CoreCraftEntity(EntityType<? extends CoreCraftEntity> type, Level level) {
         super(type, level);
+        this.bedrockDefaultNoGravity = this.isNoGravity();
+        this.bedrockDefaultMoveControl = this.moveControl;
         initializeBedrockPropertyDefaults();
         refreshBedrockInventoryCapacity();
         rebuildBedrockGoals();
@@ -120,6 +125,49 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
      * vanilla defaults are retained so removing a group cannot leave stale flags.
      */
     private void configureBedrockNavigation(String entityId) {
+        Set<String> activeComponents = getBedrockComponentIds();
+        boolean usesFlightNavigation = activeComponents.contains("minecraft:can_fly")
+            || activeComponents.contains("minecraft:navigation.fly");
+
+        if (usesFlightNavigation != this.bedrockFlightNavigationActive) {
+            this.getNavigation().stop();
+            if (usesFlightNavigation) {
+                net.minecraft.world.entity.ai.navigation.FlyingPathNavigation navigation =
+                    new net.minecraft.world.entity.ai.navigation.FlyingPathNavigation(this, this.level());
+                JsonElement flightNavigationData = BedrockEntityEventRegistry.getRootComponent(
+                    entityId, "minecraft:navigation.fly");
+                for (String groupId : this.bedrockComponentGroups) {
+                    JsonElement group = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
+                    if (group == null || !group.isJsonObject()) continue;
+                    JsonElement groupNavigation = group.getAsJsonObject().get("minecraft:navigation.fly");
+                    if (groupNavigation != null) flightNavigationData = groupNavigation;
+                }
+                boolean canOpenDoors = false;
+                boolean canPassDoors = false;
+                if (flightNavigationData != null && flightNavigationData.isJsonObject()) {
+                    JsonObject options = flightNavigationData.getAsJsonObject();
+                    Boolean open = readBedrockGoalBoolean(options.get("can_open_doors"), false);
+                    Boolean pass = readBedrockGoalBoolean(options.get("can_pass_doors"), false);
+                    if (open != null) canOpenDoors = open;
+                    if (pass != null) canPassDoors = pass;
+                }
+                navigation.setCanOpenDoors(canOpenDoors);
+                navigation.setCanPassDoors(canPassDoors);
+                this.navigation = navigation;
+                this.moveControl = new net.minecraft.world.entity.ai.control.FlyingMoveControl(
+                    this, 20, true);
+                // Bedrock can_fly overrides ordinary gravity while its component
+                // group is active; restore the entity's original gravity state later.
+                this.setNoGravity(true);
+            } else {
+                this.navigation = new net.minecraft.world.entity.ai.navigation.GroundPathNavigation(
+                    this, this.level());
+                this.moveControl = this.bedrockDefaultMoveControl;
+                this.setNoGravity(this.bedrockDefaultNoGravity);
+            }
+            this.bedrockFlightNavigationActive = usesFlightNavigation;
+        }
+
         if (!(this.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation navigation)) {
             return;
         }
@@ -798,8 +846,9 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                         && startDistance > stopDistance && stopDistance >= 0.0D
                         && startDistance <= 512.0D
                         && configuredSpeed > 0.0D && configuredSpeed <= 16.0D
-                        && !usesFlightNavigation
-                        && this.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation) {
+                        && (usesFlightNavigation
+                            ? this.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.FlyingPathNavigation
+                            : this.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation)) {
                         addBedrockGoal(priority, new BedrockFollowOwnerGoal(
                             this, startDistance, stopDistance, configuredSpeed), false);
                     }
@@ -1211,7 +1260,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     }
 
     /**
-     * Ground-navigation adapter for the source Bedrock follow_owner behavior.
+     * Ground/flying navigation adapter for the source Bedrock follow_owner behavior.
      * Teleporting is intentionally not implemented: this adapter only accepts
      * source definitions that explicitly disable it.
      */
