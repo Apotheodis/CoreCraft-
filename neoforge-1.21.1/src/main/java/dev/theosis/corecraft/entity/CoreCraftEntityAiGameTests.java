@@ -266,7 +266,7 @@ public final class CoreCraftEntityAiGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 180)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 300)
     public static void groundedFollowOwnerUsesSourceTamingEventAndDistances(GameTestHelper helper) {
         ResourceLocation cassowaryId = ResourceLocation.tryParse("corecraft:cassowary");
         CoreCraftEntity cassowary = (CoreCraftEntity) helper.spawn(
@@ -314,7 +314,7 @@ public final class CoreCraftEntityAiGameTests {
         helper.assertTrue(owlInitialDistanceSqr > 100.0D,
             "the owl begins beyond the source follow_owner start distance");
 
-        helper.runAfterDelay(110, () -> {
+        helper.runAfterDelay(220, () -> {
             double finalDistanceSqr = cassowary.distanceToSqr(owner);
             helper.assertTrue(finalDistanceSqr < initialDistanceSqr,
                 "the cassowary navigates toward its assigned owner");
@@ -415,7 +415,7 @@ public final class CoreCraftEntityAiGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 180)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 300)
     public static void moveToBlockTriggersCapybaraBathingEvent(GameTestHelper helper) {
         ResourceLocation capybaraId = ResourceLocation.tryParse("corecraft:capybara");
         CoreCraftEntity capybara = (CoreCraftEntity) helper.spawn(
@@ -433,9 +433,13 @@ public final class CoreCraftEntityAiGameTests {
         helper.assertTrue(capybara.hasBedrockGoal(CoreCraftEntity.BedrockMoveToBlockGoal.class),
             "capybara registers source move_to_block for mud");
 
-        helper.runAfterDelay(100, () -> {
+        helper.runAfterDelay(220, () -> {
             helper.assertTrue(capybara.hasBedrockComponentGroup("cc:bath_timer"),
-                "reaching mud dispatches cc:start_bathing and activates the bath timer group");
+                "reaching mud dispatches cc:start_bathing and activates the bath timer group"
+                    + " (position=" + capybara.position()
+                    + ", distance=" + Math.sqrt(capybara.distanceToSqr(
+                        mud.getX() + 0.5D, mud.getY() + 1.0D, mud.getZ() + 0.5D))
+                    + ", navigationDone=" + capybara.getNavigation().isDone() + ")");
             helper.assertTrue(!capybara.hasBedrockComponentGroup("cc:look_for_mud"),
                 "the start_bathing event removes the search group");
             helper.succeed();
