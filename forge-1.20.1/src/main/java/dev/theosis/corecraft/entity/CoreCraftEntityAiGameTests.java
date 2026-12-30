@@ -173,7 +173,7 @@ public final class CoreCraftEntityAiGameTests {
 
     @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
-    public static void sourcePickupItemsStoresEquipmentEligibleItemsInPrivateInventory(GameTestHelper helper) {
+    public static void sourcePickupItemsRejectsItemsOutsideShareablesAndPersistsInventory(GameTestHelper helper) {
         ResourceLocation entityId = ResourceLocation.tryParse("corecraft:quest_master_adventure");
         CoreCraftEntity entity = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(entityId), new Vec3(1.5D, 1.0D, 1.5D));
@@ -187,19 +187,25 @@ public final class CoreCraftEntityAiGameTests {
         helper.assertTrue(!entity.isBedrockPickupToEquipmentEnabled(),
             "root pickup settings keep collection in the private inventory");
 
+        entity.getInventory().setItem(0, new ItemStack(Items.PAPER, 2));
+        CompoundTag saved = new CompoundTag();
+        entity.addAdditionalSaveData(saved);
+        CoreCraftEntity restored = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(entityId), new Vec3(6.5D, 1.0D, 1.5D));
+        restored.readAdditionalSaveData(saved);
+        helper.assertTrue(restored.getInventory().getContainerSize() == 8
+                && restored.getInventory().getItem(0).is(Items.PAPER)
+                && restored.getInventory().getItem(0).getCount() == 2,
+            "the source-sized private inventory survives entity NBT save and load");
+
         ItemEntity dropped = new ItemEntity(helper.getLevel(), 2.5D, 1.0D, 1.5D,
             new ItemStack(Items.IRON_SWORD));
         helper.getLevel().addFreshEntity(dropped);
         helper.runAfterDelay(30, () -> {
-            int stored = 0;
-            for (int slot = 0; slot < entity.getInventory().getContainerSize(); slot++) {
-                ItemStack stack = entity.getInventory().getItem(slot);
-                if (stack.is(Items.IRON_SWORD)) stored += stack.getCount();
-            }
-            helper.assertTrue(stored == 1,
-                "pickup goal transfers the dropped sword into the private inventory");
-            helper.assertTrue(entity.getItemBySlot(EquipmentSlot.MAINHAND).isEmpty(),
-                "inventory-only pickup does not equip the collected sword");
+            helper.assertTrue(entity.getInventory().getItem(0).is(Items.PAPER),
+                "inventory-only pickup leaves the existing private inventory intact");
+            helper.assertTrue(dropped.isAlive() && dropped.getItem().is(Items.IRON_SWORD),
+                "items absent from source shareables are not collected when can_pickup_any_item is false");
             helper.succeed();
         });
     }
@@ -233,10 +239,7 @@ public final class CoreCraftEntityAiGameTests {
         helper.getLevel().addFreshEntity(dropped);
         helper.runAfterDelay(30, () -> {
             helper.assertTrue(seagull.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.IRON_SWORD),
-                "group pickup goal equips an eligible dropped sword; "
-                    + seagull.getBedrockPickupDiagnostics()
-                    + ", itemAlive=" + dropped.isAlive()
-                    + ", remaining=" + dropped.getItem().getCount());
+                "group pickup goal equips an eligible dropped sword");
             helper.assertTrue(!seagull.canPickUpLoot(),
                 "equipment pickup uses vanilla slot selection without enabling global loot pickup");
             helper.assertTrue(seagull.removeBedrockComponentGroup("cc:find_item"),

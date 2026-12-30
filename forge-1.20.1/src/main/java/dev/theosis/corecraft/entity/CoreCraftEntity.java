@@ -985,6 +985,64 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         return super.canHoldItem(stack);
     }
 
+    private JsonObject getEffectiveBedrockShareables() {
+        String entityId = getBedrockEntityId();
+        JsonElement root = BedrockEntityEventRegistry.getRootComponent(entityId, "minecraft:shareables");
+        JsonObject effective = root != null && root.isJsonObject()
+            ? root.getAsJsonObject().deepCopy() : null;
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
+            if (group == null || !group.isJsonObject()) continue;
+            JsonElement shareables = group.getAsJsonObject().get("minecraft:shareables");
+            if (shareables != null && shareables.isJsonObject()) {
+                effective = shareables.getAsJsonObject().deepCopy();
+            }
+        }
+        return effective;
+    }
+
+    /**
+     * Returns the source-authorized number that can enter the private inventory.
+     * Inventory-only pickup requires an exact shareables item with stored_in_inventory.
+     * Tag expressions and craft_into entries are deferred instead of guessed.
+     */
+    private int getBedrockInventoryPickupLimit(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return 0;
+        JsonObject shareables = getEffectiveBedrockShareables();
+        if (shareables == null || !shareables.has("items")
+            || !shareables.get("items").isJsonArray()) return 0;
+
+        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        for (JsonElement entry : shareables.getAsJsonArray("items")) {
+            if (!entry.isJsonObject()) continue;
+            JsonObject definition = entry.getAsJsonObject();
+            if (definition.has("tags") || definition.has("craft_into")) continue;
+            JsonElement name = definition.get("item");
+            if (name == null || !name.isJsonPrimitive()
+                || !name.getAsJsonPrimitive().isString()) continue;
+            String identifier = name.getAsString();
+            if (!identifier.contains(":")) identifier = "minecraft:" + identifier;
+            ResourceLocation allowedId = ResourceLocation.tryParse(identifier);
+            if (!itemId.equals(allowedId)) continue;
+
+            Boolean stored = readBedrockGoalBoolean(definition.get("stored_in_inventory"), false);
+            if (!Boolean.TRUE.equals(stored)) return 0;
+
+            int maxAmount = readBedrockGoalInteger(definition.get("max_amount"), -1, -1, 4096);
+            int wantAmount = readBedrockGoalInteger(definition.get("want_amount"), -1, -1, 4096);
+            int amountLimit = maxAmount >= 0 ? maxAmount : wantAmount;
+            int currentAmount = 0;
+            for (int slot = 0; slot < this.bedrockInventory.getContainerSize(); slot++) {
+                ItemStack existing = this.bedrockInventory.getItem(slot);
+                if (!existing.isEmpty() && existing.is(stack.getItem())) currentAmount += existing.getCount();
+            }
+            int remaining = amountLimit < 0 ? stack.getCount() : Math.max(0, amountLimit - currentAmount);
+            int pickupLimit = readBedrockGoalInteger(definition.get("pickup_limit"), 4096, 0, 4096);
+            return Math.max(0, Math.min(stack.getCount(), Math.min(remaining, pickupLimit)));
+        }
+        return 0;
+    }
+
     final boolean isBedrockPickupToEquipmentEnabled() {
         JsonObject options = getEffectiveBedrockPickupOptions();
         return options != null && Boolean.TRUE.equals(
@@ -1071,7 +1129,14 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
         boolean anyItem = Boolean.TRUE.equals(
             readBedrockGoalBoolean(options.get("can_pickup_any_item"), false));
-        return anyItem || this.canHoldItem(stack);
+        boolean equipment = Boolean.TRUE.equals(
+            readBedrockGoalBoolean(options.get("can_pickup_to_hand_or_equipment"), true));
+        if (equipment) {
+            return (anyItem && this.canHoldItem(stack))
+                || (!anyItem && this.canHoldItem(stack)
+                    && this.getBedrockInventoryPickupLimit(stack) > 0);
+        }
+        return anyItem || this.getBedrockInventoryPickupLimit(stack) > 0;
     }
 
     private boolean pickUpBedrockItem(ItemEntity itemEntity, JsonObject options) {
@@ -1094,8 +1159,13 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         }
 
         ItemStack source = itemEntity.getItem();
-        ItemStack remainder = this.bedrockInventory.addItem(source.copy());
-        int pickedUp = source.getCount() - remainder.getCount();
+        boolean anyItem = Boolean.TRUE.equals(
+            readBedrockGoalBoolean(options.get("can_pickup_any_item"), false));
+        int permitted = anyItem ? source.getCount() : getBedrockInventoryPickupLimit(source);
+        if (permitted <= 0) return false;
+        ItemStack offered = source.copyWithCount(permitted);
+        ItemStack remainder = this.bedrockInventory.addItem(offered);
+        int pickedUp = offered.getCount() - remainder.getCount();
         if (pickedUp <= 0) return false;
 
         this.onItemPickup(itemEntity);
@@ -1103,15 +1173,6 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         source.shrink(pickedUp);
         if (source.isEmpty()) itemEntity.discard();
         return true;
-    }
-
-    final String getBedrockPickupDiagnostics() {
-        for (net.minecraft.world.entity.ai.goal.Goal goal : this.bedrockGoals) {
-            if (goal instanceof BedrockPickupItemsGoal pickupGoal) {
-                return pickupGoal.debugSummary();
-            }
-        }
-        return "no_bedrock_pickup_goal_registered";
     }
 
     static final class BedrockPickupItemsGoal extends Goal {
@@ -1123,25 +1184,6 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private final double speedMultiplier;
         private ItemEntity target;
         private int repathDelay;
-        private int scanCount;
-        private int lastCandidateCount;
-        private int lastEligibleCandidateCount;
-        private int pickupAttempts;
-        private Boolean lastPickupResult;
-        private double lastTargetDistance = Double.NaN;
-        private String lastCandidateSummary = "no_candidates";
-        private String lastSelectedItem = "none";
-
-        String debugSummary() {
-            return "scans=" + this.scanCount
-                + ", candidates=" + this.lastCandidateCount
-                + ", eligible=" + this.lastEligibleCandidateCount
-                + ", selected=" + this.lastSelectedItem
-                + ", attempts=" + this.pickupAttempts
-                + ", lastResult=" + this.lastPickupResult
-                + ", lastDistance=" + this.lastTargetDistance
-                + ", candidateInfo={" + this.lastCandidateSummary + "}";
-        }
 
         BedrockPickupItemsGoal(CoreCraftEntity owner, JsonObject options) {
             this.owner = owner;
@@ -1158,30 +1200,15 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             if (this.target != null
                 && this.owner.isBedrockPickupItemEligible(this.target, this.options)) return true;
             this.target = null;
-            this.scanCount++;
-            this.lastCandidateCount = 0;
-            this.lastEligibleCandidateCount = 0;
-            this.lastSelectedItem = "none";
-            this.lastCandidateSummary = "none";
             double closestDistance = this.maxDistance * this.maxDistance;
             for (ItemEntity candidate : this.owner.level().getEntitiesOfClass(
                 ItemEntity.class,
-                this.owner.getBoundingBox().inflate(this.maxDistance, this.searchHeight, this.maxDistance))) {
-                this.lastCandidateCount++;
+                this.owner.getBoundingBox().inflate(this.maxDistance, this.searchHeight, this.maxDistance),
+                item -> this.owner.isBedrockPickupItemEligible(item, this.options))) {
                 double distance = this.owner.distanceToSqr(candidate);
-                ItemStack stack = candidate.getItem();
-                ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
-                this.lastCandidateSummary = String.valueOf(itemId)
-                    + " alive=" + candidate.isAlive()
-                    + " pickupDelay=" + candidate.hasPickUpDelay()
-                    + " count=" + stack.getCount()
-                    + " distance=" + distance;
-                if (!this.owner.isBedrockPickupItemEligible(candidate, this.options)) continue;
-                this.lastEligibleCandidateCount++;
                 if (distance <= closestDistance) {
                     closestDistance = distance;
                     this.target = candidate;
-                    this.lastSelectedItem = String.valueOf(itemId);
                 }
             }
             return this.target != null;
@@ -1208,9 +1235,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 ItemEntity pickup = this.target;
                 this.target = null;
                 this.owner.getNavigation().stop();
-                this.pickupAttempts++;
-                this.lastTargetDistance = this.owner.distanceToSqr(pickup);
-                this.lastPickupResult = this.owner.pickUpBedrockItem(pickup, this.options);
+                this.owner.pickUpBedrockItem(pickup, this.options);
                 return;
             }
             if (this.repathDelay-- <= 0) {

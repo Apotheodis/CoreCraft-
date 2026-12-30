@@ -678,12 +678,14 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn("this.onItemPickup(itemEntity)", source)
             self.assertIn("source.shrink(pickedUp)", source)
             self.assertNotIn("this.setCanPickUpLoot(true)", source)
-            self.assertIn("getBedrockPickupDiagnostics()", source)
+            self.assertIn("getEffectiveBedrockShareables()", source)
+            self.assertIn("getBedrockInventoryPickupLimit(stack)", source)
+            self.assertIn("stored_in_inventory", source)
             self.assertIn("this.equipItemIfPossible(offered)", source)
             self.assertIn("pickupComponentGroupActivatesEquipmentCollection", tests)
             self.assertIn("corecraft:quest_master_adventure", tests)
             self.assertIn("corecraft:seagull", tests)
-            self.assertIn("sourcePickupItemsStoresEquipmentEligibleItemsInPrivateInventory", tests)
+            self.assertIn("sourcePickupItemsRejectsItemsOutsideShareablesAndPersistsInventory", tests)
             persistence_path = ROOT / loader / "src/main/java/dev/theosis/corecraft/entity/BedrockInventoryPersistence.java"
             persistence = persistence_path.read_text(encoding="utf-8")
             if loader == "forge-1.20.1":
