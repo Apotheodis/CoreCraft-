@@ -1,12 +1,15 @@
 package dev.theosis.corecraft.entity;
 
 import com.google.gson.JsonParser;
+import com.mojang.authlib.GameProfile;
+import java.util.UUID;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ClientInformation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.ai.goal.AvoidEntityGoal;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
@@ -268,7 +271,12 @@ public final class CoreCraftEntityAiGameTests {
         ResourceLocation cassowaryId = ResourceLocation.tryParse("corecraft:cassowary");
         CoreCraftEntity cassowary = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(cassowaryId), new Vec3(1.5D, 1.0D, 1.5D));
-        ServerPlayer owner = helper.makeMockServerPlayerInLevel();
+        // Avoid PlayerList.placeNewPlayer: AzureLib's config-sync mixin sends a custom payload
+        // that NeoForge rejects for GameTest mock connections. A level-registered test player
+        // is sufficient for owner lookup and navigation without opening a network connection.
+        ServerPlayer owner = new ServerPlayer(helper.getLevel().getServer(), helper.getLevel(),
+            new GameProfile(UUID.randomUUID(), "CoreCraftGameTestOwner"), ClientInformation.createDefault());
+        helper.getLevel().addNewPlayer(owner);
         Vec3 ownerPosition = helper.absoluteVec(new Vec3(12.5D, 1.0D, 1.5D));
         owner.moveTo(ownerPosition.x, ownerPosition.y, ownerPosition.z, 0.0F, 0.0F);
 
