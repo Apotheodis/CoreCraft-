@@ -667,7 +667,9 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn("BedrockInventoryPersistence.write(this, tag)", source)
             self.assertIn("BedrockInventoryPersistence.read(this, tag)", source)
             self.assertIn("new BedrockPickupItemsGoal(this, options)", source)
-            self.assertIn("pickupComponentGroupOverridesEquipmentCollectionMode", tests)
+            self.assertIn("pickupComponentGroupActivatesEquipmentCollection", tests)
+            self.assertIn("corecraft:quest_master_adventure", tests)
+            self.assertIn("corecraft:seagull", tests)
             self.assertIn("sourcePickupItemsStoresEquipmentEligibleItemsInPrivateInventory", tests)
             persistence_path = ROOT / loader / "src/main/java/dev/theosis/corecraft/entity/BedrockInventoryPersistence.java"
             persistence = persistence_path.read_text(encoding="utf-8")
