@@ -668,6 +668,7 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn("BedrockInventoryPersistence.read(this, tag)", source)
             self.assertIn("new BedrockPickupItemsGoal(this, options)", source)
             self.assertIn("this.setCanPickUpLoot(true)", source)
+            self.assertIn("this.setCanPickUpLoot(this.bedrockDefaultCanPickUpLoot)", source)
             self.assertIn("pickupComponentGroupActivatesEquipmentCollection", tests)
             self.assertIn("corecraft:quest_master_adventure", tests)
             self.assertIn("corecraft:seagull", tests)
