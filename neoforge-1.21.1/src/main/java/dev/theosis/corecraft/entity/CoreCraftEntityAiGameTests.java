@@ -371,8 +371,8 @@ public final class CoreCraftEntityAiGameTests {
         helper.runAfterDelay(30, () -> {
             double owlTravelled = owl.distanceToSqr(owlStart);
             double seagullTravelled = seagull.distanceToSqr(seagullStart);
-            // A short flight can complete before this assertion runs; verify movement rather
-            // than requiring navigation to still be active at the sampling tick.
+            // A destination may be reached before this sample; displacement verifies
+            // that the goal actually moved the entity without depending on transient path state.
             helper.assertTrue(owlTravelled > 0.25D,
                 "owl random_fly produces real movement (distance squared: " + owlTravelled + ")");
             helper.assertTrue(seagullTravelled > 0.25D,
