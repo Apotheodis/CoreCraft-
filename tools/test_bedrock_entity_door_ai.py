@@ -23,17 +23,25 @@ class GenericBedrockDoorAiTests(unittest.TestCase):
         ):
             self.assertIn(marker, source)
 
-    def test_component_group_changes_defer_goal_rebuild_until_after_ai_tick(self):
+    def test_component_group_changes_refresh_navigation_but_defer_goal_rebuild(self):
         relative = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
         for loader in LOADERS:
             source = (ROOT / loader / relative).read_text(encoding="utf-8")
-            start = source.index("public final boolean removeBedrockComponentGroup")
-            end = source.index("public final boolean hasBedrockComponentGroup", start)
-            remove_method = source[start:end]
+            add_start = source.index("public final boolean addBedrockComponentGroup")
+            add_end = source.index("public final boolean removeBedrockComponentGroup", add_start)
+            add_method = source[add_start:add_end]
+            remove_start = add_end
+            remove_end = source.index("public final boolean hasBedrockComponentGroup", remove_start)
+            remove_method = source[remove_start:remove_end]
+
+            for method in (add_method, remove_method):
+                self.assertIn("this.bedrockGoalsDirty = true;", method)
+                self.assertIn("if (!this.bedrockAiTicking) {", method)
+                self.assertIn("configureBedrockNavigation(getBedrockEntityId());", method)
+                self.assertNotIn("rebuildBedrockGoals();", method)
+
             self.assertIn("BedrockEntityTimerRuntime.onGroupRemoved(this, key);", remove_method)
             self.assertIn("refreshBedrockComponentAttributes();", remove_method)
-            self.assertIn("this.bedrockGoalsDirty = true;", remove_method)
-            self.assertNotIn("rebuildBedrockGoals();", remove_method)
 
             tick_start = source.index("public void tick()")
             tick_end = source.index("final String getBedrockEntityId()", tick_start)
