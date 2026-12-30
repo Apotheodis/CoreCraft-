@@ -215,6 +215,15 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         String javaEntityId = entityKey.toString();
         JsonElement source = BedrockEntityEventRegistry.getRootComponent(
             javaEntityId, "minecraft:tameable");
+        // Bedrock commonly places tameable settings in spawn-activated component
+        // groups (for example, the adult cassowary's cc:tameable group).
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(javaEntityId, groupId);
+            if (group != null && group.isJsonObject()) {
+                JsonElement groupTameable = group.getAsJsonObject().get("minecraft:tameable");
+                if (groupTameable != null) source = groupTameable;
+            }
+        }
         if (source == null || !source.isJsonObject()) return null;
 
         JsonObject component = source.getAsJsonObject();
@@ -673,6 +682,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 case "minecraft:behavior.tempt" -> 4;
                 case "minecraft:behavior.random_stroll" -> 5;
                 case "minecraft:behavior.pickup_items" -> 5;
+                case "minecraft:behavior.follow_owner" -> 2;
                 case "minecraft:behavior.look_at_player" -> 6;
                 case "minecraft:behavior.random_look_around" -> 7;
                 default -> 5;
@@ -767,6 +777,31 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 case "minecraft:behavior.pickup_items" -> {
                     if (supportsBedrockPickupItems(options)) {
                         addBedrockGoal(priority, new BedrockPickupItemsGoal(this, options), false);
+                    }
+                }
+                case "minecraft:behavior.follow_owner" -> {
+                    JsonElement canTeleport = options.get("can_teleport");
+                    Double startDistance = readFiniteNumber(options.get("start_distance"));
+                    Double stopDistance = readFiniteNumber(options.get("stop_distance"));
+                    Double configuredSpeed = options.has("speed_multiplier")
+                        ? readFiniteNumber(options.get("speed_multiplier")) : 1.0D;
+                    boolean explicitlyDisablesTeleport = canTeleport != null
+                        && canTeleport.isJsonPrimitive()
+                        && canTeleport.getAsJsonPrimitive().isBoolean()
+                        && !canTeleport.getAsBoolean();
+                    Set<String> activeComponents = getBedrockComponentIds();
+                    boolean usesFlightNavigation = activeComponents.contains("minecraft:can_fly")
+                        || activeComponents.contains("minecraft:navigation.fly");
+                    if (explicitlyDisablesTeleport
+                        && startDistance != null && stopDistance != null
+                        && configuredSpeed != null
+                        && startDistance > stopDistance && stopDistance >= 0.0D
+                        && startDistance <= 512.0D
+                        && configuredSpeed > 0.0D && configuredSpeed <= 16.0D
+                        && !usesFlightNavigation
+                        && this.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation) {
+                        addBedrockGoal(priority, new BedrockFollowOwnerGoal(
+                            this, startDistance, stopDistance, configuredSpeed), false);
                     }
                 }
                 case "minecraft:behavior.tempt" -> {
@@ -1173,6 +1208,74 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         source.shrink(pickedUp);
         if (source.isEmpty()) itemEntity.discard();
         return true;
+    }
+
+    /**
+     * Ground-navigation adapter for the source Bedrock follow_owner behavior.
+     * Teleporting is intentionally not implemented: this adapter only accepts
+     * source definitions that explicitly disable it.
+     */
+    static final class BedrockFollowOwnerGoal extends Goal {
+        private final CoreCraftEntity mob;
+        private final double startDistanceSqr;
+        private final double stopDistanceSqr;
+        private final double speedMultiplier;
+        private Player owner;
+        private int repathDelay;
+
+        BedrockFollowOwnerGoal(CoreCraftEntity mob, double startDistance,
+                               double stopDistance, double speedMultiplier) {
+            this.mob = mob;
+            this.startDistanceSqr = startDistance * startDistance;
+            this.stopDistanceSqr = stopDistance * stopDistance;
+            this.speedMultiplier = speedMultiplier;
+            this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
+        }
+
+        private Player resolveOwner() {
+            UUID ownerUuid = this.mob.getOwnerUUID();
+            if (ownerUuid == null) return null;
+            Player candidate = this.mob.level().getPlayerByUUID(ownerUuid);
+            return candidate != null && candidate.isAlive()
+                && candidate.level() == this.mob.level() ? candidate : null;
+        }
+
+        @Override
+        public boolean canUse() {
+            this.owner = resolveOwner();
+            return this.owner != null && !this.mob.isPassenger() && !this.mob.isLeashed()
+                && this.mob.distanceToSqr(this.owner) > this.startDistanceSqr;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            this.owner = resolveOwner();
+            return this.owner != null && !this.mob.isPassenger() && !this.mob.isLeashed()
+                && this.mob.distanceToSqr(this.owner) > this.stopDistanceSqr;
+        }
+
+        @Override
+        public void start() {
+            this.repathDelay = 0;
+        }
+
+        @Override
+        public void tick() {
+            this.owner = resolveOwner();
+            if (this.owner == null) return;
+            this.mob.getLookControl().setLookAt(
+                this.owner, 10.0F, (float) this.mob.getMaxHeadXRot());
+            if (this.repathDelay-- <= 0) {
+                this.repathDelay = 10;
+                this.mob.getNavigation().moveTo(this.owner, this.speedMultiplier);
+            }
+        }
+
+        @Override
+        public void stop() {
+            this.owner = null;
+            this.mob.getNavigation().stop();
+        }
     }
 
     static final class BedrockPickupItemsGoal extends Goal {
