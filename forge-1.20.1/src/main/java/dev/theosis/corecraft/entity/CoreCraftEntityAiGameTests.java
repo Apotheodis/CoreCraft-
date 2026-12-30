@@ -66,9 +66,8 @@ public final class CoreCraftEntityAiGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
     public static void avoidMobTypeUsesSourceFilters(GameTestHelper helper) {
-        placeGroundPlatform(helper);
         ResourceLocation npcId = ResourceLocation.tryParse("corecraft:adventure_1_1_quest_npc");
         CoreCraftEntity npc = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(1.5D, 1.0D, 1.5D));
@@ -267,9 +266,8 @@ public final class CoreCraftEntityAiGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 300)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 300)
     public static void groundedFollowOwnerUsesSourceTamingEventAndDistances(GameTestHelper helper) {
-        placeGroundPlatform(helper);
         ResourceLocation cassowaryId = ResourceLocation.tryParse("corecraft:cassowary");
         CoreCraftEntity cassowary = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(cassowaryId), new Vec3(1.5D, 1.0D, 1.5D));
@@ -346,9 +344,8 @@ public final class CoreCraftEntityAiGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 100)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 100)
     public static void randomFlyUsesSourceFlightGroupsAndFindsDestinations(GameTestHelper helper) {
-        placeGroundPlatform(helper);
         ResourceLocation owlId = ResourceLocation.tryParse("corecraft:owl");
         CoreCraftEntity owl = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(owlId), new Vec3(2.5D, 1.0D, 2.5D));
@@ -395,9 +392,8 @@ public final class CoreCraftEntityAiGameTests {
 
 
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 180)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 180)
     public static void moveToBlockTriggersOwlTreeArrivalEvent(GameTestHelper helper) {
-        placeGroundPlatform(helper);
         ResourceLocation owlId = ResourceLocation.tryParse("corecraft:owl");
         CoreCraftEntity owl = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(owlId), new Vec3(1.5D, 1.0D, 1.5D));
@@ -426,9 +422,8 @@ public final class CoreCraftEntityAiGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 300)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 300)
     public static void moveToBlockTriggersCapybaraBathingEvent(GameTestHelper helper) {
-        placeGroundPlatform(helper);
         ResourceLocation capybaraId = ResourceLocation.tryParse("corecraft:capybara");
         CoreCraftEntity capybara = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(capybaraId), new Vec3(1.5D, 1.0D, 1.5D));
@@ -459,15 +454,5 @@ public final class CoreCraftEntityAiGameTests {
     }
 
 
-    /** The empty GameTest template has no floor; AI navigation needs a stable ground plane. */
-    private static void placeGroundPlatform(GameTestHelper helper) {
-        for (int x = 0; x < 16; x++) {
-            for (int z = 0; z < 8; z++) {
-                helper.getLevel().setBlock(
-                    helper.absolutePos(new net.minecraft.core.BlockPos(x, 0, z)),
-                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
-            }
-        }
-    }
 
 }
