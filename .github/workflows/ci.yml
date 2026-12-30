@@ -111,6 +111,7 @@ jobs:
           jar tf "$jar_file" | grep -Fx 'data/corecraft/structures/soldiershieldgametests.empty.nbt'
           jar tf "$jar_file" | grep -Fx 'data/corecraft/structures/webprojectilegametests.empty.nbt'
           jar tf "$jar_file" | grep -Fx 'data/corecraft/structures/corecraftgametests.empty.nbt'
+          jar tf "$jar_file" | grep -Fx 'data/corecraft/structures/bedrockaigametests.empty.nbt'
       - name: Stage Forge mod and runtime dependencies
         run: |
           mkdir -p run/mods
@@ -172,6 +173,7 @@ jobs:
           jar tf "$jar_file" | grep -Fx 'data/corecraft/structure/soldiershieldgametests.empty.nbt'
           jar tf "$jar_file" | grep -Fx 'data/corecraft/structure/webprojectilegametests.empty.nbt'
           jar tf "$jar_file" | grep -Fx 'data/corecraft/structure/corecraftgametests.empty.nbt'
+          jar tf "$jar_file" | grep -Fx 'data/corecraft/structure/bedrockaigametests.empty.nbt'
       - name: Stage NeoForge mod and runtime dependencies
         run: |
           mkdir -p run/mods
