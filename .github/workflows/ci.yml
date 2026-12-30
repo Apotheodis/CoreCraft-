@@ -184,7 +184,9 @@ jobs:
         # remains alive during shutdown. Bound that tail, then validate the
         # persisted client log rather than treating the shutdown hang as a test failure.
         continue-on-error: true
-        timeout-minutes: 5
+        # World creation can take several minutes on shared runners before the
+        # persisted GameTest completion line is written to latest.log.
+        timeout-minutes: 10
         with:
           mc: "1.21.1"
           modloader: neoforge
