@@ -104,6 +104,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         this.bedrockDefaultMoveControl = this.moveControl;
         initializeBedrockPropertyDefaults();
         refreshBedrockInventoryCapacity();
+        refreshBedrockComponentAttributes();
         rebuildBedrockGoals();
     }
 
@@ -1438,6 +1439,27 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         double maxHealth = profile.maxHealth();
         double movementSpeed = 0.25D;
         double attackDamage = profile.attackDamage();
+
+        // Root components establish the baseline; active component groups
+        // override them in activation order, matching Bedrock inheritance.
+        JsonElement rootHealth = BedrockEntityEventRegistry.getRootComponent(
+            entityId, "minecraft:health");
+        if (rootHealth != null && rootHealth.isJsonObject()) {
+            Double value = readFiniteNumber(rootHealth.getAsJsonObject().get("max"));
+            if (value != null && value >= 1.0D && value <= 1024.0D) maxHealth = value;
+        }
+        JsonElement rootMovement = BedrockEntityEventRegistry.getRootComponent(
+            entityId, "minecraft:movement");
+        if (rootMovement != null && rootMovement.isJsonObject()) {
+            Double value = readFiniteNumber(rootMovement.getAsJsonObject().get("value"));
+            if (value != null && value >= 0.0D && value <= 1024.0D) movementSpeed = value;
+        }
+        JsonElement rootAttack = BedrockEntityEventRegistry.getRootComponent(
+            entityId, "minecraft:attack");
+        if (rootAttack != null && rootAttack.isJsonObject()) {
+            Double value = readFiniteNumber(rootAttack.getAsJsonObject().get("damage"));
+            if (value != null && value >= 0.0D && value <= 2048.0D) attackDamage = value;
+        }
 
         for (String groupId : this.bedrockComponentGroups) {
             JsonElement groupElement = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
