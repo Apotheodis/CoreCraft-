@@ -343,4 +343,38 @@ public final class CoreCraftEntityAiGameTests {
         });
     }
 
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 100)
+    public static void randomFlyUsesSourceFlightGroupsAndFindsDestinations(GameTestHelper helper) {
+        ResourceLocation owlId = ResourceLocation.tryParse("corecraft:owl");
+        CoreCraftEntity owl = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(owlId), new Vec3(2.5D, 1.0D, 2.5D));
+        helper.assertTrue(owl.addBedrockComponentGroup("cc:tamed"),
+            "owl activates the source tamed flight group");
+        helper.assertTrue(owl.getNavigation() instanceof FlyingPathNavigation,
+            "owl uses flying navigation while its source flight group is active");
+        helper.assertTrue(owl.hasBedrockGoal(CoreCraftEntity.BedrockRandomFlyGoal.class),
+            "owl registers source random_fly from its tamed group");
+
+        ResourceLocation seagullId = ResourceLocation.tryParse("corecraft:seagull");
+        CoreCraftEntity seagull = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(seagullId), new Vec3(10.5D, 1.0D, 10.5D));
+        helper.assertTrue(seagull.addBedrockComponentGroup("cc:flying_with_item"),
+            "seagull activates the source flying-with-item group");
+        helper.assertTrue(seagull.getNavigation() instanceof FlyingPathNavigation,
+            "seagull uses flying navigation while its source flight group is active");
+        helper.assertTrue(seagull.hasBedrockGoal(CoreCraftEntity.BedrockRandomFlyGoal.class),
+            "seagull registers source random_fly from its flying-with-item group");
+
+        helper.runAfterDelay(30, () -> {
+            helper.assertTrue(owl.getNavigation().isInProgress(),
+                "owl random_fly selects and starts a navigable source-range destination");
+            helper.assertTrue(seagull.getNavigation().isInProgress(),
+                "seagull random_fly selects and starts a navigable source-range destination");
+            helper.succeed();
+        });
+    }
+
+
 }
