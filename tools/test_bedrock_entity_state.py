@@ -664,11 +664,19 @@ class BedrockEntityStateTests(unittest.TestCase):
             source = (ROOT / loader / ENTITY_PATH).read_text(encoding="utf-8")
             tests = (ROOT / loader / "src/main/java/dev/theosis/corecraft/entity/CoreCraftEntityAiGameTests.java").read_text(encoding="utf-8")
             self.assertIn("implements BedrockVariantSubject, BedrockFamilySubject, OwnableEntity, InventoryCarrier", source)
-            self.assertIn("InventoryCarrier.super.writeInventoryToTag(tag", source)
-            self.assertIn("InventoryCarrier.super.readInventoryFromTag(tag", source)
+            self.assertIn("BedrockInventoryPersistence.write(this, tag)", source)
+            self.assertIn("BedrockInventoryPersistence.read(this, tag)", source)
             self.assertIn("new BedrockPickupItemsGoal(this, options)", source)
             self.assertIn("pickupComponentGroupOverridesEquipmentCollectionMode", tests)
             self.assertIn("sourcePickupItemsStoresEquipmentEligibleItemsInPrivateInventory", tests)
+            persistence_path = ROOT / loader / "src/main/java/dev/theosis/corecraft/entity/BedrockInventoryPersistence.java"
+            persistence = persistence_path.read_text(encoding="utf-8")
+            if loader == "forge-1.20.1":
+                self.assertIn("entity.writeInventoryToTag(tag)", persistence)
+                self.assertIn("entity.readInventoryFromTag(tag)", persistence)
+            else:
+                self.assertIn("entity.writeInventoryToTag(tag, entity.registryAccess())", persistence)
+                self.assertIn("entity.readInventoryFromTag(tag, entity.registryAccess())", persistence)
 
 
 if __name__ == "__main__":

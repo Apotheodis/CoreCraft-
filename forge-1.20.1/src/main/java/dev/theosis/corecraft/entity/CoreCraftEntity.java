@@ -566,7 +566,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
-        InventoryCarrier.super.writeInventoryToTag(tag);
+        BedrockInventoryPersistence.write(this, tag);
         if (this.bedrockOwnerUUID != null) {
             tag.putUUID(BEDROCK_OWNER_TAG, this.bedrockOwnerUUID);
         } else {
@@ -616,7 +616,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         }
 
         refreshBedrockInventoryCapacity();
-        InventoryCarrier.super.readInventoryFromTag(tag);
+        BedrockInventoryPersistence.read(this, tag);
         initializeBedrockPropertyDefaults();
         if (tag.contains(BEDROCK_PROPERTIES_TAG, Tag.TAG_COMPOUND)) {
             // Saved runtime values override source-declared defaults.
