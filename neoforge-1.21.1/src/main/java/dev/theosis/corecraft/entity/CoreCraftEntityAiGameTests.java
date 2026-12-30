@@ -19,6 +19,7 @@ import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.animal.Fox;
 import net.minecraft.world.entity.monster.Zombie;
@@ -292,15 +293,37 @@ public final class CoreCraftEntityAiGameTests {
         owl.setBedrockOwnerUUID(owner.getUUID());
         helper.assertTrue(owl.addBedrockComponentGroup("cc:tamed"),
             "the owl source tamed group can be activated for navigation capability checks");
-        helper.assertTrue(!owl.hasBedrockGoal(CoreCraftEntity.BedrockFollowOwnerGoal.class),
-            "entities declaring can_fly/navigation.fly do not receive the grounded follow_owner adapter");
+        helper.assertTrue(owl.hasBedrockGoal(CoreCraftEntity.BedrockFollowOwnerGoal.class),
+            "the owl's source tamed group registers the flying follow_owner goal");
+        helper.assertTrue(owl.getNavigation() instanceof FlyingPathNavigation,
+            "the owl switches to source-driven flying path navigation");
+        helper.assertTrue(owl.isNoGravity(),
+            "the active source can_fly component disables ordinary gravity");
+
+        double owlInitialDistanceSqr = owl.distanceToSqr(owner);
+        helper.assertTrue(owlInitialDistanceSqr > 100.0D,
+            "the owl begins beyond the source follow_owner start distance");
 
         helper.runAfterDelay(70, () -> {
             double finalDistanceSqr = cassowary.distanceToSqr(owner);
             helper.assertTrue(finalDistanceSqr < initialDistanceSqr,
                 "the cassowary navigates toward its assigned owner");
             helper.assertTrue(finalDistanceSqr <= 25.0D,
-                "following continues until the owner is within the configured stop-distance region");
+                "ground following continues into the configured stop-distance region");
+
+            double owlFinalDistanceSqr = owl.distanceToSqr(owner);
+            helper.assertTrue(owlFinalDistanceSqr < owlInitialDistanceSqr,
+                "the owl flies toward its assigned owner");
+            helper.assertTrue(owlFinalDistanceSqr <= 25.0D,
+                "flying following continues into the configured stop-distance region");
+
+            helper.assertTrue(owl.removeBedrockComponentGroup("cc:tamed"),
+                "the owl's source tamed group deactivates");
+            helper.assertTrue(!owl.hasBedrockGoal(CoreCraftEntity.BedrockFollowOwnerGoal.class)
+                    && owl.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation
+                    && !owl.isNoGravity(),
+                "removing the last flight component restores ground navigation and original gravity");
+
             helper.assertTrue(cassowary.removeBedrockComponentGroup("cc:tamed"),
                 "removing the source tamed group succeeds");
             helper.assertTrue(!cassowary.hasBedrockGoal(CoreCraftEntity.BedrockFollowOwnerGoal.class),
