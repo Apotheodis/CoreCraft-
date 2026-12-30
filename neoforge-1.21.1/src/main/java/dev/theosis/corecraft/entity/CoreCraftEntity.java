@@ -68,6 +68,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     private final Set<net.minecraft.world.entity.ai.goal.Goal> bedrockTargetGoals = new LinkedHashSet<>();
     private boolean bedrockRootTimerInitialized;
     private UUID bedrockOwnerUUID;
+    private final boolean bedrockDefaultCanPickUpLoot;
     private SimpleContainer bedrockInventory = new SimpleContainer(0);
 
     @Override
@@ -97,6 +98,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
     public CoreCraftEntity(EntityType<? extends CoreCraftEntity> type, Level level) {
         super(type, level);
+        this.bedrockDefaultCanPickUpLoot = this.canPickUpLoot();
         initializeBedrockPropertyDefaults();
         refreshBedrockInventoryCapacity();
         rebuildBedrockGoals();
@@ -633,6 +635,9 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
      * deliberately left to later dedicated adapters.
      */
     private void rebuildBedrockGoals() {
+        // Recompute this capability from the currently active source groups. Resetting
+        // first prevents a removed group from leaving vanilla pickup enabled.
+        this.setCanPickUpLoot(this.bedrockDefaultCanPickUpLoot);
         this.goalSelector.removeAllGoals(this.bedrockGoals::contains);
         this.targetSelector.removeAllGoals(this.bedrockTargetGoals::contains);
         this.bedrockGoals.clear();
