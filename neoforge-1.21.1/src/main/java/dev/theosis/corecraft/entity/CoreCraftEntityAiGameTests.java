@@ -233,7 +233,10 @@ public final class CoreCraftEntityAiGameTests {
         helper.getLevel().addFreshEntity(dropped);
         helper.runAfterDelay(30, () -> {
             helper.assertTrue(seagull.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.IRON_SWORD),
-                "group pickup goal equips an eligible dropped sword");
+                "group pickup goal equips an eligible dropped sword; "
+                    + seagull.getBedrockPickupDiagnostics()
+                    + ", itemAlive=" + dropped.isAlive()
+                    + ", remaining=" + dropped.getItem().getCount());
             helper.assertTrue(!seagull.canPickUpLoot(),
                 "equipment pickup uses vanilla slot selection without enabling global loot pickup");
             helper.assertTrue(seagull.removeBedrockComponentGroup("cc:find_item"),

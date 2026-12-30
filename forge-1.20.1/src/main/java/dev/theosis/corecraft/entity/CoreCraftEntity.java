@@ -1105,6 +1105,15 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         return true;
     }
 
+    final String getBedrockPickupDiagnostics() {
+        for (net.minecraft.world.entity.ai.goal.Goal goal : this.bedrockGoals) {
+            if (goal instanceof BedrockPickupItemsGoal pickupGoal) {
+                return pickupGoal.debugSummary();
+            }
+        }
+        return "no_bedrock_pickup_goal_registered";
+    }
+
     static final class BedrockPickupItemsGoal extends Goal {
         private final CoreCraftEntity owner;
         private final JsonObject options;
@@ -1114,6 +1123,25 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private final double speedMultiplier;
         private ItemEntity target;
         private int repathDelay;
+        private int scanCount;
+        private int lastCandidateCount;
+        private int lastEligibleCandidateCount;
+        private int pickupAttempts;
+        private Boolean lastPickupResult;
+        private double lastTargetDistance = Double.NaN;
+        private String lastCandidateSummary = "no_candidates";
+        private String lastSelectedItem = "none";
+
+        String debugSummary() {
+            return "scans=" + this.scanCount
+                + ", candidates=" + this.lastCandidateCount
+                + ", eligible=" + this.lastEligibleCandidateCount
+                + ", selected=" + this.lastSelectedItem
+                + ", attempts=" + this.pickupAttempts
+                + ", lastResult=" + this.lastPickupResult
+                + ", lastDistance=" + this.lastTargetDistance
+                + ", candidateInfo={" + this.lastCandidateSummary + "}";
+        }
 
         BedrockPickupItemsGoal(CoreCraftEntity owner, JsonObject options) {
             this.owner = owner;
@@ -1130,15 +1158,30 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             if (this.target != null
                 && this.owner.isBedrockPickupItemEligible(this.target, this.options)) return true;
             this.target = null;
+            this.scanCount++;
+            this.lastCandidateCount = 0;
+            this.lastEligibleCandidateCount = 0;
+            this.lastSelectedItem = "none";
+            this.lastCandidateSummary = "none";
             double closestDistance = this.maxDistance * this.maxDistance;
             for (ItemEntity candidate : this.owner.level().getEntitiesOfClass(
                 ItemEntity.class,
-                this.owner.getBoundingBox().inflate(this.maxDistance, this.searchHeight, this.maxDistance),
-                item -> this.owner.isBedrockPickupItemEligible(item, this.options))) {
+                this.owner.getBoundingBox().inflate(this.maxDistance, this.searchHeight, this.maxDistance))) {
+                this.lastCandidateCount++;
                 double distance = this.owner.distanceToSqr(candidate);
+                ItemStack stack = candidate.getItem();
+                ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+                this.lastCandidateSummary = String.valueOf(itemId)
+                    + " alive=" + candidate.isAlive()
+                    + " pickupDelay=" + candidate.hasPickUpDelay()
+                    + " count=" + stack.getCount()
+                    + " distance=" + distance;
+                if (!this.owner.isBedrockPickupItemEligible(candidate, this.options)) continue;
+                this.lastEligibleCandidateCount++;
                 if (distance <= closestDistance) {
                     closestDistance = distance;
                     this.target = candidate;
+                    this.lastSelectedItem = String.valueOf(itemId);
                 }
             }
             return this.target != null;
@@ -1165,7 +1208,9 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 ItemEntity pickup = this.target;
                 this.target = null;
                 this.owner.getNavigation().stop();
-                this.owner.pickUpBedrockItem(pickup, this.options);
+                this.pickupAttempts++;
+                this.lastTargetDistance = this.owner.distanceToSqr(pickup);
+                this.lastPickupResult = this.owner.pickUpBedrockItem(pickup, this.options);
                 return;
             }
             if (this.repathDelay-- <= 0) {
