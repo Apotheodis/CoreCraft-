@@ -766,6 +766,9 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 }
                 case "minecraft:behavior.pickup_items" -> {
                     if (supportsBedrockPickupItems(options)) {
+                        // Bedrock pickup_items is an explicit pickup capability; vanilla's
+                        // canTakeItem path otherwise rejects generic entities by default.
+                        this.setCanPickUpLoot(true);
                         addBedrockGoal(priority, new BedrockPickupItemsGoal(this, options), false);
                     }
                 }
