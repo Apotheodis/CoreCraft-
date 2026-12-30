@@ -7,6 +7,7 @@ import java.util.Map;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.UUID;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -323,8 +324,13 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     public final Set<String> getBedrockFamilies() {
         String javaEntityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
         Set<String> families = new LinkedHashSet<>();
-        collectBedrockFamilies(families,
-            BedrockEntityEventRegistry.getRootComponent(javaEntityId, "minecraft:type_family"));
+        JsonElement rootTypeFamily = BedrockEntityEventRegistry.getRootComponent(
+            javaEntityId, "minecraft:type_family");
+        if (rootTypeFamily != null) {
+            JsonObject rootComponents = new JsonObject();
+            rootComponents.add("minecraft:type_family", rootTypeFamily);
+            collectBedrockFamilies(families, rootComponents);
+        }
         for (String groupId : this.bedrockComponentGroups) {
             JsonElement group = BedrockEntityEventRegistry.getComponentGroup(javaEntityId, groupId);
             collectBedrockFamilies(families, group);
@@ -644,11 +650,13 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                     }
                 }
                 case "minecraft:behavior.hurt_by_target" -> {
-                    // Entity-type filter lists are not approximated: a broad
-                    // retaliation goal would attack entities Bedrock excludes.
-                    if (!options.has("entity_types")) {
+                    JsonElement entityTypes = options.get("entity_types");
+                    if (entityTypes == null) {
                         addBedrockGoal(priority,
                             new net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal(this), true);
+                    } else if (entityTypes.isJsonArray() || entityTypes.isJsonObject()) {
+                        addBedrockGoal(priority, new FilteredHurtByTargetGoal(
+                            this, target -> matchesBedrockTargetTypes(target, entityTypes)), true);
                     }
                 }
                 case "minecraft:behavior.avoid_mob_type" -> {
@@ -741,7 +749,10 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     private double getBedrockTargetTypesMaxDistance(JsonElement entityTypes) {
         double maxDistance = 0.0D;
         double followRange = Math.max(1.0D, this.getAttributeValue(Attributes.FOLLOW_RANGE));
-        for (JsonElement definition : entityTypes.getAsJsonArray()) {
+        Iterable<JsonElement> definitions = entityTypes.isJsonArray()
+            ? entityTypes.getAsJsonArray()
+            : entityTypes.isJsonObject() ? List.of(entityTypes) : List.of();
+        for (JsonElement definition : definitions) {
             if (!definition.isJsonObject()) continue;
             JsonElement value = definition.getAsJsonObject().get("max_dist");
             double distance = followRange;
@@ -758,7 +769,10 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
     private boolean matchesBedrockTargetTypes(net.minecraft.world.entity.LivingEntity target,
                                                JsonElement entityTypes) {
-        for (JsonElement definition : entityTypes.getAsJsonArray()) {
+        Iterable<JsonElement> definitions = entityTypes.isJsonArray()
+            ? entityTypes.getAsJsonArray()
+            : entityTypes.isJsonObject() ? List.of(entityTypes) : List.of();
+        for (JsonElement definition : definitions) {
             if (!definition.isJsonObject()) continue;
             JsonObject type = definition.getAsJsonObject();
             JsonElement maxDistanceValue = type.get("max_dist");
@@ -823,7 +837,27 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     }
 
     final boolean hasBedrockGoal(Class<?> goalClass) {
-        return this.bedrockGoalTypes.contains(goalClass);
+        return this.bedrockGoalTypes.stream().anyMatch(goalClass::isAssignableFrom);
+    }
+
+    private static final class FilteredHurtByTargetGoal
+        extends net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal {
+        private final CoreCraftEntity owner;
+        private final Predicate<net.minecraft.world.entity.LivingEntity> filter;
+
+        private FilteredHurtByTargetGoal(CoreCraftEntity owner,
+            Predicate<net.minecraft.world.entity.LivingEntity> filter) {
+            super(owner);
+            this.owner = owner;
+            this.filter = filter;
+        }
+
+        @Override
+        public boolean canUse() {
+            if (!super.canUse()) return false;
+            net.minecraft.world.entity.LivingEntity attacker = this.owner.getLastHurtByMob();
+            return attacker != null && this.filter.test(attacker);
+        }
     }
 
     /**

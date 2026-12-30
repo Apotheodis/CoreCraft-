@@ -42,6 +42,9 @@
 
 ## In progress
 
+- Added filtered `minecraft:behavior.hurt_by_target` support for generic entities, including both object and array `entity_types` shapes. Retaliation is gated by the last attacker's source filters and distance limits; unsupported predicates are rejected.
+
+
 - Added filter-aware `minecraft:behavior.avoid_mob_type` support for generic entities. It reuses the nearest-target entity-type/filter matching, honors each entry's `max_dist`, and applies source walk/sprint speed multipliers; unsupported filter predicates remain rejected.
 
 
