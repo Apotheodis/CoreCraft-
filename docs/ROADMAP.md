@@ -42,6 +42,8 @@
 
 ## In progress
 
+- Generic entities now apply source `minecraft:navigation.walk` door capabilities and adapt `minecraft:behavior.open_door` to Java `OpenDoorGoal`. Root navigation settings are overridden by active groups; removing a group rebuilds its AI goals and restores effective navigation flags. The separate Bedrock `restrict_open_door` behavior remains deferred.
+
 - Added filtered `minecraft:behavior.hurt_by_target` support for generic entities, including both object and array `entity_types` shapes. Retaliation is gated by the last attacker's source filters and distance limits; unsupported predicates are rejected.
 
 

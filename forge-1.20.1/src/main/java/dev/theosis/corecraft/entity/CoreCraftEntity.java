@@ -56,6 +56,9 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     private final CompoundTag bedrockProperties = new CompoundTag();
     private final Map<String, Integer> bedrockTimerState = new java.util.LinkedHashMap<>();
     private final Set<Class<?>> bedrockGoalTypes = new LinkedHashSet<>();
+    private boolean bedrockNavigationDefaultsCaptured;
+    private boolean bedrockDefaultCanOpenDoors;
+    private boolean bedrockDefaultCanPassDoors;
     private final Set<net.minecraft.world.entity.ai.goal.Goal> bedrockGoals = new LinkedHashSet<>();
     private final Set<net.minecraft.world.entity.ai.goal.Goal> bedrockTargetGoals = new LinkedHashSet<>();
     private boolean bedrockRootTimerInitialized;
@@ -102,6 +105,45 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
     final String getBedrockEntityId() {
         return BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
+    }
+
+    /**
+     * Applies the source walk-navigation door capabilities. Root values are
+     * overridden by active component groups in activation order. The original
+     * vanilla defaults are retained so removing a group cannot leave stale flags.
+     */
+    private void configureBedrockNavigation(String entityId) {
+        if (!(this.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation navigation)) {
+            return;
+        }
+        if (!this.bedrockNavigationDefaultsCaptured) {
+            this.bedrockDefaultCanOpenDoors = navigation.canOpenDoors();
+            this.bedrockDefaultCanPassDoors = navigation.canPassDoors();
+            this.bedrockNavigationDefaultsCaptured = true;
+        }
+
+        JsonElement navigationData = BedrockEntityEventRegistry.getRootComponent(
+            entityId, "minecraft:navigation.walk");
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
+            if (group == null || !group.isJsonObject()) continue;
+            JsonElement groupNavigation = group.getAsJsonObject().get("minecraft:navigation.walk");
+            if (groupNavigation != null) navigationData = groupNavigation;
+        }
+
+        boolean canOpenDoors = this.bedrockDefaultCanOpenDoors;
+        boolean canPassDoors = this.bedrockDefaultCanPassDoors;
+        if (navigationData != null && navigationData.isJsonObject()) {
+            JsonObject options = navigationData.getAsJsonObject();
+            Boolean open = readBedrockGoalBoolean(
+                options.get("can_open_doors"), this.bedrockDefaultCanOpenDoors);
+            Boolean pass = readBedrockGoalBoolean(
+                options.get("can_pass_doors"), this.bedrockDefaultCanPassDoors);
+            if (open != null) canOpenDoors = open;
+            if (pass != null) canPassDoors = pass;
+        }
+        navigation.setCanOpenDoors(canOpenDoors);
+        navigation.setCanPassDoors(canPassDoors);
     }
 
     final Map<String, Integer> getBedrockTimerState() {
@@ -288,6 +330,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         if (changed) {
             BedrockEntityTimerRuntime.onGroupRemoved(this, key);
             refreshBedrockComponentAttributes();
+            rebuildBedrockGoals();
         }
         return changed;
     }
@@ -585,6 +628,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         this.bedrockGoalTypes.clear();
 
         String entityId = getBedrockEntityId();
+        configureBedrockNavigation(entityId);
         Map<String, JsonElement> behaviors = new java.util.LinkedHashMap<>();
         for (String componentId : BedrockEntityEventRegistry.getRootComponentKeys(entityId)) {
             if (componentId.startsWith("minecraft:behavior.")) {
@@ -608,6 +652,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             JsonObject options = entry.getValue().getAsJsonObject();
             int fallbackPriority = switch (behavior) {
                 case "minecraft:behavior.float" -> 0;
+                case "minecraft:behavior.open_door" -> 0;
                 case "minecraft:behavior.hurt_by_target" -> 1;
                 case "minecraft:behavior.nearest_attackable_target" -> 4;
                 case "minecraft:behavior.avoid_mob_type" -> 3;
@@ -625,6 +670,15 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             switch (behavior) {
                 case "minecraft:behavior.float" ->
                     addBedrockGoal(priority, new FloatGoal(this), false);
+                case "minecraft:behavior.open_door" -> {
+                    if (!(this.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation navigation)
+                        || !navigation.canOpenDoors() || !navigation.canPassDoors()) continue;
+                    Boolean closeDoorAfter = readBedrockGoalBoolean(options.get("close_door_after"), true);
+                    if (closeDoorAfter != null) {
+                        addBedrockGoal(priority,
+                            new net.minecraft.world.entity.ai.goal.OpenDoorGoal(this, closeDoorAfter), false);
+                    }
+                }
                 case "minecraft:behavior.look_at_player" -> {
                     double distance = readGoalNumber(options, "look_distance",
                         readGoalNumber(options, "target_distance", 8.0D));
