@@ -86,8 +86,6 @@ public final class CoreCraftEntityAiGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
-    @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 100)
     public static void hurtByTargetHonorsSourceEntityFilters(GameTestHelper helper) {
         ResourceLocation deerId = ResourceLocation.tryParse("corecraft:deer");
@@ -131,6 +129,8 @@ public final class CoreCraftEntityAiGameTests {
         });
     }
 
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bearRegistersItsCommonBedrockAiGoals(GameTestHelper helper) {
         ResourceLocation bearId = ResourceLocation.tryParse("corecraft:bear");
         helper.assertTrue(bearId != null && BuiltInRegistries.ENTITY_TYPE.containsKey(bearId),
