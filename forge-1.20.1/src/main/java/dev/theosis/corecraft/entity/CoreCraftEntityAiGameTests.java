@@ -300,10 +300,10 @@ public final class CoreCraftEntityAiGameTests {
         owl.setBedrockOwnerUUID(owner.getUUID());
         helper.assertTrue(owl.addBedrockComponentGroup("cc:tamed"),
             "the owl source tamed group can be activated for navigation capability checks");
+        helper.assertTrue(owl.getNavigation() instanceof FlyingPathNavigation,
+            "the owl switches to source-driven flying path navigation immediately");
         helper.assertTrue(owl.hasBedrockGoal(CoreCraftEntity.BedrockFollowOwnerGoal.class),
             "the owl's source tamed group registers the flying follow_owner goal");
-        helper.assertTrue(owl.getNavigation() instanceof FlyingPathNavigation,
-            "the owl switches to source-driven flying path navigation");
         helper.assertTrue(!owl.isNoGravity(),
             "the owl retains gravity because its source root physics sets has_gravity=true");
         helper.assertTrue(Math.abs(owl.getAttributeValue(
@@ -329,10 +329,11 @@ public final class CoreCraftEntityAiGameTests {
 
             helper.assertTrue(owl.removeBedrockComponentGroup("cc:tamed"),
                 "the owl's source tamed group deactivates");
-            helper.assertTrue(!owl.hasBedrockGoal(CoreCraftEntity.BedrockFollowOwnerGoal.class)
-                    && owl.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation
+            helper.assertTrue(owl.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation
                     && !owl.isNoGravity(),
-                "removing the last flight component restores ground navigation and original gravity");
+                "removing the last flight component restores ground navigation and original gravity immediately");
+            helper.assertTrue(!owl.hasBedrockGoal(CoreCraftEntity.BedrockFollowOwnerGoal.class),
+                "removing the source tamed group removes the follow_owner goal");
 
             helper.assertTrue(cassowary.removeBedrockComponentGroup("cc:tamed"),
                 "removing the source tamed group succeeds");
