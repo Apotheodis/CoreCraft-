@@ -297,8 +297,11 @@ public final class CoreCraftEntityAiGameTests {
             "the owl's source tamed group registers the flying follow_owner goal");
         helper.assertTrue(owl.getNavigation() instanceof FlyingPathNavigation,
             "the owl switches to source-driven flying path navigation");
-        helper.assertTrue(owl.isNoGravity(),
-            "the active source can_fly component disables ordinary gravity");
+        helper.assertTrue(!owl.isNoGravity(),
+            "the owl retains gravity because its source root physics sets has_gravity=true");
+        helper.assertTrue(Math.abs(owl.getAttributeValue(
+                net.minecraft.world.entity.ai.attributes.Attributes.FLYING_SPEED) - 0.35D) < 1.0E-4D,
+            "the owl's source root movement value configures its flying-speed attribute");
 
         double owlInitialDistanceSqr = owl.distanceToSqr(owner);
         helper.assertTrue(owlInitialDistanceSqr > 100.0D,
