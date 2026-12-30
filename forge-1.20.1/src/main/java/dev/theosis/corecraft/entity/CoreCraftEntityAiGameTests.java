@@ -70,8 +70,8 @@ public final class CoreCraftEntityAiGameTests {
     public static void avoidMobTypeUsesSourceFilters(GameTestHelper helper) {
         ResourceLocation npcId = ResourceLocation.tryParse("corecraft:adventure_1_1_quest_npc");
         CoreCraftEntity npc = (CoreCraftEntity) helper.spawn(
-            BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(1.5D, 1.0D, 1.5D));
-        Zombie zombie = helper.spawn(EntityType.ZOMBIE, new Vec3(5.5D, 1.0D, 1.5D));
+            BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(28.5D, 1.0D, 28.5D));
+        Zombie zombie = helper.spawn(EntityType.ZOMBIE, new Vec3(32.5D, 1.0D, 28.5D));
         zombie.setNoAi(true);
 
         helper.assertTrue(npc.addBedrockComponentGroup("cc:panic"),
@@ -91,7 +91,7 @@ public final class CoreCraftEntityAiGameTests {
         double initialDistance = npc.distanceTo(zombie);
         helper.runAfterDelay(25, () -> {
             helper.assertTrue(npc.distanceTo(zombie) > initialDistance + 0.5D,
-                "the source avoid_mob_type goal moves the NPC away from the zombie");
+                "the source avoid_mob_type goal moves the NPC away from the zombie (initial=" + initialDistance + ", final=" + npc.distanceTo(zombie) + ", position=" + npc.position() + ")");
             helper.succeed();
         });
     }
@@ -270,13 +270,13 @@ public final class CoreCraftEntityAiGameTests {
     public static void groundedFollowOwnerUsesSourceTamingEventAndDistances(GameTestHelper helper) {
         ResourceLocation cassowaryId = ResourceLocation.tryParse("corecraft:cassowary");
         CoreCraftEntity cassowary = (CoreCraftEntity) helper.spawn(
-            BuiltInRegistries.ENTITY_TYPE.get(cassowaryId), new Vec3(1.5D, 1.0D, 1.5D));
+            BuiltInRegistries.ENTITY_TYPE.get(cassowaryId), new Vec3(24.5D, 1.0D, 28.5D));
         // Loader FakePlayer supplies a safe synthetic network handler for item/stat updates,
         // while avoiding PlayerList login hooks that try to sync AzureLib client configuration.
         ServerPlayer owner = FakePlayerFactory.get(helper.getLevel(),
             new GameProfile(UUID.randomUUID(), "CoreCraftGameTestOwner"));
         helper.getLevel().players().add(owner);
-        Vec3 ownerPosition = helper.absoluteVec(new Vec3(12.5D, 1.0D, 1.5D));
+        Vec3 ownerPosition = helper.absoluteVec(new Vec3(36.5D, 1.0D, 28.5D));
         owner.moveTo(ownerPosition.x, ownerPosition.y, ownerPosition.z, 0.0F, 0.0F);
 
         helper.assertTrue(cassowary.addBedrockComponentGroup("cc:tameable"),
@@ -296,7 +296,7 @@ public final class CoreCraftEntityAiGameTests {
 
         ResourceLocation owlId = ResourceLocation.tryParse("corecraft:owl");
         CoreCraftEntity owl = (CoreCraftEntity) helper.spawn(
-            BuiltInRegistries.ENTITY_TYPE.get(owlId), new Vec3(1.5D, 1.0D, 2.5D));
+            BuiltInRegistries.ENTITY_TYPE.get(owlId), new Vec3(24.5D, 1.0D, 29.5D));
         owl.setBedrockOwnerUUID(owner.getUUID());
         helper.assertTrue(owl.addBedrockComponentGroup("cc:tamed"),
             "the owl source tamed group can be activated for navigation capability checks");
@@ -317,7 +317,7 @@ public final class CoreCraftEntityAiGameTests {
         helper.runAfterDelay(220, () -> {
             double finalDistanceSqr = cassowary.distanceToSqr(owner);
             helper.assertTrue(finalDistanceSqr < initialDistanceSqr,
-                "the cassowary navigates toward its assigned owner");
+                "the cassowary navigates toward its assigned owner (initial=" + Math.sqrt(initialDistanceSqr) + ", final=" + Math.sqrt(finalDistanceSqr) + ", owner=" + owner.position() + ", cassowary=" + cassowary.position() + ")");
             helper.assertTrue(finalDistanceSqr <= 25.0D,
                 "ground following reaches the configured stop-distance region (actual distance: " + Math.sqrt(finalDistanceSqr) + ")");
 
@@ -348,7 +348,7 @@ public final class CoreCraftEntityAiGameTests {
     public static void randomFlyUsesSourceFlightGroupsAndFindsDestinations(GameTestHelper helper) {
         ResourceLocation owlId = ResourceLocation.tryParse("corecraft:owl");
         CoreCraftEntity owl = (CoreCraftEntity) helper.spawn(
-            BuiltInRegistries.ENTITY_TYPE.get(owlId), new Vec3(2.5D, 1.0D, 2.5D));
+            BuiltInRegistries.ENTITY_TYPE.get(owlId), new Vec3(28.5D, 1.0D, 28.5D));
         helper.assertTrue(owl.addBedrockComponentGroup("cc:tamed"),
             "owl activates the source tamed flight group");
         helper.assertTrue(owl.getNavigation() instanceof FlyingPathNavigation,
