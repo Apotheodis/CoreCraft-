@@ -124,7 +124,10 @@ jobs:
           test -s run/gameteststructures/bedrockaigametests.empty.snbt
       - name: Boot Forge client and load a single-player world
         uses: headlesshq/mc-runtime-test@5.1.0
-        timeout-minutes: 30
+        # GameTest failures can leave HeadlessMC alive. Bound shutdown and
+        # validate the persisted log in the following step.
+        continue-on-error: true
+        timeout-minutes: 10
         with:
           mc: "1.20.1"
           modloader: forge
@@ -139,6 +142,16 @@ jobs:
             -Dforge.enabledGameTestNamespaces=corecraft
             -DMcRuntimeGameTest=true
             -DMcRuntimeGameTestMinExpectedGameTests=7"
+      - name: Verify Forge GameTest completion
+        if: always()
+        run: |
+          LOG="run/logs/latest.log"
+          test -s "$LOG"
+          grep -F "All game tests passed, Successfully finished." "$LOG"
+          if grep -Eiq "GameTest.*(failed|failure)|\\[FAIL\\]" "$LOG"; then
+            echo "Forge GameTest log contains a failure marker."
+            exit 1
+          fi
 
   neoforge-build:
     name: NeoForge 1.21.1 build and self-tests
