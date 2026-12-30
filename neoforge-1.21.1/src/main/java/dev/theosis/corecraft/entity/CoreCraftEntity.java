@@ -113,11 +113,13 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
     @Override
     public void tick() {
+        if (!this.level().isClientSide && this.bedrockHomePosition == null
+            && hasBedrockComponent("minecraft:home")) {
+            // Capture before vanilla AI can move the entity on its first server tick.
+            this.bedrockHomePosition = this.blockPosition();
+        }
         super.tick();
         if (!this.level().isClientSide) {
-            if (this.bedrockHomePosition == null && hasBedrockComponent("minecraft:home")) {
-                this.bedrockHomePosition = this.blockPosition();
-            }
             BedrockEntityTimerRuntime.tick(this);
         }
     }
