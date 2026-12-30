@@ -1316,6 +1316,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private final boolean avoidDamageBlocks;
         private final boolean canLandOnTrees;
         private Vec3 destination;
+        /** Reachability-checked path retained from canUse() and consumed by start(). */
         private net.minecraft.world.level.pathfinder.Path destinationPath;
         private int cooldown;
         private int flightTicks;
