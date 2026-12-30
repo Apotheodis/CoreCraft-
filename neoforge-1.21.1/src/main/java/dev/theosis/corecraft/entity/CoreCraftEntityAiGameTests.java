@@ -107,6 +107,11 @@ public final class CoreCraftEntityAiGameTests {
             ? entityTypes.getAsJsonArray().get(0).getAsJsonObject().get("filters")
             : entityTypes.getAsJsonObject().get("filters");
 
+        helper.assertTrue(deer.getBedrockFamilies().contains("deer"),
+            "deer's root minecraft:type_family is exposed to filters");
+        helper.assertTrue(bear.getBedrockFamilies().contains("bear"),
+            "bear's root minecraft:type_family is exposed to filters");
+
         BedrockEntityEventRuntime.FilterResult rejected =
             BedrockEntityEventRuntime.evaluateFilters(deer, zombie, filters);
         BedrockEntityEventRuntime.FilterResult accepted =

@@ -324,8 +324,13 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     public final Set<String> getBedrockFamilies() {
         String javaEntityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
         Set<String> families = new LinkedHashSet<>();
-        collectBedrockFamilies(families,
-            BedrockEntityEventRegistry.getRootComponent(javaEntityId, "minecraft:type_family"));
+        JsonElement rootTypeFamily = BedrockEntityEventRegistry.getRootComponent(
+            javaEntityId, "minecraft:type_family");
+        if (rootTypeFamily != null) {
+            JsonObject rootComponents = new JsonObject();
+            rootComponents.add("minecraft:type_family", rootTypeFamily);
+            collectBedrockFamilies(families, rootComponents);
+        }
         for (String groupId : this.bedrockComponentGroups) {
             JsonElement group = BedrockEntityEventRegistry.getComponentGroup(javaEntityId, groupId);
             collectBedrockFamilies(families, group);
