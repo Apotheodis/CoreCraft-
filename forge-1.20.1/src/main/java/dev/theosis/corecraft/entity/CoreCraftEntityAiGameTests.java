@@ -225,6 +225,8 @@ public final class CoreCraftEntityAiGameTests {
             "active Bedrock pickup does not enable vanilla global pickup");
         helper.assertTrue(seagull.isBedrockPickupToEquipmentEnabled(),
             "group pickup settings use the hand/equipment collection route");
+        helper.assertTrue(seagull.canHoldItem(new ItemStack(Items.IRON_SWORD)),
+            "can_pickup_any_item overrides vanilla canHoldItem for the active equipment route");
 
         ItemEntity dropped = new ItemEntity(helper.getLevel(), 2.5D, 1.0D, 1.5D,
             new ItemStack(Items.IRON_SWORD));

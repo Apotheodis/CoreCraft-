@@ -967,6 +967,24 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         this.bedrockInventory = replacement;
     }
 
+    /**
+     * Bedrock's can_pickup_any_item overrides the vanilla mob-specific hold-item
+     * predicate only while the source equipment-pickup route is active. Inventory-only
+     * pickup remains isolated in the private container and vanilla global pickup stays off.
+     */
+    @Override
+    public boolean canHoldItem(ItemStack stack) {
+        JsonObject options = getEffectiveBedrockPickupOptions();
+        if (options != null
+            && Boolean.TRUE.equals(readBedrockGoalBoolean(
+                options.get("can_pickup_to_hand_or_equipment"), true))
+            && Boolean.TRUE.equals(readBedrockGoalBoolean(
+                options.get("can_pickup_any_item"), false))) {
+            return true;
+        }
+        return super.canHoldItem(stack);
+    }
+
     final boolean isBedrockPickupToEquipmentEnabled() {
         JsonObject options = getEffectiveBedrockPickupOptions();
         return options != null && Boolean.TRUE.equals(
