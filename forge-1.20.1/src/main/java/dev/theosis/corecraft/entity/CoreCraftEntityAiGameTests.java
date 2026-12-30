@@ -199,8 +199,11 @@ public final class CoreCraftEntityAiGameTests {
                 && restored.getInventory().getItem(0).getCount() == 2,
             "the source-sized private inventory survives entity NBT save and load");
 
-        ItemEntity dropped = new ItemEntity(helper.getLevel(), 2.5D, 1.0D, 1.5D,
-            new ItemStack(Items.IRON_SWORD));
+        Vec3 droppedPosition = helper.absoluteVec(new Vec3(2.5D, 1.0D, 1.5D));
+        ItemEntity dropped = new ItemEntity(helper.getLevel(), droppedPosition.x, droppedPosition.y,
+            droppedPosition.z, new ItemStack(Items.IRON_SWORD));
+        helper.assertTrue(entity.distanceToSqr(dropped) <= 1.01D,
+            "dropped item is positioned relative to the test structure and within pickup range");
         helper.getLevel().addFreshEntity(dropped);
         helper.runAfterDelay(30, () -> {
             helper.assertTrue(entity.getInventory().getItem(0).is(Items.PAPER),
@@ -235,8 +238,11 @@ public final class CoreCraftEntityAiGameTests {
         helper.assertTrue(seagull.canHoldItem(new ItemStack(Items.IRON_SWORD)),
             "can_pickup_any_item overrides vanilla canHoldItem for the active equipment route");
 
-        ItemEntity dropped = new ItemEntity(helper.getLevel(), 2.5D, 1.0D, 1.5D,
-            new ItemStack(Items.IRON_SWORD));
+        Vec3 droppedPosition = helper.absoluteVec(new Vec3(2.5D, 1.0D, 1.5D));
+        ItemEntity dropped = new ItemEntity(helper.getLevel(), droppedPosition.x, droppedPosition.y,
+            droppedPosition.z, new ItemStack(Items.IRON_SWORD));
+        helper.assertTrue(seagull.distanceToSqr(dropped) <= 1.01D,
+            "dropped item is positioned relative to the test structure and within pickup range");
         helper.getLevel().addFreshEntity(dropped);
         helper.runAfterDelay(30, () -> {
             helper.assertTrue(seagull.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.IRON_SWORD),
