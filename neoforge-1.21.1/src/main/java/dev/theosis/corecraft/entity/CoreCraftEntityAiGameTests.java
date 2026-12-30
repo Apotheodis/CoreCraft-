@@ -355,6 +355,7 @@ public final class CoreCraftEntityAiGameTests {
             "owl uses flying navigation while its source flight group is active");
         helper.assertTrue(owl.hasBedrockGoal(CoreCraftEntity.BedrockRandomFlyGoal.class),
             "owl registers source random_fly from its tamed group");
+        Vec3 owlStart = owl.position();
 
         ResourceLocation seagullId = ResourceLocation.tryParse("corecraft:seagull");
         CoreCraftEntity seagull = (CoreCraftEntity) helper.spawn(
@@ -365,12 +366,17 @@ public final class CoreCraftEntityAiGameTests {
             "seagull uses flying navigation while its source flight group is active");
         helper.assertTrue(seagull.hasBedrockGoal(CoreCraftEntity.BedrockRandomFlyGoal.class),
             "seagull registers source random_fly from its flying-with-item group");
+        Vec3 seagullStart = seagull.position();
 
         helper.runAfterDelay(30, () -> {
-            helper.assertTrue(owl.getNavigation().isInProgress(),
-                "owl random_fly selects and starts a navigable source-range destination");
-            helper.assertTrue(seagull.getNavigation().isInProgress(),
-                "seagull random_fly selects and starts a navigable source-range destination");
+            double owlTravelled = owl.distanceToSqr(owlStart);
+            double seagullTravelled = seagull.distanceToSqr(seagullStart);
+            // A short flight can complete before this assertion runs; verify movement rather
+            // than requiring navigation to still be active at the sampling tick.
+            helper.assertTrue(owlTravelled > 0.25D,
+                "owl random_fly produces real movement (distance squared: " + owlTravelled + ")");
+            helper.assertTrue(seagullTravelled > 0.25D,
+                "seagull random_fly produces real movement (distance squared: " + seagullTravelled + ")");
             helper.succeed();
         });
     }
