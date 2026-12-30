@@ -174,15 +174,17 @@ public final class CoreCraftEntityAiGameTests {
     @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
     public static void sourcePickupItemsStoresEquipmentEligibleItemsInPrivateInventory(GameTestHelper helper) {
-        ResourceLocation soldierId = ResourceLocation.tryParse("corecraft:advanced_birch_soldier");
-        CoreCraftEntity soldier = (CoreCraftEntity) helper.spawn(
-            BuiltInRegistries.ENTITY_TYPE.get(soldierId), new Vec3(1.5D, 1.0D, 1.5D));
+        ResourceLocation entityId = ResourceLocation.tryParse("corecraft:quest_master_adventure");
+        CoreCraftEntity entity = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(entityId), new Vec3(1.5D, 1.0D, 1.5D));
+        // This isolates the Bedrock inventory route from vanilla's separate loot-pickup flag.
+        entity.setCanPickUpLoot(true);
 
-        helper.assertTrue(soldier.getInventory().getContainerSize() == 8,
+        helper.assertTrue(entity.getInventory().getContainerSize() == 8,
             "root minecraft:inventory creates the source-declared eight-slot private inventory");
-        helper.assertTrue(soldier.hasBedrockGoal(CoreCraftEntity.BedrockPickupItemsGoal.class),
+        helper.assertTrue(entity.hasBedrockGoal(CoreCraftEntity.BedrockPickupItemsGoal.class),
             "root minecraft:behavior.pickup_items registers its source goal");
-        helper.assertTrue(!soldier.isBedrockPickupToEquipmentEnabled(),
+        helper.assertTrue(!entity.isBedrockPickupToEquipmentEnabled(),
             "root pickup settings keep collection in the private inventory");
 
         ItemEntity dropped = new ItemEntity(helper.getLevel(), 2.5D, 1.0D, 1.5D,
@@ -190,37 +192,48 @@ public final class CoreCraftEntityAiGameTests {
         helper.getLevel().addFreshEntity(dropped);
         helper.runAfterDelay(30, () -> {
             int stored = 0;
-            for (int slot = 0; slot < soldier.getInventory().getContainerSize(); slot++) {
-                ItemStack stack = soldier.getInventory().getItem(slot);
+            for (int slot = 0; slot < entity.getInventory().getContainerSize(); slot++) {
+                ItemStack stack = entity.getInventory().getItem(slot);
                 if (stack.is(Items.IRON_SWORD)) stored += stack.getCount();
             }
             helper.assertTrue(stored == 1,
                 "pickup goal transfers the dropped sword into the private inventory");
-            helper.assertTrue(soldier.getItemBySlot(EquipmentSlot.MAINHAND).isEmpty(),
+            helper.assertTrue(entity.getItemBySlot(EquipmentSlot.MAINHAND).isEmpty(),
                 "inventory-only pickup does not equip the collected sword");
             helper.succeed();
         });
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
-    public static void pickupComponentGroupOverridesEquipmentCollectionMode(GameTestHelper helper) {
-        ResourceLocation soldierId = ResourceLocation.tryParse("corecraft:advanced_birch_soldier");
-        CoreCraftEntity soldier = (CoreCraftEntity) helper.spawn(
-            BuiltInRegistries.ENTITY_TYPE.get(soldierId), new Vec3(1.5D, 1.0D, 1.5D));
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
+    public static void pickupComponentGroupActivatesEquipmentCollection(GameTestHelper helper) {
+        ResourceLocation seagullId = ResourceLocation.tryParse("corecraft:seagull");
+        CoreCraftEntity seagull = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(seagullId), new Vec3(1.5D, 1.0D, 1.5D));
 
-        helper.assertTrue(!soldier.isBedrockPickupToEquipmentEnabled(),
-            "root pickup component disables hand/equipment collection");
-        helper.assertTrue(soldier.addBedrockComponentGroup("can_pickup_armor"),
-            "source armor-pickup group activates");
-        helper.assertTrue(soldier.isBedrockPickupToEquipmentEnabled(),
-            "active group overrides the root pickup route to hand/equipment");
-        helper.assertTrue(soldier.hasBedrockGoal(CoreCraftEntity.BedrockPickupItemsGoal.class),
-            "rebuilding after group activation keeps the source pickup goal");
-        helper.assertTrue(soldier.removeBedrockComponentGroup("can_pickup_armor"),
-            "source armor-pickup group deactivates");
-        helper.assertTrue(!soldier.isBedrockPickupToEquipmentEnabled(),
-            "removing the group restores root inventory-only pickup");
-        helper.succeed();
+        helper.assertTrue(seagull.getInventory().getContainerSize() == 1,
+            "root minecraft:inventory creates the source-declared one-slot private inventory");
+        helper.assertTrue(!seagull.hasBedrockGoal(CoreCraftEntity.BedrockPickupItemsGoal.class),
+            "the source pickup goal is absent until cc:find_item is active");
+        helper.assertTrue(seagull.addBedrockComponentGroup("cc:find_item"),
+            "source cc:find_item component group activates");
+        helper.assertTrue(seagull.hasBedrockGoal(CoreCraftEntity.BedrockPickupItemsGoal.class),
+            "component-group minecraft:behavior.pickup_items registers its source goal");
+        helper.assertTrue(seagull.isBedrockPickupToEquipmentEnabled(),
+            "group pickup settings use the hand/equipment collection route");
+
+        ItemEntity dropped = new ItemEntity(helper.getLevel(), 2.5D, 1.0D, 1.5D,
+            new ItemStack(Items.IRON_SWORD));
+        helper.getLevel().addFreshEntity(dropped);
+        helper.runAfterDelay(30, () -> {
+            helper.assertTrue(seagull.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.IRON_SWORD),
+                "group pickup goal equips an eligible dropped sword");
+            helper.assertTrue(seagull.removeBedrockComponentGroup("cc:find_item"),
+                "source cc:find_item component group deactivates");
+            helper.assertTrue(!seagull.hasBedrockGoal(CoreCraftEntity.BedrockPickupItemsGoal.class),
+                "removing the group removes its source pickup goal");
+            helper.succeed();
+        });
     }
+
 }
