@@ -1467,6 +1467,8 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         if (healthAttribute != null) healthAttribute.setBaseValue(maxHealth);
         var movementAttribute = this.getAttribute(Attributes.MOVEMENT_SPEED);
         if (movementAttribute != null) movementAttribute.setBaseValue(movementSpeed);
+        var flyingAttribute = this.getAttribute(Attributes.FLYING_SPEED);
+        if (flyingAttribute != null) flyingAttribute.setBaseValue(movementSpeed);
         var attackAttribute = this.getAttribute(Attributes.ATTACK_DAMAGE);
         if (attackAttribute != null) attackAttribute.setBaseValue(attackDamage);
         if (this.getHealth() > maxHealth) this.setHealth((float) maxHealth);
@@ -1484,6 +1486,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         return PathfinderMob.createMobAttributes()
             .add(Attributes.MAX_HEALTH, profile.maxHealth())
             .add(Attributes.MOVEMENT_SPEED, 0.25F)
+            .add(Attributes.FLYING_SPEED, 0.35F)
             .add(Attributes.ATTACK_DAMAGE, profile.attackDamage());
     }
 
@@ -1492,6 +1495,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         return PathfinderMob.createMobAttributes()
             .add(Attributes.MAX_HEALTH, 20.0D)
             .add(Attributes.MOVEMENT_SPEED, 0.25F)
+            .add(Attributes.FLYING_SPEED, 0.35F)
             .add(Attributes.ATTACK_DAMAGE, 1.0D);
     }
 }
