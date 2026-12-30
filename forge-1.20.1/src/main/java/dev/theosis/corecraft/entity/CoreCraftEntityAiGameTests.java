@@ -377,6 +377,13 @@ public final class CoreCraftEntityAiGameTests {
                 "owl random_fly produces real movement (distance squared: " + owlTravelled + ")");
             helper.assertTrue(seagullTravelled > 0.25D,
                 "seagull random_fly produces real movement (distance squared: " + seagullTravelled + ")");
+            helper.assertTrue(owl.removeBedrockComponentGroup("cc:tamed"),
+                "removing the source tamed group disables owl flight");
+            helper.assertTrue(owl.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation
+                    && !owl.isNoGravity(),
+                "removing the source flight group immediately restores ground navigation and gravity");
+            helper.assertTrue(!owl.hasBedrockGoal(CoreCraftEntity.BedrockRandomFlyGoal.class),
+                "removing the source tamed group removes random_fly");
             helper.succeed();
         });
     }
