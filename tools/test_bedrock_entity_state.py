@@ -659,5 +659,42 @@ class BedrockEntityStateTests(unittest.TestCase):
         self.assertEqual(runtimes[0], runtimes[1])
 
 
+    def test_pickup_items_uses_persistent_inventory_and_group_overrides(self):
+        for loader in LOADERS:
+            source = (ROOT / loader / ENTITY_PATH).read_text(encoding="utf-8")
+            tests = (ROOT / loader / "src/main/java/dev/theosis/corecraft/entity/CoreCraftEntityAiGameTests.java").read_text(encoding="utf-8")
+            self.assertIn("implements BedrockVariantSubject, BedrockFamilySubject, OwnableEntity, InventoryCarrier", source)
+            self.assertIn("BedrockInventoryPersistence.write(this, tag)", source)
+            self.assertIn("BedrockInventoryPersistence.read(this, tag)", source)
+            self.assertIn("additional_slots_per_strength", source)
+            self.assertIn('"container".equals(containerType.getAsString())', source)
+            self.assertIn("additionalSlots != 0.0D", source)
+            self.assertIn("new BedrockPickupItemsGoal(this, options)", source)
+            self.assertIn("this.canHoldItem(stack)", source)
+            self.assertIn("public boolean canHoldItem(ItemStack stack)", source)
+            self.assertIn('options.get("can_pickup_any_item")', source)
+            self.assertIn("super.canHoldItem(stack)", source)
+            self.assertIn("this.equipItemIfPossible(offered)", source)
+            self.assertIn("this.onItemPickup(itemEntity)", source)
+            self.assertIn("source.shrink(pickedUp)", source)
+            self.assertNotIn("this.setCanPickUpLoot(true)", source)
+            self.assertIn("getEffectiveBedrockShareables()", source)
+            self.assertIn("getBedrockInventoryPickupLimit(stack)", source)
+            self.assertIn("stored_in_inventory", source)
+            self.assertIn("this.equipItemIfPossible(offered)", source)
+            self.assertIn("pickupComponentGroupActivatesEquipmentCollection", tests)
+            self.assertIn("corecraft:quest_master_adventure", tests)
+            self.assertIn("corecraft:seagull", tests)
+            self.assertIn("sourcePickupItemsRejectsItemsOutsideShareablesAndPersistsInventory", tests)
+            persistence_path = ROOT / loader / "src/main/java/dev/theosis/corecraft/entity/BedrockInventoryPersistence.java"
+            persistence = persistence_path.read_text(encoding="utf-8")
+            if loader == "forge-1.20.1":
+                self.assertIn("entity.writeInventoryToTag(tag)", persistence)
+                self.assertIn("entity.readInventoryFromTag(tag)", persistence)
+            else:
+                self.assertIn("entity.writeInventoryToTag(tag, entity.registryAccess())", persistence)
+                self.assertIn("entity.readInventoryFromTag(tag, entity.registryAccess())", persistence)
+
+
 if __name__ == "__main__":
     unittest.main()

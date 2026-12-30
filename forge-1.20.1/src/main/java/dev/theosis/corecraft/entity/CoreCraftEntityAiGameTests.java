@@ -2,6 +2,7 @@ package dev.theosis.corecraft.entity;
 
 import com.google.gson.JsonParser;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
@@ -15,8 +16,12 @@ import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.animal.Fox;
 import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
@@ -166,4 +171,92 @@ public final class CoreCraftEntityAiGameTests {
             "rebuilding active-group goals preserves root goals");
         helper.succeed();
     }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
+    public static void sourcePickupItemsRejectsItemsOutsideShareablesAndPersistsInventory(GameTestHelper helper) {
+        ResourceLocation entityId = ResourceLocation.tryParse("corecraft:quest_master_adventure");
+        CoreCraftEntity entity = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(entityId), new Vec3(1.5D, 1.0D, 1.5D));
+        helper.assertTrue(!entity.canPickUpLoot(),
+            "Bedrock pickup uses its explicit goal without enabling vanilla global pickup");
+
+        helper.assertTrue(entity.getInventory().getContainerSize() == 8,
+            "root minecraft:inventory creates the source-declared eight-slot private inventory");
+        helper.assertTrue(entity.hasBedrockGoal(CoreCraftEntity.BedrockPickupItemsGoal.class),
+            "root minecraft:behavior.pickup_items registers its source goal");
+        helper.assertTrue(!entity.isBedrockPickupToEquipmentEnabled(),
+            "root pickup settings keep collection in the private inventory");
+
+        entity.getInventory().setItem(0, new ItemStack(Items.PAPER, 2));
+        CompoundTag saved = new CompoundTag();
+        entity.addAdditionalSaveData(saved);
+        CoreCraftEntity restored = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(entityId), new Vec3(6.5D, 1.0D, 1.5D));
+        restored.readAdditionalSaveData(saved);
+        helper.assertTrue(restored.getInventory().getContainerSize() == 8
+                && restored.getInventory().getItem(0).is(Items.PAPER)
+                && restored.getInventory().getItem(0).getCount() == 2,
+            "the source-sized private inventory survives entity NBT save and load");
+
+        Vec3 droppedPosition = helper.absoluteVec(new Vec3(2.5D, 1.0D, 1.5D));
+        ItemEntity dropped = new ItemEntity(helper.getLevel(), droppedPosition.x, droppedPosition.y,
+            droppedPosition.z, new ItemStack(Items.IRON_SWORD));
+        helper.assertTrue(entity.distanceToSqr(dropped) <= 1.01D,
+            "dropped item is positioned relative to the test structure and within pickup range");
+        helper.getLevel().addFreshEntity(dropped);
+        helper.runAfterDelay(30, () -> {
+            helper.assertTrue(entity.getInventory().getItem(0).is(Items.PAPER),
+                "inventory-only pickup leaves the existing private inventory intact");
+            helper.assertTrue(dropped.isAlive() && dropped.getItem().is(Items.IRON_SWORD),
+                "items absent from source shareables are not collected when can_pickup_any_item is false");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
+    public static void pickupComponentGroupActivatesEquipmentCollection(GameTestHelper helper) {
+        ResourceLocation seagullId = ResourceLocation.tryParse("corecraft:seagull");
+        CoreCraftEntity seagull = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(seagullId), new Vec3(1.5D, 1.0D, 1.5D));
+
+        helper.assertTrue(seagull.getInventory().getContainerSize() == 1,
+            "root minecraft:inventory creates the source-declared one-slot private inventory");
+        helper.assertTrue(!seagull.hasBedrockGoal(CoreCraftEntity.BedrockPickupItemsGoal.class),
+            "the source pickup goal is absent until cc:find_item is active");
+        helper.assertTrue(!seagull.canPickUpLoot(),
+            "inactive source pickup behavior leaves vanilla item eligibility disabled");
+        helper.assertTrue(seagull.addBedrockComponentGroup("cc:find_item"),
+            "source cc:find_item component group activates");
+        helper.assertTrue(seagull.hasBedrockGoal(CoreCraftEntity.BedrockPickupItemsGoal.class),
+            "component-group minecraft:behavior.pickup_items registers its source goal");
+        helper.assertTrue(!seagull.canPickUpLoot(),
+            "active Bedrock pickup does not enable vanilla global pickup");
+        helper.assertTrue(seagull.isBedrockPickupToEquipmentEnabled(),
+            "group pickup settings use the hand/equipment collection route");
+        helper.assertTrue(seagull.canHoldItem(new ItemStack(Items.IRON_SWORD)),
+            "can_pickup_any_item overrides vanilla canHoldItem for the active equipment route");
+
+        Vec3 droppedPosition = helper.absoluteVec(new Vec3(2.5D, 1.0D, 1.5D));
+        ItemEntity dropped = new ItemEntity(helper.getLevel(), droppedPosition.x, droppedPosition.y,
+            droppedPosition.z, new ItemStack(Items.IRON_SWORD));
+        helper.assertTrue(seagull.distanceToSqr(dropped) <= 1.01D,
+            "dropped item is positioned relative to the test structure and within pickup range");
+        helper.getLevel().addFreshEntity(dropped);
+        helper.runAfterDelay(30, () -> {
+            helper.assertTrue(seagull.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.IRON_SWORD),
+                "group pickup goal equips an eligible dropped sword");
+            helper.assertTrue(!seagull.canPickUpLoot(),
+                "equipment pickup uses vanilla slot selection without enabling global loot pickup");
+            helper.assertTrue(seagull.removeBedrockComponentGroup("cc:find_item"),
+                "source cc:find_item component group deactivates");
+            helper.assertTrue(!seagull.hasBedrockGoal(CoreCraftEntity.BedrockPickupItemsGoal.class),
+                "removing the group removes its source pickup goal");
+            helper.assertTrue(!seagull.canPickUpLoot(),
+                "removing the last source pickup behavior restores the vanilla eligibility default");
+            helper.succeed();
+        });
+    }
+
 }
