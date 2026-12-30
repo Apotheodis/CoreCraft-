@@ -120,6 +120,7 @@ jobs:
         run: |
           mkdir -p run/gameteststructures
           cp forge-1.20.1/src/main/resources/data/corecraft/gameteststructures/*.snbt run/gameteststructures/
+          test -s run/gameteststructures/bedrockaigametests.empty.snbt
       - name: Boot Forge client and load a single-player world
         uses: headlesshq/mc-runtime-test@5.1.0
         timeout-minutes: 30
@@ -180,6 +181,7 @@ jobs:
         run: |
           mkdir -p run/gameteststructures
           cp neoforge-1.21.1/src/main/resources/data/corecraft/gameteststructures/*.snbt run/gameteststructures/
+          test -s run/gameteststructures/bedrockaigametests.empty.snbt
       - name: Boot NeoForge client and load a single-player world
         uses: headlesshq/mc-runtime-test@5.1.0
         # The NeoForge GameTest batch can finish successfully while HeadlessMC
