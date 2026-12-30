@@ -401,7 +401,7 @@ public final class CoreCraftEntityAiGameTests {
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 helper.getLevel().setBlock(canopy.offset(dx, 0, dz),
-                    net.minecraft.world.level.block.Blocks.OAK_LEAVES.defaultBlockState(), 3);
+                    net.minecraft.world.level.block.Blocks.OAK_STAIRS.defaultBlockState(), 3);
             }
         }
 
@@ -489,7 +489,7 @@ public final class CoreCraftEntityAiGameTests {
     @PrefixGameTestTemplate(false)
     @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void moveToBlockTargetFiltersRejectWaterloggedBlocks(GameTestHelper helper) {
-        var dryLeaves = net.minecraft.world.level.block.Blocks.OAK_LEAVES.defaultBlockState()
+        var dryLeaves = net.minecraft.world.level.block.Blocks.OAK_STAIRS.defaultBlockState()
             .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, false);
         var waterloggedLeaves = dryLeaves.setValue(
             net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, true);
@@ -498,9 +498,9 @@ public final class CoreCraftEntityAiGameTests {
         var dryResult = BedrockBlockFilterRuntime.evaluate(dryLeaves, dryOnly);
         var wetResult = BedrockBlockFilterRuntime.evaluate(waterloggedLeaves, dryOnly);
         helper.assertTrue(dryResult.supported() && dryResult.matches(),
-            "is_waterlogged=false accepts a dry leaves target");
+            "is_waterlogged=false accepts a dry oak stairs target");
         helper.assertTrue(wetResult.supported() && !wetResult.matches(),
-            "is_waterlogged=false rejects a waterlogged leaves target");
+            "is_waterlogged=false rejects a waterlogged oak stairs target");
 
         var grouped = JsonParser.parseString(
             "{\"all_of\":[{\"test\":\"is_waterlogged\",\"subject\":\"block\",\"value\":false},"
