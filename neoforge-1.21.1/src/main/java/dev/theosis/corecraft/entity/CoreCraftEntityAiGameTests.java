@@ -6,6 +6,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.ai.goal.AvoidEntityGoal;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
@@ -255,6 +257,54 @@ public final class CoreCraftEntityAiGameTests {
                 "removing the group removes its source pickup goal");
             helper.assertTrue(!seagull.canPickUpLoot(),
                 "removing the last source pickup behavior restores the vanilla eligibility default");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 120)
+    public static void groundedFollowOwnerUsesSourceTamingEventAndDistances(GameTestHelper helper) {
+        ResourceLocation cassowaryId = ResourceLocation.tryParse("corecraft:cassowary");
+        CoreCraftEntity cassowary = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(cassowaryId), new Vec3(1.5D, 1.0D, 1.5D));
+        ServerPlayer owner = helper.makeMockServerPlayerInLevel();
+        Vec3 ownerPosition = helper.absoluteVec(new Vec3(12.5D, 1.0D, 1.5D));
+        owner.moveTo(ownerPosition.x, ownerPosition.y, ownerPosition.z, 0.0F, 0.0F);
+
+        helper.assertTrue(cassowary.addBedrockComponentGroup("cc:tameable"),
+            "adult cassowary activates its source tameable component group");
+        owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT_SEEDS));
+        cassowary.mobInteract(owner, InteractionHand.MAIN_HAND);
+        helper.assertTrue(owner.getUUID().equals(cassowary.getOwnerUUID()),
+            "source tameable interaction assigns the interacting player as owner");
+        helper.assertTrue(cassowary.hasBedrockComponentGroup("cc:tamed"),
+            "the source tame event activates the tamed component group");
+        helper.assertTrue(cassowary.hasBedrockGoal(CoreCraftEntity.BedrockFollowOwnerGoal.class),
+            "the active grounded follow_owner component registers its AI goal");
+
+        double initialDistanceSqr = cassowary.distanceToSqr(owner);
+        helper.assertTrue(initialDistanceSqr > 100.0D,
+            "the owner begins beyond the source start_distance threshold");
+
+        ResourceLocation owlId = ResourceLocation.tryParse("corecraft:owl");
+        CoreCraftEntity owl = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(owlId), new Vec3(1.5D, 1.0D, 2.5D));
+        owl.setBedrockOwnerUUID(owner.getUUID());
+        helper.assertTrue(owl.addBedrockComponentGroup("cc:tamed"),
+            "the owl source tamed group can be activated for navigation capability checks");
+        helper.assertTrue(!owl.hasBedrockGoal(CoreCraftEntity.BedrockFollowOwnerGoal.class),
+            "entities declaring can_fly/navigation.fly do not receive the grounded follow_owner adapter");
+
+        helper.runAfterDelay(70, () -> {
+            double finalDistanceSqr = cassowary.distanceToSqr(owner);
+            helper.assertTrue(finalDistanceSqr < initialDistanceSqr,
+                "the cassowary navigates toward its assigned owner");
+            helper.assertTrue(finalDistanceSqr <= 25.0D,
+                "following continues until the owner is within the configured stop-distance region");
+            helper.assertTrue(cassowary.removeBedrockComponentGroup("cc:tamed"),
+                "removing the source tamed group succeeds");
+            helper.assertTrue(!cassowary.hasBedrockGoal(CoreCraftEntity.BedrockFollowOwnerGoal.class),
+                "removing the source tamed group removes the follow_owner goal");
             helper.succeed();
         });
     }
