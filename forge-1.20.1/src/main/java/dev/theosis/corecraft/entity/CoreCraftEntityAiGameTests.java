@@ -236,6 +236,8 @@ public final class CoreCraftEntityAiGameTests {
                 "source cc:find_item component group deactivates");
             helper.assertTrue(!seagull.hasBedrockGoal(CoreCraftEntity.BedrockPickupItemsGoal.class),
                 "removing the group removes its source pickup goal");
+            helper.assertTrue(!seagull.canPickUpLoot(),
+                "removing the last source pickup behavior restores the vanilla eligibility default");
             helper.succeed();
         });
     }
