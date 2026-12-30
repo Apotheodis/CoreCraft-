@@ -750,7 +750,8 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 case "minecraft:behavior.panic" -> 2;
                 case "minecraft:behavior.melee_attack" -> 3;
                 case "minecraft:behavior.tempt" -> 4;
-                case "minecraft:behavior.random_stroll" -> 5;\n                case "minecraft:behavior.random_fly" -> 5;
+                case "minecraft:behavior.random_stroll" -> 5;
+                case "minecraft:behavior.random_fly" -> 5;
                 case "minecraft:behavior.pickup_items" -> 5;
                 case "minecraft:behavior.follow_owner" -> 2;
                 case "minecraft:behavior.look_at_player" -> 6;
