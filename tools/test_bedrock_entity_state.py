@@ -666,6 +666,8 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn("implements BedrockVariantSubject, BedrockFamilySubject, OwnableEntity, InventoryCarrier", source)
             self.assertIn("BedrockInventoryPersistence.write(this, tag)", source)
             self.assertIn("BedrockInventoryPersistence.read(this, tag)", source)
+            self.assertIn("additional_slots_per_strength", source)
+            self.assertIn('"container".equals(containerType.getAsString())', source)
             self.assertIn("new BedrockPickupItemsGoal(this, options)", source)
             self.assertIn("this.canHoldItem(stack)", source)
             self.assertIn("this.setCanPickUpLoot(true)", source)
