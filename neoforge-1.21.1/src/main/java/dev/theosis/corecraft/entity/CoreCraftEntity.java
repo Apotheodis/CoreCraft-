@@ -1316,6 +1316,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private final boolean avoidDamageBlocks;
         private final boolean canLandOnTrees;
         private Vec3 destination;
+        private net.minecraft.world.level.pathfinder.Path destinationPath;
         private int cooldown;
         private int flightTicks;
         private boolean started;
@@ -1343,7 +1344,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 return false;
             }
 
-            for (int attempt = 0; attempt < 8; attempt++) {
+            for (int attempt = 0; attempt < 16; attempt++) {
                 Vec3 candidate = net.minecraft.world.entity.ai.util.DefaultRandomPos.getPos(
                     this.mob, this.xzDistance, this.yDistance);
                 if (candidate == null) continue;
@@ -1353,10 +1354,19 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                     Vec3 treeLanding = findNearbyTreeLanding(candidate);
                     if (treeLanding != null) candidate = treeLanding;
                 }
-                if (isSafeDestination(candidate)) {
-                    this.destination = candidate;
-                    return true;
-                }
+                if (!isSafeDestination(candidate)) continue;
+
+                // DefaultRandomPos returns a plausible vector, not proof that the active
+                // flying node evaluator can reach it. Keep only candidates with a complete
+                // path so start() cannot silently accept an un-navigable flight target.
+                net.minecraft.world.level.pathfinder.Path candidatePath =
+                    this.mob.getNavigation().createPath(
+                        net.minecraft.core.BlockPos.containing(candidate), 0);
+                if (candidatePath == null || !candidatePath.canReach()) continue;
+
+                this.destination = candidate;
+                this.destinationPath = candidatePath;
+                return true;
             }
             this.cooldown = 20;
             return false;
@@ -1420,9 +1430,9 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         @Override
         public void start() {
             this.flightTicks = 0;
-            this.started = this.destination != null
-                && this.mob.getNavigation().moveTo(
-                    this.destination.x, this.destination.y, this.destination.z, 1.0D);
+            this.started = this.destination != null && this.destinationPath != null
+                && this.mob.getNavigation().moveTo(this.destinationPath, 1.0D);
+            this.destinationPath = null;
         }
 
         @Override
@@ -1441,6 +1451,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         public void stop() {
             this.mob.getNavigation().stop();
             this.destination = null;
+            this.destinationPath = null;
             this.started = false;
             this.cooldown = 20 + this.mob.getRandom().nextInt(21);
         }
