@@ -157,18 +157,15 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 this.navigation = navigation;
                 this.moveControl = new net.minecraft.world.entity.ai.control.FlyingMoveControl(
                     this, 20, true);
-                // Bedrock can_fly overrides ordinary gravity while its component
-                // group is active; restore the entity's original gravity state later.
-                this.setNoGravity(true);
             } else {
                 this.navigation = new net.minecraft.world.entity.ai.navigation.GroundPathNavigation(
                     this, this.level());
                 this.moveControl = this.bedrockDefaultMoveControl;
-                this.setNoGravity(this.bedrockDefaultNoGravity);
             }
             this.bedrockFlightNavigationActive = usesFlightNavigation;
         }
 
+        configureBedrockPhysics(entityId);
         if (!(this.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation navigation)) {
             return;
         }
@@ -200,6 +197,30 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         }
         navigation.setCanOpenDoors(canOpenDoors);
         navigation.setCanPassDoors(canPassDoors);
+    }
+
+    /**
+     * Resolves source physics independently from navigation. A flying mob may
+     * still have gravity (for example, the owl's root physics component says
+     * has_gravity=true). Root values are overridden by active component groups.
+     */
+    private void configureBedrockPhysics(String entityId) {
+        JsonElement physics = BedrockEntityEventRegistry.getRootComponent(
+            entityId, "minecraft:physics");
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
+            if (group == null || !group.isJsonObject()) continue;
+            JsonElement groupPhysics = group.getAsJsonObject().get("minecraft:physics");
+            if (groupPhysics != null) physics = groupPhysics;
+        }
+
+        boolean noGravity = this.bedrockDefaultNoGravity;
+        if (physics != null && physics.isJsonObject()) {
+            Boolean hasGravity = readBedrockGoalBoolean(
+                physics.getAsJsonObject().get("has_gravity"), !this.bedrockDefaultNoGravity);
+            if (hasGravity != null) noGravity = !hasGravity;
+        }
+        this.setNoGravity(noGravity);
     }
 
     final Map<String, Integer> getBedrockTimerState() {
