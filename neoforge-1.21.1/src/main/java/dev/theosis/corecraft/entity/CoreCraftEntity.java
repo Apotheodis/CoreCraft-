@@ -68,7 +68,6 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     private final Set<net.minecraft.world.entity.ai.goal.Goal> bedrockTargetGoals = new LinkedHashSet<>();
     private boolean bedrockRootTimerInitialized;
     private UUID bedrockOwnerUUID;
-    private final boolean bedrockDefaultCanPickUpLoot;
     private SimpleContainer bedrockInventory = new SimpleContainer(0);
 
     @Override
@@ -98,7 +97,6 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
     public CoreCraftEntity(EntityType<? extends CoreCraftEntity> type, Level level) {
         super(type, level);
-        this.bedrockDefaultCanPickUpLoot = this.canPickUpLoot();
         initializeBedrockPropertyDefaults();
         refreshBedrockInventoryCapacity();
         rebuildBedrockGoals();
@@ -635,9 +633,6 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
      * deliberately left to later dedicated adapters.
      */
     private void rebuildBedrockGoals() {
-        // Recompute this capability from the currently active source groups. Resetting
-        // first prevents a removed group from leaving vanilla pickup enabled.
-        this.setCanPickUpLoot(this.bedrockDefaultCanPickUpLoot);
         this.goalSelector.removeAllGoals(this.bedrockGoals::contains);
         this.targetSelector.removeAllGoals(this.bedrockTargetGoals::contains);
         this.bedrockGoals.clear();
@@ -771,9 +766,6 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 }
                 case "minecraft:behavior.pickup_items" -> {
                     if (supportsBedrockPickupItems(options)) {
-                        // Bedrock pickup_items is an explicit pickup capability; vanilla's
-                        // canTakeItem path otherwise rejects generic entities by default.
-                        this.setCanPickUpLoot(true);
                         addBedrockGoal(priority, new BedrockPickupItemsGoal(this, options), false);
                     }
                 }
@@ -1047,7 +1039,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
         boolean anyItem = Boolean.TRUE.equals(
             readBedrockGoalBoolean(options.get("can_pickup_any_item"), false));
-        return anyItem || this.canTakeItem(stack);
+        return anyItem || this.canHoldItem(stack);
     }
 
     private boolean pickUpBedrockItem(ItemEntity itemEntity, JsonObject options) {
@@ -1056,7 +1048,15 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             readBedrockGoalBoolean(options.get("can_pickup_to_hand_or_equipment"), true));
         if (equipment) {
             int before = itemEntity.getItem().getCount();
-            this.pickUpItem(itemEntity);
+            // Use vanilla's equipment-selection logic for this one explicit pickup,
+            // without leaving global AI pickup enabled (which would bypass private storage).
+            boolean previousCanPickUpLoot = this.canPickUpLoot();
+            this.setCanPickUpLoot(true);
+            try {
+                this.pickUpItem(itemEntity);
+            } finally {
+                this.setCanPickUpLoot(previousCanPickUpLoot);
+            }
             return !itemEntity.isAlive() || itemEntity.getItem().getCount() < before;
         }
 
