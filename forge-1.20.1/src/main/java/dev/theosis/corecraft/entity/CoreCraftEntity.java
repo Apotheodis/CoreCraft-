@@ -1612,27 +1612,58 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
         private boolean findTargetBlock() {
             net.minecraft.core.BlockPos origin = this.mob.blockPosition();
+            net.minecraft.core.BlockPos selected = this.randomSelection
+                ? findRandomTargetBlock(origin) : findNearestTargetBlock(origin);
+            if (selected == null) return false;
+
+            this.targetBlock = selected;
+            // Navigate to the target block's top-face center, then apply Bedrock's
+            // target_offset as a real additive vector (including fractional offsets).
+            this.destination = new Vec3(
+                selected.getX() + 0.5D + this.offsetX,
+                selected.getY() + 1.0D + this.offsetY,
+                selected.getZ() + 0.5D + this.offsetZ);
+            return true;
+        }
+
+        private net.minecraft.core.BlockPos findRandomTargetBlock(net.minecraft.core.BlockPos origin) {
             net.minecraft.core.BlockPos.MutableBlockPos cursor =
                 new net.minecraft.core.BlockPos.MutableBlockPos();
             net.minecraft.core.BlockPos selected = null;
-            double selectedDistance = Double.MAX_VALUE;
             int matchCount = 0;
-
             for (int dx = -this.searchRange; dx <= this.searchRange; dx++) {
                 for (int dz = -this.searchRange; dz <= this.searchRange; dz++) {
                     for (int dy = -this.searchHeight; dy <= this.searchHeight; dy++) {
                         cursor.setWithOffset(origin, dx, dy, dz);
-                        if (!this.mob.level().hasChunkAt(cursor)) continue;
-                        net.minecraft.world.level.block.state.BlockState state =
-                            this.mob.level().getBlockState(cursor);
-                        if (!matchesTarget(state)) continue;
-
+                        if (!this.mob.level().hasChunkAt(cursor)
+                            || !matchesTarget(this.mob.level().getBlockState(cursor))) continue;
                         matchCount++;
-                        if (this.randomSelection) {
-                            if (this.mob.getRandom().nextInt(matchCount) == 0) {
-                                selected = cursor.immutable();
-                            }
-                        } else {
+                        if (this.mob.getRandom().nextInt(matchCount) == 0) {
+                            selected = cursor.immutable();
+                        }
+                    }
+                }
+            }
+            return selected;
+        }
+
+        private net.minecraft.core.BlockPos findNearestTargetBlock(net.minecraft.core.BlockPos origin) {
+            net.minecraft.core.BlockPos.MutableBlockPos cursor =
+                new net.minecraft.core.BlockPos.MutableBlockPos();
+            net.minecraft.core.BlockPos selected = null;
+            double selectedDistance = Double.MAX_VALUE;
+
+            // Search outward in horizontal rings. Once the best candidate is no
+            // farther than the next ring's minimum possible distance, no unvisited
+            // block can beat it. This avoids a full 300k-block scan for nearby trees.
+            for (int radius = 0; radius <= this.searchRange; radius++) {
+                for (int dx = -radius; dx <= radius; dx++) {
+                    for (int dz = -radius; dz <= radius; dz++) {
+                        if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                        for (int dy = -this.searchHeight; dy <= this.searchHeight; dy++) {
+                            cursor.setWithOffset(origin, dx, dy, dz);
+                            if (!this.mob.level().hasChunkAt(cursor)
+                                || !matchesTarget(this.mob.level().getBlockState(cursor))) continue;
                             double distance = this.mob.distanceToSqr(
                                 cursor.getX() + 0.5D, cursor.getY() + 0.5D, cursor.getZ() + 0.5D);
                             if (distance < selectedDistance) {
@@ -1642,17 +1673,11 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                         }
                     }
                 }
+                if (selected != null && selectedDistance <= (radius + 1.0D) * (radius + 1.0D)) {
+                    break;
+                }
             }
-            if (selected == null) return false;
-
-            this.targetBlock = selected;
-            // Block-seeking mobs stand on the target's top face by default.
-            // Bedrock target_offset then adjusts the target from that approach point.
-            this.destination = new Vec3(
-                selected.getX() + 0.5D + this.offsetX,
-                selected.getY() + Math.max(1.0D, this.offsetY),
-                selected.getZ() + 0.5D + this.offsetZ);
-            return true;
+            return selected;
         }
 
         private boolean matchesTarget(net.minecraft.world.level.block.state.BlockState state) {
