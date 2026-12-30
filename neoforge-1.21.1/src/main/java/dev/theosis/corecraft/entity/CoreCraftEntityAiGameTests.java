@@ -225,7 +225,7 @@ public final class CoreCraftEntityAiGameTests {
     public static void pickupComponentGroupActivatesEquipmentCollection(GameTestHelper helper) {
         ResourceLocation seagullId = ResourceLocation.tryParse("corecraft:seagull");
         CoreCraftEntity seagull = (CoreCraftEntity) helper.spawn(
-            BuiltInRegistries.ENTITY_TYPE.get(seagullId), new Vec3(1.5D, 1.0D, 1.5D));
+            BuiltInRegistries.ENTITY_TYPE.get(seagullId), new Vec3(28.5D, 1.0D, 28.5D));
 
         helper.assertTrue(seagull.getInventory().getContainerSize() == 1,
             "root minecraft:inventory creates the source-declared one-slot private inventory");
@@ -244,7 +244,7 @@ public final class CoreCraftEntityAiGameTests {
         helper.assertTrue(seagull.canHoldItem(new ItemStack(Items.IRON_SWORD)),
             "can_pickup_any_item overrides vanilla canHoldItem for the active equipment route");
 
-        Vec3 droppedPosition = helper.absoluteVec(new Vec3(2.5D, 1.0D, 1.5D));
+        Vec3 droppedPosition = helper.absoluteVec(new Vec3(29.5D, 1.0D, 28.5D));
         ItemEntity dropped = new ItemEntity(helper.getLevel(), droppedPosition.x, droppedPosition.y,
             droppedPosition.z, new ItemStack(Items.IRON_SWORD));
         helper.assertTrue(seagull.distanceToSqr(dropped) <= 1.01D,
