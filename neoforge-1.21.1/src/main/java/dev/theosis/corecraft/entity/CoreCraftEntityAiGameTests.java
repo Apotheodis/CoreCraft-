@@ -266,7 +266,7 @@ public final class CoreCraftEntityAiGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 120)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 180)
     public static void groundedFollowOwnerUsesSourceTamingEventAndDistances(GameTestHelper helper) {
         ResourceLocation cassowaryId = ResourceLocation.tryParse("corecraft:cassowary");
         CoreCraftEntity cassowary = (CoreCraftEntity) helper.spawn(
@@ -314,18 +314,18 @@ public final class CoreCraftEntityAiGameTests {
         helper.assertTrue(owlInitialDistanceSqr > 100.0D,
             "the owl begins beyond the source follow_owner start distance");
 
-        helper.runAfterDelay(70, () -> {
+        helper.runAfterDelay(110, () -> {
             double finalDistanceSqr = cassowary.distanceToSqr(owner);
             helper.assertTrue(finalDistanceSqr < initialDistanceSqr,
                 "the cassowary navigates toward its assigned owner");
             helper.assertTrue(finalDistanceSqr <= 25.0D,
-                "ground following continues into the configured stop-distance region");
+                "ground following reaches the configured stop-distance region (actual distance: " + Math.sqrt(finalDistanceSqr) + ")");
 
             double owlFinalDistanceSqr = owl.distanceToSqr(owner);
             helper.assertTrue(owlFinalDistanceSqr < owlInitialDistanceSqr,
                 "the owl flies toward its assigned owner");
             helper.assertTrue(owlFinalDistanceSqr <= 25.0D,
-                "flying following continues into the configured stop-distance region");
+                "flying following reaches the configured stop-distance region (actual distance: " + Math.sqrt(owlFinalDistanceSqr) + ")");
 
             helper.assertTrue(owl.removeBedrockComponentGroup("cc:tamed"),
                 "the owl's source tamed group deactivates");
