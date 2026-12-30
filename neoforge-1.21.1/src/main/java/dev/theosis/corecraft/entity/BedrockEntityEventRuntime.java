@@ -547,8 +547,8 @@ public final class BedrockEntityEventRuntime {
      * path is always included; broad families are added only from Java types.
      */
     private static Set<String> getEntityFamilies(Entity entity) {
-        if (entity instanceof CoreCraftEntity coreCraftEntity) {
-            return coreCraftEntity.getBedrockFamilies();
+        if (entity instanceof BedrockFamilySubject familySubject) {
+            return familySubject.getBedrockFamilies();
         }
         java.util.Set<String> families = new java.util.LinkedHashSet<>();
         ResourceLocation entityId = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());

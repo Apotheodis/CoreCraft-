@@ -45,7 +45,7 @@ import net.minecraft.world.level.Level;
  * Bedrock component-group membership and entity properties are persisted as
  * source state. Health, movement and attack payloads are adapted to vanilla attributes.
  */
-public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubject, OwnableEntity {
+public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubject, BedrockFamilySubject, OwnableEntity {
     private static final String BEDROCK_GROUPS_TAG = "CoreCraftBedrockGroups";
     private static final String BEDROCK_PROPERTIES_TAG = "CoreCraftBedrockProperties";
     private static final String BEDROCK_OWNER_TAG = "CoreCraftBedrockOwner";
