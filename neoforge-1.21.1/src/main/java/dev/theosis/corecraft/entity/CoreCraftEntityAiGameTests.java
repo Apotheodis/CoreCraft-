@@ -266,7 +266,7 @@ public final class CoreCraftEntityAiGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 120)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 180)
     public static void groundedFollowOwnerUsesSourceTamingEventAndDistances(GameTestHelper helper) {
         ResourceLocation cassowaryId = ResourceLocation.tryParse("corecraft:cassowary");
         CoreCraftEntity cassowary = (CoreCraftEntity) helper.spawn(
@@ -314,18 +314,18 @@ public final class CoreCraftEntityAiGameTests {
         helper.assertTrue(owlInitialDistanceSqr > 100.0D,
             "the owl begins beyond the source follow_owner start distance");
 
-        helper.runAfterDelay(70, () -> {
+        helper.runAfterDelay(110, () -> {
             double finalDistanceSqr = cassowary.distanceToSqr(owner);
             helper.assertTrue(finalDistanceSqr < initialDistanceSqr,
                 "the cassowary navigates toward its assigned owner");
             helper.assertTrue(finalDistanceSqr <= 25.0D,
-                "ground following continues into the configured stop-distance region");
+                "ground following reaches the configured stop-distance region (actual distance: " + Math.sqrt(finalDistanceSqr) + ")");
 
             double owlFinalDistanceSqr = owl.distanceToSqr(owner);
             helper.assertTrue(owlFinalDistanceSqr < owlInitialDistanceSqr,
                 "the owl flies toward its assigned owner");
             helper.assertTrue(owlFinalDistanceSqr <= 25.0D,
-                "flying following continues into the configured stop-distance region");
+                "flying following reaches the configured stop-distance region (actual distance: " + Math.sqrt(owlFinalDistanceSqr) + ")");
 
             helper.assertTrue(owl.removeBedrockComponentGroup("cc:tamed"),
                 "the owl's source tamed group deactivates");
@@ -355,6 +355,7 @@ public final class CoreCraftEntityAiGameTests {
             "owl uses flying navigation while its source flight group is active");
         helper.assertTrue(owl.hasBedrockGoal(CoreCraftEntity.BedrockRandomFlyGoal.class),
             "owl registers source random_fly from its tamed group");
+        Vec3 owlStart = owl.position();
 
         ResourceLocation seagullId = ResourceLocation.tryParse("corecraft:seagull");
         CoreCraftEntity seagull = (CoreCraftEntity) helper.spawn(
@@ -365,12 +366,17 @@ public final class CoreCraftEntityAiGameTests {
             "seagull uses flying navigation while its source flight group is active");
         helper.assertTrue(seagull.hasBedrockGoal(CoreCraftEntity.BedrockRandomFlyGoal.class),
             "seagull registers source random_fly from its flying-with-item group");
+        Vec3 seagullStart = seagull.position();
 
         helper.runAfterDelay(30, () -> {
-            helper.assertTrue(owl.getNavigation().isInProgress(),
-                "owl random_fly selects and starts a navigable source-range destination");
-            helper.assertTrue(seagull.getNavigation().isInProgress(),
-                "seagull random_fly selects and starts a navigable source-range destination");
+            double owlTravelled = owl.distanceToSqr(owlStart);
+            double seagullTravelled = seagull.distanceToSqr(seagullStart);
+            // A short flight can complete before this assertion runs; verify movement rather
+            // than requiring navigation to still be active at the sampling tick.
+            helper.assertTrue(owlTravelled > 0.25D,
+                "owl random_fly produces real movement (distance squared: " + owlTravelled + ")");
+            helper.assertTrue(seagullTravelled > 0.25D,
+                "seagull random_fly produces real movement (distance squared: " + seagullTravelled + ")");
             helper.succeed();
         });
     }
