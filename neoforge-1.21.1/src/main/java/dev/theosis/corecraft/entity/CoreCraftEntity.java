@@ -70,6 +70,8 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     private final Set<net.minecraft.world.entity.ai.goal.Goal> bedrockGoals = new LinkedHashSet<>();
     private final Set<net.minecraft.world.entity.ai.goal.Goal> bedrockTargetGoals = new LinkedHashSet<>();
     private boolean bedrockRootTimerInitialized;
+    private boolean bedrockGoalsDirty;
+    private boolean bedrockAiTicking;
     private UUID bedrockOwnerUUID;
     private SimpleContainer bedrockInventory = new SimpleContainer(0);
 
@@ -110,9 +112,18 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
     @Override
     public void tick() {
-        super.tick();
+        this.bedrockAiTicking = true;
+        try {
+            super.tick();
+        } finally {
+            this.bedrockAiTicking = false;
+        }
         if (!this.level().isClientSide) {
             BedrockEntityTimerRuntime.tick(this);
+            // Component events may run from inside a Goal.tick(). Mutating GoalSelector
+            // during its iteration causes ConcurrentModificationException, so rebuild only
+            // after Mob.tick() has finished iterating its selectors.
+            if (this.bedrockGoalsDirty) rebuildBedrockGoals();
         }
     }
 
@@ -401,7 +412,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             BedrockEntityTimerRuntime.onGroupAdded(this, key);
             refreshBedrockInventoryCapacity();
             refreshBedrockComponentAttributes();
-            rebuildBedrockGoals();
+            this.bedrockGoalsDirty = true;
         }
         return changed;
     }
@@ -418,7 +429,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             BedrockEntityTimerRuntime.onGroupRemoved(this, key);
             refreshBedrockInventoryCapacity();
             refreshBedrockComponentAttributes();
-            rebuildBedrockGoals();
+            this.bedrockGoalsDirty = true;
         }
         return changed;
     }
@@ -712,6 +723,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
      * deliberately left to later dedicated adapters.
      */
     private void rebuildBedrockGoals() {
+        this.bedrockGoalsDirty = false;
         this.goalSelector.removeAllGoals(this.bedrockGoals::contains);
         this.targetSelector.removeAllGoals(this.bedrockTargetGoals::contains);
         this.bedrockGoals.clear();
@@ -1015,6 +1027,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     }
 
     final boolean hasBedrockGoal(Class<?> goalClass) {
+        if (this.bedrockGoalsDirty && !this.bedrockAiTicking) rebuildBedrockGoals();
         return this.bedrockGoalTypes.stream().anyMatch(goalClass::isAssignableFrom);
     }
 
