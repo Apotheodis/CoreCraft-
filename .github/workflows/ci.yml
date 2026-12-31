@@ -195,7 +195,7 @@ jobs:
           test -n "$JAR"
           jar tf "$JAR" | grep -F 'data/corecraft/structure/soldiershieldgametests.empty.nbt'
       - name: Smoke-test NeoForge dedicated server without optional client integrations
-        run: python tools/ci_dedicated_server_smoke.py --project neoforge-1.21.1 --run-dir runs/server
+        run: python tools/ci_dedicated_server_smoke.py --project neoforge-1.21.1 --run-dir run
       - name: Verify NeoForge GameTest template is packaged
         run: |
           jar_file=$(find neoforge-1.21.1/build/libs -maxdepth 1 -name 'corecraft-*.jar' ! -name '*sources*' | head -n1)

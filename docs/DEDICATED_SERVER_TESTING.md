@@ -6,7 +6,7 @@ Core Craft targets Forge 1.20.1 and NeoForge 1.21.1. A client boot or integrated
 
 The `forge-build` and `neoforge-build` jobs run `tools/ci_dedicated_server_smoke.py` after compilation and before the headless client test.
 
-The script invokes each loader's Gradle development `runServer` task and stages this runtime profile:
+The script invokes each loader's Gradle development `runServer` task and stages this runtime profile. It disables Gradle's `configure-on-demand` optimization for the launch because ForgeGradle 6 registers run tasks during project evaluation; with configure-on-demand enabled, the run task may not be present in the requested task graph. NeoForge ModDevGradle defaults its run game directory to the project's `run` folder, so the NeoForge smoke stages its profile there as well.
 
 - Core Craft from the loader's Gradle development source set.
 - AzureLib (required for Core Craft entity rendering/runtime classes).

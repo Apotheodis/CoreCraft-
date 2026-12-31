@@ -34,6 +34,7 @@ class DedicatedServerSmokeProfileTests(unittest.TestCase):
             (mods_dir / "fancytabsections-previous.jar").write_bytes(b"old")
             (mods_dir / "ftbquests-previous.jar").write_bytes(b"old")
             (mods_dir / "corecraft-previous.jar").write_bytes(b"old")
+            (mods_dir / "unrelated-old-content-mod.jar").write_bytes(b"old")
             mods_dir = prepare_server_directory(run_dir, runtime)
             self.assertEqual({path.name for path in mods_dir.glob("*.jar")}, set(required))
             self.assertEqual((run_dir / "eula.txt").read_text(encoding="utf-8"), "eula=true\n")
