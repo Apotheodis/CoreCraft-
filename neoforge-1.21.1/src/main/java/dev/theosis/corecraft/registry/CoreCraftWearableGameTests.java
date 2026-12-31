@@ -10,6 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 /** Runtime registry assertions for all Bedrock wearable item definitions. */
 @GameTestHolder("corecraft")
@@ -36,9 +37,9 @@ public final class CoreCraftWearableGameTests {
                 "Wrong equipment slot for " + entry.id() + ": " + armor.getEquipmentSlot());
             helper.assertTrue(armor.getDefense() == entry.wearableProtection(),
                 "Wrong protection for " + entry.id() + ": " + armor.getDefense());
-            helper.assertTrue(armor.getMaxDamage() == entry.durability(),
-                "Wrong durability for " + entry.id() + ": " + armor.getMaxDamage());
-            helper.assertTrue(armor.getMaxStackSize() == 1,
+            helper.assertTrue(new ItemStack(armor).getMaxDamage() == entry.durability(),
+                "Wrong durability for " + entry.id() + ": " + new ItemStack(armor).getMaxDamage());
+            helper.assertTrue(new ItemStack(armor).getMaxStackSize() == 1,
                 "Armor must be single-stack: " + entry.id());
             checked++;
         }
@@ -54,7 +55,7 @@ public final class CoreCraftWearableGameTests {
             Item item = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("corecraft", entry.id()));
             helper.assertTrue(!(item instanceof ArmorItem),
                 "Offhand backpack must not be registered as armor: " + entry.id());
-            helper.assertTrue(item.getMaxStackSize() == entry.maxStackSize(),
+            helper.assertTrue(new ItemStack(item).getMaxStackSize() == entry.maxStackSize(),
                 "Backpack stack size differs from source: " + entry.id());
             checked++;
         }
