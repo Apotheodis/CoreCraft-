@@ -23,6 +23,7 @@ class WearableSourceAuditTests(unittest.TestCase):
             model = generated / "bedrock" / "resource_packs" / "0" / "models" / "armor" / "iron_cap.geo.json"
             prefix_model = generated / "bedrock" / "resource_packs" / "0" / "models" / "armor" / "iron_cap_crate.geo.json"
             texture = generated / "bedrock" / "resource_packs" / "0" / "textures" / "armor" / "iron_cap.png"
+            render_controller = generated / "bedrock" / "resource_packs" / "0" / "render_controllers" / "armor.json"
 
             def write(path: Path, value):
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -40,6 +41,12 @@ class WearableSourceAuditTests(unittest.TestCase):
                         "identifier": "cc:iron_cap",
                         "textures": {"default": "textures/armor/iron_cap"},
                         "geometry": {"default": "geometry.iron_cap"},
+                        "render_controllers": [
+                            "controller.render.armor",
+                            "!c.is_first_person || c.item_slot == 'main_hand'",
+                        ],
+                        "scripts": {"parent_setup": "variable.chest_layer_visible = 0.0;"},
+                        "materials": {"default": "armor"},
                     },
                 },
             })
@@ -64,6 +71,15 @@ class WearableSourceAuditTests(unittest.TestCase):
             })
             texture.parent.mkdir(parents=True, exist_ok=True)
             texture.write_bytes(b"test-png")
+            write(render_controller, {
+                "render_controllers": {
+                    "controller.render.armor": {
+                        "geometry": "Geometry.default",
+                        "materials": [{"*": "Material.default"}],
+                        "textures": ["Texture.default"],
+                    },
+                },
+            })
             (root / "data").mkdir(parents=True, exist_ok=True)
             write(root / "data" / "identifiers.json", {
                 "items": [{
@@ -83,10 +99,17 @@ class WearableSourceAuditTests(unittest.TestCase):
             self.assertEqual(result["attachable_file_count"], 1)
             self.assertEqual(result["geometry_file_count"], 1)
             self.assertEqual(result["texture_file_count"], 1)
+            self.assertEqual(result["render_controller_file_count"], 1)
+            self.assertEqual(result["render_controller_count"], 1)
             self.assertEqual(result["source_files_exported"], 1)
 
             index = json.loads((output / "wearable-source-index.json").read_text(encoding="utf-8"))
-            self.assertEqual(index["items"][0]["attachables"][0]["identifier"], "cc:iron_cap")
+            attachable_record = index["items"][0]["attachables"][0]
+            self.assertEqual(attachable_record["identifier"], "cc:iron_cap")
+            self.assertEqual(attachable_record["render_controller_refs"], ["controller.render.armor"])
+            self.assertEqual(index["unresolved_render_controller_refs"], [])
+            self.assertIn("controller.render.armor", attachable_record["render_controller_data"])
+            self.assertEqual(attachable_record["scripts"]["parent_setup"], "variable.chest_layer_visible = 0.0;")
             self.assertTrue((output / "wearable-source-index.json").read_bytes().endswith(b"\n"))
 
             with zipfile.ZipFile(output / "wearable-source-assets.zip") as archive:
@@ -96,6 +119,7 @@ class WearableSourceAuditTests(unittest.TestCase):
             self.assertIn("bedrock/resource_packs/0/models/armor/iron_cap.geo.json", names)
             self.assertNotIn("bedrock/resource_packs/0/models/armor/iron_cap_crate.geo.json", names)
             self.assertIn("bedrock/resource_packs/0/textures/armor/iron_cap.png", names)
+            self.assertIn("bedrock/resource_packs/0/render_controllers/armor.json", names)
             self.assertNotIn("bedrock/resource_packs/0/attachables/unrelated.json", names)
 
 

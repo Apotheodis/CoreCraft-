@@ -471,6 +471,26 @@ def build_wearable_source_audit(import_root: Path, output_dir: Path, coverage: d
     texture_assets: set[Path] = set()
     unresolved_textures: set[str] = set()
     resource_root = generated / "bedrock" / "resource_packs"
+    render_controller_index: dict[str, tuple[Path, Any]] = {}
+    for rp_root in sorted(p for p in resource_root.glob("*") if p.is_dir()):
+        controller_root = rp_root / "render_controllers"
+        if not controller_root.is_dir():
+            continue
+        for controller_file in sorted(controller_root.rglob("*.json")):
+            try:
+                controller_document = read_json(controller_file)
+            except Exception:
+                continue
+            definitions = controller_document.get("render_controllers", {})
+            if not isinstance(definitions, dict):
+                continue
+            for controller_id, definition in definitions.items():
+                if isinstance(controller_id, str):
+                    render_controller_index[controller_id] = (controller_file, definition)
+
+    unresolved_render_controllers: set[str] = set()
+    render_controller_files: set[Path] = set()
+    render_controller_matches: dict[str, dict[str, Any]] = {}
 
     for rp_root in sorted(p for p in resource_root.glob("*") if p.is_dir()):
         attachables_root = rp_root / "attachables"
@@ -492,11 +512,33 @@ def build_wearable_source_audit(import_root: Path, output_dir: Path, coverage: d
 
             texture_refs = sorted(set(_string_values(description.get("textures", {}))))
             geometry_refs = sorted(set(_string_values(description.get("geometry", {}))))
+            controller_refs = sorted({
+                value for value in _string_values(description.get("render_controllers", []))
+                if value.startswith("controller.")
+            })
+            controller_data: dict[str, Any] = {}
+            for controller_ref in controller_refs:
+                match = render_controller_index.get(controller_ref)
+                if match is None:
+                    unresolved_render_controllers.add(f"{identifier}:{controller_ref}")
+                    continue
+                controller_file, definition = match
+                render_controller_files.add(controller_file)
+                asset_files.add(controller_file)
+                controller_data[controller_ref] = {
+                    "file": controller_file.relative_to(generated).as_posix(),
+                    "definition": definition,
+                }
+                render_controller_matches[controller_ref] = controller_data[controller_ref]
             record = {
                 "file": attachable_file.relative_to(generated).as_posix(),
                 "identifier": identifier,
                 "texture_refs": texture_refs,
                 "geometry_refs": geometry_refs,
+                "render_controller_refs": controller_refs,
+                "render_controller_data": controller_data,
+                "scripts": description.get("scripts", {}),
+                "materials": description.get("materials", {}),
             }
             attachable_matches[identifier].append(record)
             asset_files.add(attachable_file)
@@ -556,7 +598,11 @@ def build_wearable_source_audit(import_root: Path, output_dir: Path, coverage: d
         "attachable_file_count": sum(len(v) for v in attachable_matches.values()),
         "geometry_file_count": len(geometry_assets),
         "texture_file_count": len(texture_assets),
+        "render_controller_file_count": len(render_controller_files),
+        "render_controller_count": len(render_controller_matches),
+        "render_controller_ids": sorted(render_controller_matches),
         "unresolved_texture_refs": sorted(unresolved_textures),
+        "unresolved_render_controller_refs": sorted(unresolved_render_controllers),
         "asset_archive": "wearable-source-assets.zip",
     }
     (output_dir / "wearable-source-index.json").write_text(
@@ -574,6 +620,9 @@ def build_wearable_source_audit(import_root: Path, output_dir: Path, coverage: d
         "attachable_file_count": index["attachable_file_count"],
         "geometry_file_count": index["geometry_file_count"],
         "texture_file_count": index["texture_file_count"],
+        "render_controller_file_count": index["render_controller_file_count"],
+        "render_controller_count": index["render_controller_count"],
+        "unresolved_render_controller_refs": index["unresolved_render_controller_refs"],
         "source_files_exported": len(item_sources) - sum(value is None for value in item_sources.values()),
         "asset_archive": archive_path.name,
         "index": "wearable-source-index.json",
