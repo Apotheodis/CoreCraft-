@@ -178,6 +178,16 @@ public final class SelfTest {
 
     private static void soldierChecks() {
         List<String> none = List.of();
+        check(SoldierRules.javaItemIdForBedrockItem("cc:deer_antler_helmet").equals("corecraft:deer_antler_helmet"),
+            "soldier equip: Core Craft Bedrock item namespace maps to Java registry namespace");
+        check(SoldierRules.javaItemIdForBedrockItem("minecraft:iron_sword").equals("minecraft:iron_sword"),
+            "soldier equip: vanilla item namespace remains unchanged");
+        check(SoldierRules.equipmentRoleForWeapon(null).equals("no_weapon"), "soldier equip: empty hand starts in no_weapon group");
+        check(SoldierRules.equipmentRoleForWeapon("minecraft:bow").equals("archer"), "soldier equip: bow selects archer shareables");
+        check(SoldierRules.equipmentRoleForWeapon("cc:slingshot").equals("archer"), "soldier equip: Core Craft slingshot selects archer shareables");
+        check(SoldierRules.equipmentRoleForWeapon("minecraft:iron_spear").equals("swordsman_spear"), "soldier equip: spear selects spear-specific branch");
+        check(SoldierRules.equipmentRoleForWeapon("minecraft:iron_sword").equals("swordsman"), "soldier equip: sword selects swordsman shareables");
+        check(SoldierRules.equipmentRoleForWeapon("minecraft:iron_pickaxe").equals("no_weapon"), "soldier equip: unlisted tool cannot authorize equipment group changes");
         check(SoldierRules.isRangedWeaponId("minecraft:bow"), "soldier: vanilla bow selects ranged combat");
         check(SoldierRules.isRangedWeaponId("cc:slingshot"), "soldier: Core Craft slingshot selects ranged combat");
         check(SoldierRules.isRangedWeaponId("cc:end_stone_slingshot_unusable"), "soldier: end-stone slingshot variant selects ranged combat");

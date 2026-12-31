@@ -80,6 +80,7 @@ public final class SoldierRecruitment {
         ItemStack weapon = held.copy();
         weapon.setCount(1);
         soldier.setItemSlot(EquipmentSlot.MAINHAND, weapon);
+        soldier.setBedrockEquipmentRole(weapon);
         soldier.setDropChance(EquipmentSlot.MAINHAND, 0.085F);
         soldier.setHome(villager.blockPosition());
         soldier.setPersistenceRequired();
