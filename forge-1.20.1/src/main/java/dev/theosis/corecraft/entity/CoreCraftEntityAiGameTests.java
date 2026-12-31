@@ -515,7 +515,7 @@ public final class CoreCraftEntityAiGameTests {
 
 
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 300)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft_owl_move_to_block", timeoutTicks = 300)
     public static void moveToBlockTriggersOwlTreeArrivalEvent(GameTestHelper helper) {
         ResourceLocation owlId = ResourceLocation.tryParse("corecraft:owl");
         CoreCraftEntity owl = (CoreCraftEntity) helper.spawn(
