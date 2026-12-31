@@ -1,6 +1,7 @@
 package dev.theosis.corecraft.registry;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -21,7 +22,7 @@ public final class CoreCraftWearableBlockArmorItem extends ArmorItem {
     private final Block block;
 
     public CoreCraftWearableBlockArmorItem(
-        ArmorMaterial material, Type type, Item.Properties properties, Block block
+        Holder<ArmorMaterial> material, Type type, Item.Properties properties, Block block
     ) {
         super(material, type, properties);
         if (block == null) throw new IllegalArgumentException("Wearable block item requires its source block");
