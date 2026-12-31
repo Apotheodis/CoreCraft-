@@ -25,6 +25,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -59,18 +60,22 @@ public class BlockRegistry {
 
     static {
         ContentCatalog catalog = ContentCatalog.bundled();
+        Set<String> wearableArmorBlockItems = new HashSet<>();
+        for (ContentCatalog.Entry item : catalog.items()) {
+            if (item.blockItem() && item.isArmorWearable()) wearableArmorBlockItems.add(item.id());
+        }
         for (ContentCatalog.Entry entry : catalog.blocks()) {
             if (HAND_BLOCKS.contains(entry.id())) {
                 continue;
             }
             DeferredHolder<Block, Block> block = BLOCKS.register(entry.id(), () -> new Block(blockProperties(entry)));
-            if (!HAND_ITEMS.contains(entry.id())) {
+            if (!HAND_ITEMS.contains(entry.id()) && !wearableArmorBlockItems.contains(entry.id())) {
                 ITEMS.register(entry.id(), () -> new BlockItem(block.get(), new Item.Properties()));
             }
             importedBlocks++;
         }
         for (ContentCatalog.Entry entry : catalog.items()) {
-            if (entry.blockItem() || HAND_ITEMS.contains(entry.id())) {
+            if ((entry.blockItem() && !entry.isArmorWearable()) || HAND_ITEMS.contains(entry.id())) {
                 continue;
             }
             ArmorItem.Type armorType = armorType(entry);
@@ -78,7 +83,13 @@ public class BlockRegistry {
                 DeferredHolder<ArmorMaterial, ArmorMaterial> material = ARMOR_MATERIALS.register(
                     entry.id(), () -> createArmorMaterial(entry, armorType));
                 ARMOR_MATERIALS_BY_ID.put(entry.id(), material);
-                ITEMS.register(entry.id(), () -> new ArmorItem(material, armorType, itemProperties(entry)));
+                if (entry.blockItem()) {
+                    ITEMS.register(entry.id(), () -> new CoreCraftWearableBlockArmorItem(
+                        material, armorType, itemProperties(entry),
+                        BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("corecraft", entry.id()))));
+                } else {
+                    ITEMS.register(entry.id(), () -> new ArmorItem(material, armorType, itemProperties(entry)));
+                }
                 importedArmorItems++;
             } else if (entry.id().endsWith("_boat")) {
                 ITEMS.register(entry.id(), () -> createBoatItem(entry));
