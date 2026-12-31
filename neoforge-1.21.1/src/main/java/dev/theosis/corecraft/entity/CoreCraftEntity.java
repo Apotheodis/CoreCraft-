@@ -1636,6 +1636,8 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private final String onStayCompletedEvent;
         private net.minecraft.core.BlockPos targetBlock;
         private Vec3 destination;
+        /** Reachability-checked path retained from canUse() and consumed by start(). */
+        private net.minecraft.world.level.pathfinder.Path destinationPath;
         private int scanCooldown;
         private int stayRemaining;
         private int travelTicks;
@@ -1694,7 +1696,11 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 selected.getX() + 0.5D + this.offsetX,
                 selected.getY() + 1.0D + this.offsetY,
                 selected.getZ() + 0.5D + this.offsetZ);
-            return true;
+            // A non-null path may still be partial. Reject unreachable destinations
+            // here so the goal never treats the end of a truncated path as arrival.
+            this.destinationPath = this.mob.getNavigation().createPath(
+                net.minecraft.core.BlockPos.containing(this.destination), 0);
+            return this.destinationPath != null && this.destinationPath.canReach();
         }
 
         private net.minecraft.core.BlockPos findRandomTargetBlock(net.minecraft.core.BlockPos origin) {
@@ -1779,9 +1785,9 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
         @Override
         public void start() {
-            this.started = this.destination != null
-                && this.mob.getNavigation().moveTo(
-                    this.destination.x, this.destination.y, this.destination.z, this.speedMultiplier);
+            this.started = this.destination != null && this.destinationPath != null
+                && this.mob.getNavigation().moveTo(this.destinationPath, this.speedMultiplier);
+            this.destinationPath = null;
             this.travelTicks = 0;
             this.stayRemaining = this.stayDuration;
             this.reached = false;
@@ -1835,6 +1841,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             this.mob.getNavigation().stop();
             this.targetBlock = null;
             this.destination = null;
+            this.destinationPath = null;
             this.started = false;
             this.reached = false;
         }
