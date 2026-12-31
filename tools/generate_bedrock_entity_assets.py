@@ -534,6 +534,8 @@ def export_wearable_assets(
             required_bones = ["leftLeg", "rightLeg"]
         elif item["wearable_slot"] == "slot.armor.feet":
             required_bones = ["leftLeg", "rightLeg"]
+        elif item["wearable_slot"] == "slot.weapon.offhand":
+            required_bones = ["body"]
         else:
             required_bones = []
         record["required_armor_bones"] = required_bones
@@ -557,6 +559,11 @@ def export_wearable_assets(
             item["wearable_slot"].startswith("slot.armor.")
             and record["runtime_model_supported"]
             and bool(required_bones)
+            and not record["missing_armor_bones"]
+        )
+        record["runtime_backpack_supported"] = (
+            item["wearable_slot"] == "slot.weapon.offhand"
+            and record["runtime_model_supported"]
             and not record["missing_armor_bones"]
         )
 
@@ -645,6 +652,7 @@ def export_wearable_assets(
         "runtime_model_entries": sum(bool(item["runtime_model_supported"]) for item in records),
         "runtime_armor_entries": sum(bool(item["runtime_armor_supported"]) for item in records),
         "runtime_armor_overlay_entries": sum(bool(item["runtime_armor_overlay_supported"]) for item in records),
+        "runtime_backpack_entries": sum(bool(item["runtime_backpack_supported"]) for item in records),
         "vanilla_armor_texture_entries": sum(bool(item["vanilla_armor_texture"]) for item in records),
         "missing_attachables": missing_attachables,
         "missing_geometry_variants": missing_geometry,
