@@ -683,7 +683,7 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn("getEffectiveBedrockShareables()", source)
             self.assertIn("getBedrockInventoryPickupLimit(stack)", source)
             self.assertIn("stored_in_inventory", source)
-            self.assertIn("LivingEntity.getEquipmentSlotForItem(offered)", source)
+            self.assertIn("this.getEquipmentSlotForItem(offered)", source)
             self.assertIn("this.canReplaceCurrentItem(offered, current)", source)
             self.assertIn("this.setItemSlot(slot, offered.copy())", source)
             self.assertIn("pickupComponentGroupActivatesEquipmentCollection", tests)
