@@ -523,10 +523,19 @@ def build_wearable_source_audit(import_root: Path, output_dir: Path, coverage: d
                 for model_file in model_files:
                     try:
                         model_data = read_json(model_file)
-                        encoded = json.dumps(model_data, ensure_ascii=False)
                     except Exception:
                         continue
-                    if any(reference in encoded for reference in geometry_refs):
+                    geometries = model_data.get("minecraft:geometry", [])
+                    if not isinstance(geometries, list):
+                        continue
+                    model_geometry_ids = {
+                        geometry.get("description", {}).get("identifier")
+                        for geometry in geometries
+                        if isinstance(geometry, dict)
+                        and isinstance(geometry.get("description"), dict)
+                        and isinstance(geometry.get("description", {}).get("identifier"), str)
+                    }
+                    if model_geometry_ids.intersection(geometry_refs):
                         geometry_assets.add(model_file)
                         asset_files.add(model_file)
 
