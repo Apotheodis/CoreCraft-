@@ -96,6 +96,10 @@ repositories {
     }
 }
 
+repositories {
+    maven { url = "https://maven.coolerpromc.com/releases/" }
+}
+
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     // Published AzureLib / Fancy Tab Sections jars are production (SRG) artifacts.
@@ -107,6 +111,11 @@ dependencies {
     implementation fg.deobf("maven.modrinth:5sy6g3kz:rnhiaw3t")
     runtimeOnly fg.deobf(files("libs/player-animation-lib-forge-1.0.2-rc1+1.20.jar"))
     runtimeOnly fg.deobf(files("libs/cloth-config-11.1.165-forge.jar"))
+    // MCTest Forge 1.20.1 is not yet listed in the upstream release table. Enable after publication with -PmctestForgeVersion=<version>.
+    def mctestForgeVersion = providers.gradleProperty("mctestForgeVersion").orNull
+    if (mctestForgeVersion) {
+        runtimeOnly(fg.deobf("com.coolerpromc.mctest:mctest-forge-1.20.1:${mctestForgeVersion}")) { transitive = false }
+    }
 }
 
 tasks.named('processResources', ProcessResources).configure {
