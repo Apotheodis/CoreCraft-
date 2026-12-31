@@ -401,7 +401,7 @@ public final class CoreCraftEntityAiGameTests {
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 helper.getLevel().setBlock(canopy.offset(dx, 0, dz),
-                    net.minecraft.world.level.block.Blocks.OAK_STAIRS.defaultBlockState(), 3);
+                    net.minecraft.world.level.block.Blocks.OAK_LEAVES.defaultBlockState(), 3);
             }
         }
 
