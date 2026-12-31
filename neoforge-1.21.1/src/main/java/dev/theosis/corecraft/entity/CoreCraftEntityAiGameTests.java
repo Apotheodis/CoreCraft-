@@ -437,4 +437,80 @@ public final class CoreCraftEntityAiGameTests {
     }
 
 
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
+    public static void shareItemsTransfersOnlyTheConfiguredSurplus(GameTestHelper helper) {
+        ResourceLocation villagerId = ResourceLocation.tryParse("corecraft:advanced_plains_villager");
+        AdvancedVillager donor = (AdvancedVillager) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(villagerId), new Vec3(1.5D, 1.0D, 1.5D));
+        AdvancedVillager recipient = (AdvancedVillager) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(villagerId), new Vec3(3.0D, 1.0D, 1.5D));
+        recipient.setNoAi(true);
+
+        helper.assertTrue(donor.addBedrockComponentGroup("behavior_peasant"),
+            "donor activates its source villager shareables");
+        helper.assertTrue(recipient.addBedrockComponentGroup("behavior_peasant"),
+            "recipient activates its source villager shareables");
+        donor.getInventory().setItem(0, new ItemStack(Items.BREAD, 10));
+        helper.assertTrue(donor.hasBedrockShareItemsGoal(),
+            "the source share_items behavior registers on AdvancedVillager");
+
+        helper.runAfterDelay(20, () -> {
+            int donorBread = donor.getInventory().getItem(0).getCount();
+            int recipientBread = recipient.getInventory().getItem(0).getCount();
+            helper.assertTrue(donorBread == 7 && recipientBread == 3,
+                "sharing preserves the source surplus of 6 and recipient want amount of 3 (donor="
+                    + donorBread + ", recipient=" + recipientBread + ")");
+            helper.assertTrue(donorBread + recipientBread == 10,
+                "sharing transfers items without duplication or loss");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
+    public static void shareItemsRejectsTargetsOutsideTheSourceFamily(GameTestHelper helper) {
+        ResourceLocation villagerId = ResourceLocation.tryParse("corecraft:advanced_plains_villager");
+        AdvancedVillager donor = (AdvancedVillager) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(villagerId), new Vec3(1.5D, 1.0D, 1.5D));
+        CoreCraftEntity nonVillager = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.tryParse("corecraft:seagull")),
+            new Vec3(3.0D, 1.0D, 1.5D));
+        nonVillager.setNoAi(true);
+        helper.assertTrue(donor.addBedrockComponentGroup("behavior_peasant"),
+            "donor activates source shareables");
+        donor.getInventory().setItem(0, new ItemStack(Items.BREAD, 10));
+
+        helper.runAfterDelay(30, () -> {
+            helper.assertTrue(donor.getInventory().getItem(0).getCount() == 10,
+                "the source villager-family filter prevents sharing with a seagull");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
+    public static void shareItemsDoesNotDropPickupOnlyShareables(GameTestHelper helper) {
+        ResourceLocation villagerId = ResourceLocation.tryParse("corecraft:advanced_plains_villager");
+        AdvancedVillager donor = (AdvancedVillager) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(villagerId), new Vec3(1.5D, 1.0D, 1.5D));
+        AdvancedVillager recipient = (AdvancedVillager) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(villagerId), new Vec3(3.0D, 1.0D, 1.5D));
+        recipient.setNoAi(true);
+        helper.assertTrue(donor.addBedrockComponentGroup("work_schedule_farmer"),
+            "farmer donor activates its source work-schedule shareables");
+        helper.assertTrue(recipient.addBedrockComponentGroup("work_schedule_farmer"),
+            "farmer recipient activates its source work-schedule shareables");
+        donor.getInventory().setItem(0, new ItemStack(Items.WHEAT_SEEDS, 64));
+
+        helper.runAfterDelay(30, () -> {
+            helper.assertTrue(donor.getInventory().getItem(0).getCount() == 64
+                    && recipient.getInventory().getItem(0).isEmpty(),
+                "pickup_only seed shareables remain with the donor");
+            helper.succeed();
+        });
+    }
+
+
 }
