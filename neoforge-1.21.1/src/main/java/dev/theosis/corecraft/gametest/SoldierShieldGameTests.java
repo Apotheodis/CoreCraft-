@@ -40,6 +40,8 @@ public final class SoldierShieldGameTests {
     public static void bedrockEquipUsesActiveShareablesAndSourcePriority(GameTestHelper helper) {
         var soldier = helper.spawn(EntityRegistry.ADVANCED_ARCTIC_SOLDIER.get(), new Vec3(1.5D, 1.0D, 1.5D));
         soldier.setNoAi(true);
+        // Freeze this isolated equipment test in place; it does not exercise gravity or navigation.
+        soldier.setNoGravity(true);
 
         ItemEntity pickaxeDrop = spawnEquipmentDrop(helper, 2.5D, Items.IRON_PICKAXE);
         ItemEntity swordDrop = spawnEquipmentDrop(helper, 3.0D, Items.IRON_SWORD);
@@ -109,6 +111,8 @@ public final class SoldierShieldGameTests {
         Vec3 position = helper.absoluteVec(new Vec3(x, 1.0D, 1.5D));
         ItemEntity drop = new ItemEntity(helper.getLevel(), position.x, position.y, position.z, stack);
         drop.setNoPickUpDelay();
+        drop.setNoGravity(true);
+        drop.setDeltaMovement(Vec3.ZERO);
         helper.getLevel().addFreshEntity(drop);
         return drop;
     }
