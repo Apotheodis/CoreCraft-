@@ -6,8 +6,8 @@ MCTest is a dev-only Minecraft client test harness. It exposes real player input
 
 From the repository root, use a connected MCP client that supports the repository's `.mcp.json`:
 
-- Forge 1.20.1: `./gradlew :forge-1.20.1:runClient`
-- NeoForge 1.21.1: `./gradlew :neoforge-1.21.1:runClient`
+- NeoForge 1.21.1: `./gradlew :neoforge-1.21.1:runClient` (MCTest `1.21.1.1` is published).
+- Forge 1.20.1: `./gradlew :forge-1.20.1:runClient` remains available, but the upstream MCTest release table does not currently list a Forge 1.20.1 artifact. When it is published, enable it with `-PmctestForgeVersion=<published-version>`; until then the Forge build does not resolve an unavailable artifact.
 
 The MCTest MCP server requires Node.js 22 or newer and starts with `npx -y mctest-mcp`. The server connects to the client on loopback port `25599`.
 
