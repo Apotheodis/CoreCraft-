@@ -508,6 +508,21 @@ public final class SelfTest {
             "wearable render manifest: 14 geo armor, 2 composite antler overlays, 1 vanilla chest fallback, 17 backpacks"
                 + " (geo=" + customArmorModels + ", overlays=" + armorDetailOverlays
                 + ", vanilla=" + vanillaArmorFallbacks + ", backpacks=" + backpackModels + ")");
+        int betterCombatProfiles = 0;
+        boolean betterCombatResourcesPresent = true;
+        for (ContentCatalog.Entry entry : c.items()) {
+            if (!WeaponRules.isWeapon(entry)) continue;
+            betterCombatProfiles++;
+            try (java.io.InputStream resource = SelfTest.class.getResourceAsStream(
+                    "/data/corecraft/weapon_attributes/" + entry.id() + ".json")) {
+                betterCombatResourcesPresent &= resource != null;
+            } catch (java.io.IOException exception) {
+                betterCombatResourcesPresent = false;
+            }
+        }
+        check(betterCombatResourcesPresent && betterCombatProfiles > 0
+                && SelfTest.class.getResource("/assets/corecraft/bedrock/bettercombat-weapons.json") != null,
+            "optional Better Combat profiles: " + betterCombatProfiles + " source weapons have packaged attributes");
         check(!dupItems, "zero duplicate imported item ids");
         check(!badBlocks && !badItems, "all imported ids use valid ResourceLocation characters");
         boolean overlap = false;
