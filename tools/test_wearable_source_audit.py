@@ -94,6 +94,7 @@ class WearableSourceAuditTests(unittest.TestCase):
             self.assertIn("bedrock/behavior_packs/0/items/iron_cap.json", names)
             self.assertIn("bedrock/resource_packs/0/attachables/iron_cap.json", names)
             self.assertIn("bedrock/resource_packs/0/models/armor/iron_cap.geo.json", names)
+            self.assertNotIn("bedrock/resource_packs/0/models/armor/iron_cap_crate.geo.json", names)
             self.assertIn("bedrock/resource_packs/0/textures/armor/iron_cap.png", names)
             self.assertNotIn("bedrock/resource_packs/0/attachables/unrelated.json", names)
 
