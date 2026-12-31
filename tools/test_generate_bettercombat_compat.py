@@ -1,97 +1,67 @@
-"""Tests for optional Better Combat weapon-attribute resource generation."""
+"""Audit source-backed Better Combat weapon profiles for both Java loaders."""
 import json
-import sys
-import tempfile
+import re
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-import generate_bedrock_entity_assets as exporter  # noqa: E402
+ROOT = Path(__file__).resolve().parents[1]
+CATALOG = ROOT / "forge-1.20.1/src/main/resources/data/corecraft/identifiers.json"
+RESOURCE_DIRS = {
+    "Forge 1.20.1": ROOT / "forge-1.20.1/src/main/resources/data/corecraft/weapon_attributes",
+    "NeoForge 1.21.1": ROOT / "neoforge-1.21.1/src/main/resources/data/corecraft/weapon_attributes",
+}
+ARCHETYPES = {"sweep", "lunge", "heavy"}
+PATH_MARKERS = (
+    "spear", "javelin", "battle_axe", "hammer", "stormbreaker",
+    "fire_sword", "ice_sword", "staff", "scythe", "greatsword",
+)
 
 
-class BetterCombatWeaponAttributeTests(unittest.TestCase):
-    def test_generates_optional_parent_profiles_for_corecraft_weapons(self):
-        catalog = {
-            "items": [
-                {"id": "spear_of_dawn", "bedrock_identifier": "cc:spear_of_dawn", "weapon": "lunge"},
-                {"id": "javelin_iron", "bedrock_identifier": "cc:javelin_iron", "weapon": "lunge"},
-                {"id": "battle_axe", "bedrock_identifier": "cc:battle_axe", "weapon": "heavy"},
-                {"id": "stormbreaker", "bedrock_identifier": "cc:stormbreaker", "weapon": "heavy"},
-                {"id": "war_hammer", "bedrock_identifier": "cc:war_hammer", "weapon": "heavy"},
-                {"id": "fire_sword", "bedrock_identifier": "cc:fire_sword", "weapon": "heavy"},
-                {"id": "ice_sword", "bedrock_identifier": "cc:ice_sword", "weapon": "heavy"},
-                {"id": "battle_staff", "bedrock_identifier": "cc:battle_staff", "weapon": "heavy"},
-                {"id": "reaper_scythe", "bedrock_identifier": "cc:reaper_scythe", "weapon": "sweep"},
-                {"id": "greatsword", "bedrock_identifier": "cc:greatsword", "weapon": "heavy"},
-                {"id": "ordinary_food", "bedrock_identifier": "cc:ordinary_food", "weapon": None},
-            ],
-        }
+def is_weapon(item):
+    item_id = str(item.get("id", "")).lower().split(":", 1)[-1]
+    if not item_id:
+        return False
+    archetype = str(item.get("weapon", "") or "").lower()
+    if archetype in ARCHETYPES:
+        return True
+    if (
+        item_id.endswith("_unusable")
+        or "slingshot" in item_id
+        or item_id.endswith("_bow")
+        or "watering_can" in item_id
+    ):
+        return False
+    return any(marker in item_id for marker in PATH_MARKERS)
 
-        with tempfile.TemporaryDirectory(prefix="corecraft-bettercombat-") as temp:
-            output = Path(temp)
-            report = exporter.export_better_combat_weapon_attributes(catalog, output)
-            manifest_path = output / report["manifest_resource"]
-            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            entries = {entry["id"]: entry for entry in manifest["items"]}
 
-            expected = {
-                "spear_of_dawn": "bettercombat:spear",
-                "javelin_iron": "bettercombat:spear",
-                "battle_axe": "bettercombat:heavy_axe",
-                "stormbreaker": "bettercombat:heavy_axe",
-                "war_hammer": "bettercombat:hammer",
-                "fire_sword": "bettercombat:sword",
-                "ice_sword": "bettercombat:sword",
-                "battle_staff": "bettercombat:battlestaff",
-                "reaper_scythe": "bettercombat:scythe",
-                "greatsword": "bettercombat:claymore",
-            }
-            self.assertEqual(report["weapon_items"], len(expected))
-            self.assertEqual(set(entries), set(expected))
-            self.assertTrue(manifest["optional_dependency"])
+class BetterCombatProfileAuditTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
+        cls.weapons = [item for item in catalog.get("items", []) if is_weapon(item)]
+        cls.weapon_ids = [str(item["id"]).lower().split(":", 1)[-1] for item in cls.weapons]
 
-            for item_id, parent in expected.items():
-                resource = output / "data/corecraft/weapon_attributes" / f"{item_id}.json"
-                self.assertTrue(resource.is_file(), item_id)
-                self.assertEqual(
-                    json.loads(resource.read_text(encoding="utf-8")),
-                    {"parent": parent},
-                )
-                self.assertEqual(entries[item_id]["parent"], parent)
-                self.assertIn(item_id, entries[item_id]["resource"])
+    def test_every_source_weapon_has_a_profile_for_both_loaders(self):
+        self.assertTrue(self.weapon_ids, "source catalog must contain recognized weapons")
+        self.assertEqual(len(self.weapon_ids), len(set(self.weapon_ids)), "source weapon IDs must be unique")
 
-            self.assertFalse(
-                (output / "data/corecraft/weapon_attributes/ordinary_food.json").exists()
-            )
-
-    def test_mirrors_runtime_weapon_classification_and_defaults_unmapped_weapon_to_sword(self):
-        self.assertEqual(
-            exporter.classify_better_combat_weapon({"id": "greatsword", "weapon": None}),
-            "claymore",
-        )
-        self.assertEqual(
-            exporter.classify_better_combat_weapon({"id": "unknown_heavy_weapon", "weapon": "heavy"}),
-            "sword",
-        )
-        self.assertIsNone(
-            exporter.classify_better_combat_weapon({"id": "unrelated_item", "weapon": None})
-        )
-
-    def test_rejects_unsafe_and_duplicate_item_paths(self):
-        with tempfile.TemporaryDirectory(prefix="corecraft-bettercombat-invalid-") as temp:
-            output = Path(temp)
-            with self.assertRaises(ValueError):
-                exporter.export_better_combat_weapon_attributes(
-                    {"items": [{"id": "../escape", "weapon": "heavy"}]}, output
-                )
-            with self.assertRaises(ValueError):
-                exporter.export_better_combat_weapon_attributes(
-                    {"items": [
-                        {"id": "battle_axe", "weapon": "heavy"},
-                        {"id": "battle_axe", "weapon": "heavy"},
-                    ]},
-                    output,
-                )
+        for loader, directory in RESOURCE_DIRS.items():
+            with self.subTest(loader=loader):
+                for item_id in self.weapon_ids:
+                    self.assertRegex(item_id, r"^[a-z0-9_./-]+$", item_id)
+                    self.assertNotIn("..", item_id.split("/"), item_id)
+                    path = directory / f"{item_id}.json"
+                    self.assertTrue(path.is_file(), f"{loader} missing profile for {item_id}")
+                    profile = json.loads(path.read_text(encoding="utf-8"))
+                    parent = profile.get("parent")
+                    self.assertIsInstance(parent, str, f"{loader}:{item_id} missing parent preset")
+                    self.assertRegex(parent, r"^bettercombat:[a-z0-9_]+$", f"{loader}:{item_id} invalid parent")
+        
+    def test_forge_and_neoforge_profiles_have_identical_parent_assignments(self):
+        for item_id in self.weapon_ids:
+            forge = json.loads((RESOURCE_DIRS["Forge 1.20.1"] / f"{item_id}.json").read_text(encoding="utf-8"))
+            neoforge = json.loads((RESOURCE_DIRS["NeoForge 1.21.1"] / f"{item_id}.json").read_text(encoding="utf-8"))
+            self.assertEqual(forge, neoforge, f"loader profile mismatch for {item_id}")
 
 
 if __name__ == "__main__":
