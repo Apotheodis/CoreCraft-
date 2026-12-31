@@ -277,7 +277,7 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject,
         int recipientCount = recipient.countBedrockInventoryItems(stack);
         int available = Math.max(0, donorCount - surplus);
         int needed = Math.max(0, want - recipientCount);
-        int capacity = getBedrockInventoryCapacityFor(stack);
+        int capacity = recipient.getBedrockInventoryCapacityFor(stack);
         return Math.min(stack.getCount(), Math.min(available, Math.min(needed, capacity)));
     }
 
