@@ -21,6 +21,7 @@ class WearableSourceAuditTests(unittest.TestCase):
             attachable = generated / "bedrock" / "resource_packs" / "0" / "attachables" / "iron_cap.json"
             unrelated = generated / "bedrock" / "resource_packs" / "0" / "attachables" / "unrelated.json"
             model = generated / "bedrock" / "resource_packs" / "0" / "models" / "armor" / "iron_cap.geo.json"
+            prefix_model = generated / "bedrock" / "resource_packs" / "0" / "models" / "armor" / "iron_cap_crate.geo.json"
             texture = generated / "bedrock" / "resource_packs" / "0" / "textures" / "armor" / "iron_cap.png"
 
             def write(path: Path, value):
@@ -54,6 +55,11 @@ class WearableSourceAuditTests(unittest.TestCase):
             write(model, {
                 "minecraft:geometry": [
                     {"description": {"identifier": "geometry.iron_cap"}, "bones": []},
+                ],
+            })
+            write(prefix_model, {
+                "minecraft:geometry": [
+                    {"description": {"identifier": "geometry.iron_cap_crate"}, "bones": []},
                 ],
             })
             texture.parent.mkdir(parents=True, exist_ok=True)
