@@ -1650,6 +1650,12 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private int scanCooldown;
         private int stayRemaining;
         private int travelTicks;
+        private int goalTickCalls;
+        private int targetChecks;
+        private double lastTargetDistanceSqr = Double.NaN;
+        private boolean lastNavigationDone;
+        private boolean lastWithinGoalRadius;
+        private boolean lastAtTarget;
         private boolean started;
         private boolean reached;
         private boolean completed;
@@ -1817,19 +1823,33 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 + ", navigationPathEnd=" + pathEnd
                 + ", reached=" + this.reached
                 + ", stayRemaining=" + this.stayRemaining
-                + ", travelTicks=" + this.travelTicks;
+                + ", travelTicks=" + this.travelTicks
+                + ", goalTickCalls=" + this.goalTickCalls
+                + ", targetChecks=" + this.targetChecks
+                + ", lastTargetDistanceSqr=" + this.lastTargetDistanceSqr
+                + ", lastNavigationDone=" + this.lastNavigationDone
+                + ", lastWithinGoalRadius=" + this.lastWithinGoalRadius
+                + ", lastAtTarget=" + this.lastAtTarget;
         }
 
         private boolean isAtTarget() {
-            if (this.destination == null) return false;
+            this.targetChecks++;
+            if (this.destination == null) {
+                this.lastTargetDistanceSqr = Double.NaN;
+                this.lastNavigationDone = this.mob.getNavigation().isDone();
+                this.lastWithinGoalRadius = false;
+                this.lastAtTarget = false;
+                return false;
+            }
             double distanceSqr = this.mob.distanceToSqr(this.destination);
-            if (distanceSqr <= this.goalRadiusSqr) return true;
-
-            // Minecraft pathfinding targets block nodes and can report a path done
-            // with the entity up to 2 blocks from a fractional Bedrock target position.
-            // Keep this bounded approximation exclusive to completed paths; while a
-            // path is active, honor the configured Bedrock goal_radius above.
-            return this.mob.getNavigation().isDone() && distanceSqr <= 5.0625D;
+            boolean navigationDone = this.mob.getNavigation().isDone();
+            boolean withinGoalRadius = distanceSqr <= this.goalRadiusSqr;
+            boolean completedPathFallback = navigationDone && distanceSqr <= 5.0625D;
+            this.lastTargetDistanceSqr = distanceSqr;
+            this.lastNavigationDone = navigationDone;
+            this.lastWithinGoalRadius = withinGoalRadius;
+            this.lastAtTarget = withinGoalRadius || completedPathFallback;
+            return this.lastAtTarget;
         }
 
         @Override
@@ -1841,6 +1861,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
         @Override
         public void tick() {
+            this.goalTickCalls++;
             this.travelTicks++;
             if (!this.isAtTarget()) return;
 
