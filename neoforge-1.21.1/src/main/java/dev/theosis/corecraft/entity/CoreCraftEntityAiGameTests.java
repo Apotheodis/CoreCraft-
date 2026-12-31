@@ -210,6 +210,7 @@ public final class CoreCraftEntityAiGameTests {
             droppedPosition.z, new ItemStack(Items.IRON_SWORD));
         helper.assertTrue(entity.distanceToSqr(dropped) <= 1.01D,
             "dropped item is positioned relative to the test structure and within pickup range");
+        dropped.setNoPickUpDelay();
         helper.getLevel().addFreshEntity(dropped);
         helper.runAfterDelay(30, () -> {
             helper.assertTrue(entity.getInventory().getItem(0).is(Items.PAPER),
@@ -226,6 +227,14 @@ public final class CoreCraftEntityAiGameTests {
         ResourceLocation seagullId = ResourceLocation.tryParse("corecraft:seagull");
         CoreCraftEntity seagull = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(seagullId), new Vec3(28.5D, 1.0D, 28.5D));
+
+        net.minecraft.core.BlockPos pickupFloor = seagull.blockPosition();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                helper.getLevel().setBlock(pickupFloor.offset(dx, -1, dz),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+            }
+        }
 
         helper.assertTrue(seagull.getInventory().getContainerSize() == 1,
             "root minecraft:inventory creates the source-declared one-slot private inventory");
@@ -274,6 +283,14 @@ public final class CoreCraftEntityAiGameTests {
         ResourceLocation cassowaryId = ResourceLocation.tryParse("corecraft:cassowary");
         CoreCraftEntity cassowary = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(cassowaryId), new Vec3(24.5D, 1.0D, 28.5D));
+
+        net.minecraft.core.BlockPos followFloor = cassowary.blockPosition();
+        for (int dx = -2; dx <= 14; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                helper.getLevel().setBlock(followFloor.offset(dx, -1, dz),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+            }
+        }
         // Loader FakePlayer supplies a safe synthetic network handler for item/stat updates,
         // while avoiding PlayerList login hooks that try to sync AzureLib client configuration.
         ServerPlayer owner = FakePlayerFactory.get(helper.getLevel(),
