@@ -49,6 +49,11 @@ public final class WeaponRules {
         return null;
     }
 
+    /** Returns whether a catalog item is recognized by the Core Craft weapon rules. */
+    public static boolean isWeapon(dev.theosis.corecraft.data.ContentCatalog.Entry entry) {
+        return entry != null && (archetype(entry.weapon()) != null || classify(entry.id()) != null);
+    }
+
     /** Ticks the item was held, from vanilla use-duration accounting. */
     public static int heldTicks(int useDuration, int remainingUseTicks) {
         return Math.max(0, useDuration - remainingUseTicks);
