@@ -634,4 +634,41 @@ public final class CoreCraftEntityAiGameTests {
         helper.succeed();
     }
 
+
+@PrefixGameTestTemplate(false)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft_go_home", timeoutTicks = 180)
+    public static void goHomeReturnsToSpawnAndDispatchesSourceEvent(GameTestHelper helper) {
+        ResourceLocation cassowaryId = ResourceLocation.tryParse("corecraft:cassowary");
+        CoreCraftEntity cassowary = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(cassowaryId), new Vec3(28.5D, 1.0D, 28.5D));
+        net.minecraft.core.BlockPos expectedHome = cassowary.blockPosition();
+        net.minecraft.core.BlockPos floorOrigin = cassowary.blockPosition();
+        for (int dx = -1; dx <= 14; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                helper.getLevel().setBlock(floorOrigin.offset(dx, -1, dz),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+            }
+        }
+        helper.assertTrue(cassowary.hasBedrockComponent("minecraft:home"),
+            "cassowary exposes its source home component");
+        helper.runAfterDelay(3, () -> {
+            Vec3 away = helper.absoluteVec(new Vec3(40.5D, 1.0D, 28.5D));
+            cassowary.moveTo(away.x, away.y, away.z, 0.0F, 0.0F);
+            helper.assertTrue(cassowary.addBedrockComponentGroup("cc:pregnant"),
+                "pregnancy activates the source go_home behavior");
+            helper.assertTrue(cassowary.hasBedrockGoal(CoreCraftEntity.BedrockGoHomeGoal.class),
+                "source go_home registers when its component group is active");
+            helper.runAfterDelay(100, () -> {
+                helper.assertTrue(cassowary.hasBedrockComponentGroup("cc:wants_to_lay_egg"),
+                    "arriving home dispatches cc:reach_home and enables egg laying");
+                helper.assertTrue(!cassowary.hasBedrockComponentGroup("cc:pregnant"),
+                    "cc:reach_home removes the pregnancy group");
+                helper.assertTrue(cassowary.distanceToSqr(
+                        expectedHome.getX() + 0.5D, expectedHome.getY(), expectedHome.getZ() + 0.5D) <= 16.0D,
+                    "cassowary returns within its source goal_radius of the saved home");
+                helper.succeed();
+            });
+        });
+    }
+
 }
