@@ -41,7 +41,10 @@ class WearableSourceAuditTests(unittest.TestCase):
                         "identifier": "cc:iron_cap",
                         "textures": {"default": "textures/armor/iron_cap"},
                         "geometry": {"default": "geometry.iron_cap"},
-                        "render_controllers": ["controller.render.armor"],
+                        "render_controllers": [
+                            "controller.render.armor",
+                            "!c.is_first_person || c.item_slot == 'main_hand'",
+                        ],
                         "scripts": {"parent_setup": "variable.chest_layer_visible = 0.0;"},
                         "materials": {"default": "armor"},
                     },
@@ -104,6 +107,7 @@ class WearableSourceAuditTests(unittest.TestCase):
             attachable_record = index["items"][0]["attachables"][0]
             self.assertEqual(attachable_record["identifier"], "cc:iron_cap")
             self.assertEqual(attachable_record["render_controller_refs"], ["controller.render.armor"])
+            self.assertEqual(index["unresolved_render_controller_refs"], [])
             self.assertIn("controller.render.armor", attachable_record["render_controller_data"])
             self.assertEqual(attachable_record["scripts"]["parent_setup"], "variable.chest_layer_visible = 0.0;")
             self.assertTrue((output / "wearable-source-index.json").read_bytes().endswith(b"\n"))
