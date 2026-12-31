@@ -12,6 +12,7 @@ import dev.theosis.corecraft.systems.WeaponRules;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraftforge.registries.DeferredRegister;
@@ -43,6 +44,7 @@ public class BlockRegistry {
     public static int importedBlocks;
     public static int importedItems;
     public static int importedWeapons;
+    public static int importedArmorItems;
 
     static {
         ContentCatalog catalog = ContentCatalog.bundled();
@@ -60,7 +62,12 @@ public class BlockRegistry {
             if (entry.blockItem() || HAND_ITEMS.contains(entry.id())) {
                 continue;
             }
-            if (entry.id().endsWith("_boat")) {
+            ArmorItem.Type armorType = armorType(entry);
+            if (armorType != null) {
+                ITEMS.register(entry.id(), () -> new ArmorItem(
+                    new CoreCraftArmorMaterial(entry, armorType), armorType, itemProperties(entry)));
+                importedArmorItems++;
+            } else if (entry.id().endsWith("_boat")) {
                 ITEMS.register(entry.id(), () -> createBoatItem(entry));
             } else if (entry.id().equals("banana")) {
                 ITEMS.register(entry.id(), () -> new ThrowableBananaItem(itemProperties(entry)));
@@ -79,6 +86,17 @@ public class BlockRegistry {
             }
             importedItems++;
         }
+    }
+
+    private static ArmorItem.Type armorType(ContentCatalog.Entry entry) {
+        if (!entry.isArmorWearable()) return null;
+        return switch (entry.wearableSlot()) {
+            case "slot.armor.head" -> ArmorItem.Type.HELMET;
+            case "slot.armor.chest" -> ArmorItem.Type.CHESTPLATE;
+            case "slot.armor.legs" -> ArmorItem.Type.LEGGINGS;
+            case "slot.armor.feet" -> ArmorItem.Type.BOOTS;
+            default -> null;
+        };
     }
 
     private static CoreCraftBoatItem createBoatItem(ContentCatalog.Entry entry) {
@@ -127,7 +145,7 @@ public class BlockRegistry {
 
     public static void logSummary() {
         ContentCatalog c = ContentCatalog.bundled();
-        CoreCraftMod.LOGGER.info("Core Craft content: {} imported blocks (+{} hand-registered), {} imported standalone items ({} secondary-attack weapons), {} cataloged entities, {} of {} Bedrock recipes converted",
-            importedBlocks, HAND_BLOCKS.size(), importedItems, importedWeapons, c.entities(), c.recipesConverted(), c.recipes());
+        CoreCraftMod.LOGGER.info("Core Craft content: {} imported blocks (+{} hand-registered), {} imported standalone items ({} weapons, {} armor wearables), {} cataloged entities, {} of {} Bedrock recipes converted",
+            importedBlocks, HAND_BLOCKS.size(), importedItems, importedWeapons, importedArmorItems, c.entities(), c.recipesConverted(), c.recipes());
     }
 }
