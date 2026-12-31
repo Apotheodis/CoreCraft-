@@ -72,6 +72,18 @@ TAG_ALIASES = {
     "minecraft:sign": "minecraft:signs",
 }
 
+# Bedrock item wearable component slots. Keep the source slot verbatim; the Java
+# runtime decides which slots have a native equivalent rather than guessing here.
+WEARABLE_SLOTS = {
+    "slot.armor.head",
+    "slot.armor.chest",
+    "slot.armor.legs",
+    "slot.armor.feet",
+    "slot.armor.body",
+    "slot.weapon.mainhand",
+    "slot.weapon.offhand",
+}
+
 # Bedrock vanilla texture short names -> Java vanilla texture locations.
 VANILLA_TEXTURE_ALIASES = {
     "calcite": "block/calcite",
@@ -553,14 +565,41 @@ def block_properties(data) -> dict:
     return props
 
 
+def wearable_properties(data) -> dict:
+    """Preserve recognized Bedrock minecraft:wearable fields without inventing slot mappings."""
+    item = data.get("minecraft:item", {})
+    comps = item.get("components", {}) if isinstance(item, dict) else {}
+    comps = comps if isinstance(comps, dict) else {}
+    wearable = comps.get("minecraft:wearable")
+    if not isinstance(wearable, dict):
+        return {}
+    slot = wearable.get("slot")
+    if not isinstance(slot, str) or slot not in WEARABLE_SLOTS:
+        return {}
+    props = {"wearable_slot": slot}
+    protection = wearable.get("protection")
+    if isinstance(protection, int) and not isinstance(protection, bool):
+        props["wearable_protection"] = protection
+    for source_key in ("hides_player_location", "dispensable"):
+        value = wearable.get(source_key)
+        if isinstance(value, bool):
+            props[f"wearable_{source_key}"] = value
+    return props
+
+
 def item_properties(data) -> dict:
     comps = data.get("minecraft:item", {}).get("components", {}) or {}
     props: dict = {}
+    props.update(wearable_properties(data))
     mss = comps.get("minecraft:max_stack_size")
     if isinstance(mss, dict):
         mss = mss.get("value")
     if isinstance(mss, int) and not isinstance(mss, bool):
+        # An explicit max_stack_size always wins; otherwise Bedrock defaults
+        # armor-slot wearables to one, while hand-slot wearables remain stackable.
         props["max_stack_size"] = max(1, min(99, mss))
+    elif props.get("wearable_slot", "").startswith("slot.armor."):
+        props["max_stack_size"] = 1
     dur = comps.get("minecraft:durability")
     if isinstance(dur, dict) and isinstance(dur.get("max_durability"), int):
         props["durability"] = dur["max_durability"]
@@ -1230,6 +1269,28 @@ def _import(bps: list[Path], rps: list[Path], out: Path, install: bool = False) 
         "items": {"found": len(item_entries), "with_texture": items_with_texture,
                   "vanilla_texture": items_vanilla_texture, "weapons": weapons,
                   "block_items": sum(1 for e in item_entries if e["block_item"])},
+        "wearables": {
+            "component_count": sum(
+                1 for info in items.values()
+                if isinstance(info.get("data", {}).get("minecraft:item", {}).get("components", {}), dict)
+                and "minecraft:wearable" in info["data"]["minecraft:item"]["components"]
+            ),
+            "mapped_count": sum(1 for entry in item_entries if "wearable_slot" in entry),
+            "items": [
+                {
+                    "id": entry["id"],
+                    "bedrock_identifier": entry["bedrock_identifier"],
+                    "slot": entry["wearable_slot"],
+                    "protection": entry.get("wearable_protection", 0),
+                    "max_stack_size": entry.get("max_stack_size", 64),
+                    **({"hides_player_location": entry["wearable_hides_player_location"]}
+                       if "wearable_hides_player_location" in entry else {}),
+                    **({"dispensable": entry["wearable_dispensable"]}
+                       if "wearable_dispensable" in entry else {}),
+                }
+                for entry in item_entries if "wearable_slot" in entry
+            ],
+        },
         "entities": {
             "found": len(entity_entries),
             "behavior_definitions": len(entities),
