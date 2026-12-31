@@ -584,9 +584,8 @@ def export_wearable_assets(
                     parent = parent_map.get(parent)
             record["overlay_parent_bones"] = sorted(overlay_parents)
 
-        # Vanilla humanoid armor uses a 64x32 atlas. Copy exact-size source atlases;
-        # use transparent layers for geo-rendered armor so the vanilla layer does not
-        # draw a second, misaligned humanoid mesh underneath the AzureLib geometry.
+        # Vanilla humanoid armor uses a 64x32 atlas. Custom geo armor gets a
+        # transparent vanilla layer; detail-only items keep their 64x32 base atlas.
         if item["wearable_slot"].startswith("slot.armor."):
             selected_texture = texture_variants.get(record["render_texture_variant"])
             material_name = item["id"]
@@ -594,12 +593,20 @@ def export_wearable_assets(
                 output / f"assets/corecraft/textures/models/armor/{material_name}_layer_{layer}.png"
                 for layer in (1, 2)
             ]
-            if selected_texture is not None and png_dimensions(selected_texture["source"]) == (64, 32):
+            source_atlas = (
+                selected_texture is not None
+                and png_dimensions(selected_texture["source"]) == (64, 32)
+            )
+            if record["runtime_armor_supported"]:
+                for layer_path in layer_paths:
+                    write_transparent_png(layer_path)
+                record["vanilla_armor_texture_source"] = "transparent"
+            elif (record["runtime_armor_overlay_supported"] or not record["runtime_model_supported"]) and source_atlas:
                 for layer_path in layer_paths:
                     layer_path.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(selected_texture["source"], layer_path)
                 record["vanilla_armor_texture_source"] = "bedrock"
-            elif record["runtime_armor_supported"] or record["runtime_armor_overlay_supported"]:
+            elif record["runtime_armor_overlay_supported"]:
                 for layer_path in layer_paths:
                     write_transparent_png(layer_path)
                 record["vanilla_armor_texture_source"] = "transparent"
