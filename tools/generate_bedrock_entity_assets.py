@@ -7,7 +7,9 @@ import hashlib
 import json
 import re
 import shutil
+import struct
 import sys
+import zlib
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -129,6 +131,25 @@ def png_dimensions(path: Path) -> tuple[int, int] | None:
     width = int.from_bytes(header[16:20], "big")
     height = int.from_bytes(header[20:24], "big")
     return (width, height) if width > 0 and height > 0 else None
+
+
+def write_transparent_png(path: Path, width: int = 64, height: int = 32) -> None:
+    """Write a valid transparent RGBA PNG for vanilla armor layers replaced by geo overlays."""
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return (
+            len(data).to_bytes(4, "big") + kind + data
+            + (zlib.crc32(kind + data) & 0xFFFFFFFF).to_bytes(4, "big")
+        )
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pixels = b"".join(b"\x00" + b"\x00\x00\x00\x00" * width for _ in range(height))
+    png = (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(pixels))
+        + chunk(b"IEND", b"")
+    )
+    path.write_bytes(png)
 
 
 def build_geometry_index(resource_root: Path) -> dict[str, tuple[dict[str, Any], str]]:
@@ -425,6 +446,16 @@ def export_wearable_assets(
             "render_model_variant": None,
             "render_texture_variant": None,
             "runtime_model_supported": False,
+            "render_controllers": [],
+            "render_controller_refs": [],
+            "scripts": {},
+            "materials": {},
+            "render_overlay_model_variant": None,
+            "runtime_armor_supported": False,
+            "runtime_armor_overlay_supported": False,
+            "required_armor_bones": [],
+            "missing_armor_bones": [],
+            "vanilla_armor_texture": None,
         }
         if matched is None:
             missing_attachables.append(identifier)
@@ -433,6 +464,13 @@ def export_wearable_assets(
 
         description, attachable_file = matched
         record["attachable_file"] = attachable_file.relative_to(resource_root).as_posix()
+        record["render_controllers"] = description.get("render_controllers", [])
+        record["render_controller_refs"] = sorted(set(
+            value for value in import_repository_sources._string_values(description.get("render_controllers", []))
+            if value.startswith("controller.")
+        ))
+        record["scripts"] = description.get("scripts", {})
+        record["materials"] = description.get("materials", {})
         geometry_variants, missing_geometry_variants = resolve_geometry_variants(
             description.get("geometry"), geometry_index
         )
@@ -451,9 +489,14 @@ def export_wearable_assets(
                     "minecraft:geometry": [geometry],
                 })
                 exported_geometries.add(reference)
+            bone_names = sorted({
+                bone.get("name") for bone in geometry.get("bones", [])
+                if isinstance(bone, dict) and isinstance(bone.get("name"), str)
+            })
             record["geometry_variants"][key] = {
                 "reference": reference,
                 "resource": f"corecraft:geo/wearable/{slug}.geo.json",
+                "bone_names": bone_names,
             }
 
         for key, variant in sorted(texture_variants.items()):
@@ -486,6 +529,101 @@ def export_wearable_assets(
             record["render_model_variant"] is not None
             and record["render_texture_variant"] is not None
         )
+
+        if item["wearable_slot"] == "slot.armor.head":
+            required_bones = ["head"]
+        elif item["wearable_slot"] == "slot.armor.chest":
+            required_bones = ["body"]
+        elif item["wearable_slot"] == "slot.armor.legs":
+            required_bones = ["leftLeg", "rightLeg"]
+        elif item["wearable_slot"] == "slot.armor.feet":
+            required_bones = ["leftLeg", "rightLeg"]
+        elif item["wearable_slot"] == "slot.weapon.offhand":
+            required_bones = ["body"]
+        else:
+            required_bones = []
+        record["required_armor_bones"] = required_bones
+        selected_geometry = record["geometry_variants"].get(record["render_model_variant"], {})
+        selected_bones = set(selected_geometry.get("bone_names", []))
+        record["missing_armor_bones"] = [bone for bone in required_bones if bone not in selected_bones]
+        selected_geometry_data = geometry_index.get(selected_geometry.get("reference"), ({}, ""))[0]
+        parent_map = {
+            bone.get("name"): bone.get("parent")
+            for bone in selected_geometry_data.get("bones", [])
+            if isinstance(bone, dict) and isinstance(bone.get("name"), str)
+        }
+        parent_bones: set[str] = set()
+        for bone_name in required_bones:
+            parent = parent_map.get(bone_name)
+            while isinstance(parent, str) and parent not in parent_bones:
+                parent_bones.add(parent)
+                parent = parent_map.get(parent)
+        record["parent_bones"] = sorted(parent_bones)
+        record["runtime_armor_supported"] = (
+            item["wearable_slot"].startswith("slot.armor.")
+            and record["runtime_model_supported"]
+            and bool(required_bones)
+            and not record["missing_armor_bones"]
+        )
+        record["runtime_backpack_supported"] = (
+            item["wearable_slot"] == "slot.weapon.offhand"
+            and record["runtime_model_supported"]
+            and not record["missing_armor_bones"]
+        )
+
+        if (
+            item["wearable_slot"] == "slot.armor.head"
+            and "controller.render.cc.armor.detail" in record["render_controller_refs"]
+            and "detail" in record["geometry_variants"]
+            and "detail" in record["texture_variants"]
+        ):
+            detail_bones = set(record["geometry_variants"]["detail"].get("bone_names", []))
+            record["render_overlay_model_variant"] = "detail"
+            record["render_overlay_texture_variant"] = "detail"
+            record["runtime_armor_overlay_supported"] = {"head", "antlers"}.issubset(detail_bones)
+            detail_geometry = geometry_index[record["geometry_variants"]["detail"]["reference"]][0]
+            parent_map = {
+                bone.get("name"): bone.get("parent")
+                for bone in detail_geometry.get("bones", [])
+                if isinstance(bone, dict) and isinstance(bone.get("name"), str)
+            }
+            overlay_parents: set[str] = set()
+            for bone_name in ("head", "antlers"):
+                parent = parent_map.get(bone_name)
+                while isinstance(parent, str) and parent not in overlay_parents:
+                    overlay_parents.add(parent)
+                    parent = parent_map.get(parent)
+            record["overlay_parent_bones"] = sorted(overlay_parents)
+
+        # Vanilla humanoid armor uses a 64x32 atlas. Custom geo armor gets a
+        # transparent vanilla layer; detail-only items keep their 64x32 base atlas.
+        if item["wearable_slot"].startswith("slot.armor."):
+            selected_texture = texture_variants.get(record["render_texture_variant"])
+            material_name = item["id"]
+            layer_paths = [
+                output / f"assets/corecraft/textures/models/armor/{material_name}_layer_{layer}.png"
+                for layer in (1, 2)
+            ]
+            source_atlas = (
+                selected_texture is not None
+                and png_dimensions(selected_texture["source"]) == (64, 32)
+            )
+            if record["runtime_armor_supported"]:
+                for layer_path in layer_paths:
+                    write_transparent_png(layer_path)
+                record["vanilla_armor_texture_source"] = "transparent"
+            elif (record["runtime_armor_overlay_supported"] or not record["runtime_model_supported"]) and source_atlas:
+                for layer_path in layer_paths:
+                    layer_path.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(selected_texture["source"], layer_path)
+                record["vanilla_armor_texture_source"] = "bedrock"
+            else:
+                for layer_path in layer_paths:
+                    write_transparent_png(layer_path)
+                record["vanilla_armor_texture_source"] = "transparent"
+            record["vanilla_armor_texture"] = f"corecraft:{material_name}"
+
+
         record["missing_geometry_variants"] = missing_geometry_variants
         record["missing_texture_variants"] = missing_texture_variants
         missing_geometry.extend(
@@ -513,6 +651,10 @@ def export_wearable_assets(
         "exported_geometry_files": len(exported_geometries),
         "exported_texture_files": len(exported_textures),
         "runtime_model_entries": sum(bool(item["runtime_model_supported"]) for item in records),
+        "runtime_armor_entries": sum(bool(item["runtime_armor_supported"]) for item in records),
+        "runtime_armor_overlay_entries": sum(bool(item["runtime_armor_overlay_supported"]) for item in records),
+        "runtime_backpack_entries": sum(bool(item["runtime_backpack_supported"]) for item in records),
+        "vanilla_armor_texture_entries": sum(bool(item["vanilla_armor_texture"]) for item in records),
         "missing_attachables": missing_attachables,
         "missing_geometry_variants": missing_geometry,
         "missing_texture_variants": missing_textures,
