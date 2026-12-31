@@ -652,6 +652,10 @@ public final class CoreCraftEntityAiGameTests {
         helper.assertTrue(cassowary.hasBedrockComponent("minecraft:home"),
             "cassowary exposes its source home component");
         helper.runAfterDelay(3, () -> {
+            net.minecraft.nbt.CompoundTag savedHome = new net.minecraft.nbt.CompoundTag();
+            cassowary.addAdditionalSaveData(savedHome);
+            helper.assertTrue(savedHome.contains("CoreCraftBedrockHomePosition", net.minecraft.nbt.Tag.TAG_LONG),
+                "go_home must persist its captured home anchor");
             Vec3 away = helper.absoluteVec(new Vec3(40.5D, 1.0D, 28.5D));
             cassowary.moveTo(away.x, away.y, away.z, 0.0F, 0.0F);
             helper.assertTrue(cassowary.addBedrockComponentGroup("cc:pregnant"),
