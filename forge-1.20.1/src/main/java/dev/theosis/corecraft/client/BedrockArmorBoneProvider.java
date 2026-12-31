@@ -7,7 +7,7 @@ import mod.azure.azurelib.render.armor.bone.AzArmorBoneProvider;
 /** Maps the source pack's humanoid bone names onto AzureLib's armor slots. */
 public final class BedrockArmorBoneProvider implements AzArmorBoneProvider {
     private static AzBone bone(AzBakedModel model, String name) {
-        return model.getBoneOrNull(name).orElse(null);
+        return model.getBoneOrNull(name);
     }
 
     @Override public AzBone getHeadBone(AzBakedModel model) { return bone(model, "head"); }
