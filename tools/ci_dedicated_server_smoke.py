@@ -102,7 +102,9 @@ def mod_is_loaded(log: str, mod_id: str) -> bool:
         return bool(re.search(r"azurelib\.[a-z0-9_.-]+\.json|\[azurelib/", log, re.IGNORECASE))
     if mod_id == "bettercombat":
         return bool(re.search(r"WeaponRegistry|bettercombat", log, re.IGNORECASE))
-    return bool(re.search(mod_id, log, re.IGNORECASE))
+    # For optional mods use explicit loader JAR-discovery evidence only.
+    # Never mistake a Core Craft bridge status message for a loaded FTB Quests mod.
+    return any(mod_id in name for name in loaded_mod_files(log))
 
 
 def corecraft_initialized(log: str) -> bool:

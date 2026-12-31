@@ -78,6 +78,10 @@ class DedicatedServerSmokeProfileTests(unittest.TestCase):
         self.assertTrue(corecraft_initialized(neoforge_log))
         self.assertFalse(mod_is_loaded(neoforge_log, "ftbquests"))
         self.assertFalse(mod_is_loaded(neoforge_log, "fancytabsections"))
+        bridge_only_log = "[CoreCraftMod] Core Craft FtbQuestsBridge: NOT_INSTALLED"
+        self.assertFalse(mod_is_loaded(bridge_only_log, "ftbquests"))
+        discovered_optional_log = '[main/INFO] Found mod file "ftbquests-neoforge.jar"'
+        self.assertTrue(mod_is_loaded(discovered_optional_log, "ftbquests"))
 
 
 if __name__ == "__main__":
