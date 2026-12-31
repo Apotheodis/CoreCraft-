@@ -544,4 +544,36 @@ public final class CoreCraftEntityAiGameTests {
         });
     }
 
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void moveToBlockTargetFiltersRejectWaterloggedBlocks(GameTestHelper helper) {
+        var dryLeaves = net.minecraft.world.level.block.Blocks.OAK_STAIRS.defaultBlockState()
+            .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, false);
+        var waterloggedLeaves = dryLeaves.setValue(
+            net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, true);
+        var dryOnly = JsonParser.parseString(
+            "{\"test\":\"is_waterlogged\",\"subject\":\"block\",\"operator\":\"==\",\"value\":false}");
+        var dryResult = BedrockBlockFilterRuntime.evaluate(dryLeaves, dryOnly);
+        var wetResult = BedrockBlockFilterRuntime.evaluate(waterloggedLeaves, dryOnly);
+        helper.assertTrue(dryResult.supported() && dryResult.matches(),
+            "is_waterlogged=false accepts a dry oak stairs target");
+        helper.assertTrue(wetResult.supported() && !wetResult.matches(),
+            "is_waterlogged=false rejects a waterlogged oak stairs target");
+
+        var grouped = JsonParser.parseString(
+            "{\"all_of\":[{\"test\":\"is_waterlogged\",\"subject\":\"block\",\"value\":false},"
+                + "{\"none_of\":[{\"test\":\"is_waterlogged\",\"subject\":\"block\",\"value\":true}]}]}");
+        var groupedResult = BedrockBlockFilterRuntime.evaluate(dryLeaves, grouped);
+        helper.assertTrue(groupedResult.supported() && groupedResult.matches(),
+            "nested all_of and none_of block filters are evaluated conjunctively");
+
+        var unknown = JsonParser.parseString(
+            "{\"test\":\"is_something_not_supported\",\"subject\":\"block\",\"value\":true}");
+        var unknownResult = BedrockBlockFilterRuntime.evaluate(dryLeaves, unknown);
+        helper.assertTrue(!unknownResult.supported() && !unknownResult.matches(),
+            "unsupported block predicates fail closed rather than selecting a block");
+        helper.succeed();
+    }
+
 }

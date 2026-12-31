@@ -891,8 +891,13 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
 
                 case "minecraft:behavior.move_to_block" -> {
-                    if (options.has("target_block_filters") || options.has("on_stay_completed")
-                        && readBedrockMoveToBlockEvent(options.get("on_stay_completed")) == null) {
+                    JsonElement targetBlockFilters = options.get("target_block_filters");
+                    if (targetBlockFilters != null
+                        && !BedrockBlockFilterRuntime.evaluate(
+                            net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
+                            targetBlockFilters).supported()
+                        || options.has("on_stay_completed")
+                            && readBedrockMoveToBlockEvent(options.get("on_stay_completed")) == null) {
                         continue;
                     }
                     List<BedrockMoveToBlockGoal.TargetBlock> targets =
@@ -922,7 +927,8 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                         && ("nearest".equals(selection) || "random".equals(selection))
                         && onReachEvent != null && onStayCompletedEvent != null) {
                         addBedrockGoal(priority, new BedrockMoveToBlockGoal(
-                            this, targets, searchRange, searchHeight, tickInterval, goalRadius, speed,
+                            this, targets, targetBlockFilters, searchRange, searchHeight,
+                            tickInterval, goalRadius, speed,
                             startChance, offset[0], offset[1], offset[2], "random".equals(selection),
                             stayDuration, onReachEvent, onStayCompletedEvent), false);
                     }
@@ -1726,6 +1732,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
         private final CoreCraftEntity mob;
         private final List<TargetBlock> targets;
+        private final JsonElement targetBlockFilters;
         private final int searchRange;
         private final int searchHeight;
         private final int tickInterval;
@@ -1757,6 +1764,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private boolean completed;
 
         BedrockMoveToBlockGoal(CoreCraftEntity mob, List<TargetBlock> targets,
+                               JsonElement targetBlockFilters,
                                int searchRange, int searchHeight, int tickInterval,
                                double goalRadius, double speedMultiplier, double startChance,
                                double offsetX, double offsetY, double offsetZ,
@@ -1764,6 +1772,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                                String onReachEvent, String onStayCompletedEvent) {
             this.mob = mob;
             this.targets = List.copyOf(targets);
+            this.targetBlockFilters = targetBlockFilters == null ? null : targetBlockFilters.deepCopy();
             this.searchRange = searchRange;
             this.searchHeight = searchHeight;
             this.tickInterval = tickInterval;
@@ -1879,10 +1888,17 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         }
 
         private boolean matchesTarget(net.minecraft.world.level.block.state.BlockState state) {
+            boolean blockTypeMatches = false;
             for (TargetBlock target : this.targets) {
-                if (target.matches(state)) return true;
+                if (target.matches(state)) {
+                    blockTypeMatches = true;
+                    break;
+                }
             }
-            return false;
+            if (!blockTypeMatches) return false;
+            BedrockBlockFilterRuntime.Result filter =
+                BedrockBlockFilterRuntime.evaluate(state, this.targetBlockFilters);
+            return filter.supported() && filter.matches();
         }
 
         @Override
@@ -1931,10 +1947,6 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             double distanceSqr = this.mob.distanceToSqr(this.destination);
             boolean navigationDone = this.mob.getNavigation().isDone();
             boolean withinGoalRadius = distanceSqr <= this.goalRadiusSqr;
-
-            // Preserve the source radius while the path is active. A completed
-            // Minecraft path can end at a nearby block node rather than the exact
-            // fractional Bedrock target; this remains a bounded completion fallback.
             boolean completedPathFallback = navigationDone && distanceSqr <= 5.0625D;
             this.lastTargetDistanceSqr = distanceSqr;
             this.lastNavigationDone = navigationDone;
