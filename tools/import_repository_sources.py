@@ -420,6 +420,157 @@ def build_entity_index(import_root: Path, coverage: dict[str, Any]) -> dict[str,
     }
 
 
+def _string_values(value: Any) -> list[str]:
+    """Collect string leaves from Bedrock texture/geometry maps."""
+    found: list[str] = []
+    if isinstance(value, str):
+        found.append(value)
+    elif isinstance(value, dict):
+        for child in value.values():
+            found.extend(_string_values(child))
+    elif isinstance(value, list):
+        for child in value:
+            found.extend(_string_values(child))
+    return found
+
+
+def build_wearable_source_audit(import_root: Path, output_dir: Path, coverage: dict[str, Any]) -> dict[str, Any]:
+    """Export original wearable definitions and their referenced RP attachable assets.
+
+    This is an audit artifact only; it does not install or modify runtime resources.
+    """
+    generated = import_root / "generated" / "bedrock-import"
+    identifiers_path = import_root / "data" / "identifiers.json"
+    if not identifiers_path.is_file():
+        return {"wearable_count": 0, "reason": "identifiers.json missing"}
+
+    identifiers = read_json(identifiers_path)
+    wearable_items = [
+        entry for entry in identifiers.get("items", [])
+        if isinstance(entry, dict) and isinstance(entry.get("wearable_slot"), str)
+    ]
+    if not wearable_items:
+        return {"wearable_count": 0, "reason": "no valid wearable item entries"}
+
+    by_identifier = {entry.get("bedrock_identifier"): entry for entry in wearable_items}
+    asset_files: set[Path] = set()
+    item_sources: dict[str, str | None] = {}
+    for item in wearable_items:
+        relative = item.get("wearable_source_file")
+        source = generated / relative if isinstance(relative, str) else None
+        if source is not None and source.is_file():
+            asset_files.add(source)
+            item_sources[item["bedrock_identifier"]] = relative
+        else:
+            item_sources[item["bedrock_identifier"]] = None
+
+    attachable_matches: dict[str, list[dict[str, Any]]] = {
+        identifier: [] for identifier in by_identifier
+    }
+    geometry_assets: set[Path] = set()
+    texture_assets: set[Path] = set()
+    unresolved_textures: set[str] = set()
+    resource_root = generated / "bedrock" / "resource_packs"
+
+    for rp_root in sorted(p for p in resource_root.glob("*") if p.is_dir()):
+        attachables_root = rp_root / "attachables"
+        if not attachables_root.is_dir():
+            continue
+        model_files = sorted((rp_root / "models").rglob("*.json")) if (rp_root / "models").is_dir() else []
+        for attachable_file in sorted(attachables_root.rglob("*.json")):
+            try:
+                attachable_data = read_json(attachable_file)
+            except Exception:
+                continue
+            attachable = attachable_data.get("minecraft:attachable") if isinstance(attachable_data, dict) else None
+            description = attachable.get("description") if isinstance(attachable, dict) else None
+            if not isinstance(description, dict):
+                continue
+            identifier = description.get("identifier")
+            if identifier not in by_identifier:
+                continue
+
+            texture_refs = sorted(set(_string_values(description.get("textures", {}))))
+            geometry_refs = sorted(set(_string_values(description.get("geometry", {}))))
+            record = {
+                "file": attachable_file.relative_to(generated).as_posix(),
+                "identifier": identifier,
+                "texture_refs": texture_refs,
+                "geometry_refs": geometry_refs,
+            }
+            attachable_matches[identifier].append(record)
+            asset_files.add(attachable_file)
+
+            for texture_ref in texture_refs:
+                normalized = texture_ref.replace("\\", "/").lstrip("/")
+                candidates = [normalized]
+                if not Path(normalized).suffix:
+                    candidates.extend(normalized + ext for ext in (".png", ".tga"))
+                matches = [
+                    candidate for candidate in candidates
+                    if (rp_root / candidate).is_file()
+                    and (rp_root / candidate).suffix.lower() in {".png", ".tga"}
+                ]
+                if matches:
+                    for match in matches:
+                        texture = rp_root / match
+                        texture_assets.add(texture)
+                        asset_files.add(texture)
+                else:
+                    unresolved_textures.add(f"{identifier}:{texture_ref}")
+
+            if geometry_refs:
+                for model_file in model_files:
+                    try:
+                        model_data = read_json(model_file)
+                        encoded = json.dumps(model_data, ensure_ascii=False)
+                    except Exception:
+                        continue
+                    if any(reference in encoded for reference in geometry_refs):
+                        geometry_assets.add(model_file)
+                        asset_files.add(model_file)
+
+    index = {
+        "wearable_count": len(wearable_items),
+        "items": [
+            {
+                "id": item["id"],
+                "bedrock_identifier": item["bedrock_identifier"],
+                "slot": item["wearable_slot"],
+                "protection": item.get("wearable_protection", 0),
+                "source_file": item_sources[item["bedrock_identifier"]],
+                "attachables": attachable_matches[item["bedrock_identifier"]],
+            }
+            for item in wearable_items
+        ],
+        "matched_attachable_count": sum(bool(v) for v in attachable_matches.values()),
+        "attachable_file_count": sum(len(v) for v in attachable_matches.values()),
+        "geometry_file_count": len(geometry_assets),
+        "texture_file_count": len(texture_assets),
+        "unresolved_texture_refs": sorted(unresolved_textures),
+        "asset_archive": "wearable-source-assets.zip",
+    }
+    (output_dir / "wearable-source-index.json").write_text(
+        json.dumps(index, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+
+    archive_path = output_dir / "wearable-source-assets.zip"
+    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+        for source in sorted(asset_files):
+            archive.write(source, arcname=source.relative_to(generated).as_posix())
+    return {
+        "wearable_count": len(wearable_items),
+        "matched_attachable_count": index["matched_attachable_count"],
+        "attachable_file_count": index["attachable_file_count"],
+        "geometry_file_count": index["geometry_file_count"],
+        "texture_file_count": index["texture_file_count"],
+        "source_files_exported": len(item_sources) - sum(value is None for value in item_sources.values()),
+        "asset_archive": archive_path.name,
+        "index": "wearable-source-index.json",
+    }
+
+
 def run_one(name: str, source: Path, output_dir: Path) -> dict[str, Any]:
     archive = inspect_zip(source)
     # Persist archive structure before importing, so a failed source detection
@@ -437,7 +588,12 @@ def run_one(name: str, source: Path, output_dir: Path) -> dict[str, Any]:
                 json.dumps(entity_index, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
                 encoding="utf-8",
             )
+            wearable_assets = build_wearable_source_audit(import_root, output_dir, coverage)
+        else:
+            wearable_assets = None
         result = {"archive": archive, "coverage": coverage}
+        if wearable_assets is not None:
+            result["wearable_assets"] = wearable_assets
         (output_dir / f"coverage-{name}.json").write_text(
             json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
             encoding="utf-8",
