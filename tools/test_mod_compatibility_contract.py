@@ -100,7 +100,7 @@ class ModCompatibilityContractTests(unittest.TestCase):
         ftb = read_text(ROOT / "docs/FTB_QUESTS.md")
         self.assertIn("not a blanket guarantee", compatibility)
         self.assertIn("does **not** yet create FTB quests", compatibility)
-        self.assertIn("optional companion mod", ftb)
+        self.assertIn("**optional** companion mod", ftb)
         self.assertIn("no-op apart from debug logging", ftb)
         for stale_id in ("inventory_interactions", "immersiveui", "fwa"):
             self.assertNotIn(stale_id, compatibility)
