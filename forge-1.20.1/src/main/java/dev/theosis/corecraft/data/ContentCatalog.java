@@ -23,7 +23,17 @@ public final class ContentCatalog {
     /** One imported block or item. */
     public record Entry(String id, String bedrockIdentifier, int lightEmission, double destroyTime,
                         double explosionResistance, boolean nonOccluding, boolean noCollision, boolean blockItem, int maxStackSize,
-                        int durability, double attackDamage, int nutrition, String weapon) {}
+                        int durability, double attackDamage, int nutrition, String weapon,
+                        String wearableSlot, int wearableProtection,
+                        boolean wearableDispensable, boolean wearableHidesPlayerLocation) {
+        public boolean isArmorWearable() {
+            return wearableSlot != null && wearableSlot.startsWith("slot.armor.");
+        }
+
+        public boolean isOffhandWearable() {
+            return "slot.weapon.offhand".equals(wearableSlot);
+        }
+    }
 
     private final List<Entry> blocks;
     private final List<Entry> items;
@@ -126,7 +136,19 @@ public final class ContentCatalog {
                 o.has("durability") ? Math.max(0, o.get("durability").getAsInt()) : 0,
                 o.has("attack_damage") ? o.get("attack_damage").getAsDouble() : 0.0D,
                 nutrition,
-                o.has("weapon") ? o.get("weapon").getAsString() : null));
+                o.has("weapon") ? o.get("weapon").getAsString() : null,
+                o.has("wearable_slot") && o.get("wearable_slot").isJsonPrimitive()
+                    && o.getAsJsonPrimitive("wearable_slot").isString()
+                    ? o.get("wearable_slot").getAsString() : null,
+                o.has("wearable_protection") && o.get("wearable_protection").isJsonPrimitive()
+                    && o.getAsJsonPrimitive("wearable_protection").isNumber()
+                    ? o.get("wearable_protection").getAsInt() : 0,
+                o.has("wearable_dispensable") && o.get("wearable_dispensable").isJsonPrimitive()
+                    && o.getAsJsonPrimitive("wearable_dispensable").isBoolean()
+                    && o.get("wearable_dispensable").getAsBoolean(),
+                o.has("wearable_hides_player_location") && o.get("wearable_hides_player_location").isJsonPrimitive()
+                    && o.getAsJsonPrimitive("wearable_hides_player_location").isBoolean()
+                    && o.get("wearable_hides_player_location").getAsBoolean()));
         }
         return out;
     }
