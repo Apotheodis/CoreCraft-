@@ -673,7 +673,6 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 case "minecraft:behavior.tempt" -> 4;
                 case "minecraft:behavior.random_stroll" -> 5;
                 case "minecraft:behavior.pickup_items" -> 5;
-                case "minecraft:behavior.share_items" -> 0;
                 case "minecraft:behavior.look_at_player" -> 6;
                 case "minecraft:behavior.random_look_around" -> 7;
                 default -> 5;
@@ -768,18 +767,6 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 case "minecraft:behavior.pickup_items" -> {
                     if (supportsBedrockPickupItems(options)) {
                         addBedrockGoal(priority, new BedrockPickupItemsGoal(this, options), false);
-                    }
-                }
-                case "minecraft:behavior.share_items" -> {
-                    JsonElement entityTypes = options.get("entity_types");
-                    double maxDistance = readGoalNumber(options, "max_dist", 1.0D);
-                    double goalRadius = readGoalNumber(options, "goal_radius", 0.5D);
-                    double speed = readGoalNumber(options, "speed_multiplier", 1.0D);
-                    if ((entityTypes != null && (entityTypes.isJsonArray() || entityTypes.isJsonObject()))
-                        && maxDistance > 0.0D && maxDistance <= 32.0D
-                        && goalRadius >= 0.0D && goalRadius <= maxDistance
-                        && speed > 0.0D && speed <= 16.0D) {
-                        addBedrockGoal(priority, new BedrockShareItemsGoal(this, options), false);
                     }
                 }
                 case "minecraft:behavior.tempt" -> {
@@ -1012,125 +999,6 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             }
         }
         return effective;
-    }
-
-    private JsonObject findBedrockShareableItemDefinition(JsonObject shareables, ItemStack stack) {
-        if (shareables == null || stack == null || stack.isEmpty()) return null;
-        JsonElement entries = shareables.get("items");
-        if (entries == null || !entries.isJsonArray()) return null;
-
-        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        for (JsonElement entry : entries.getAsJsonArray()) {
-            if (!entry.isJsonObject()) continue;
-            JsonObject definition = entry.getAsJsonObject();
-            // Tag expressions are intentionally fail-closed until the target tag
-            // mapping is evaluated here; an earlier tag may shadow later item entries.
-            if (definition.has("tags")) return null;
-            JsonElement item = definition.get("item");
-            if (item == null || !item.isJsonPrimitive()
-                || !item.getAsJsonPrimitive().isString()) continue;
-
-            String identifier = item.getAsString();
-            if (identifier.startsWith("#")) return null;
-            if (identifier.startsWith("cc:")) identifier = "corecraft:" + identifier.substring(3);
-            else if (!identifier.contains(":")) identifier = "minecraft:" + identifier;
-            ResourceLocation shareableId = ResourceLocation.tryParse(identifier);
-            if (itemId.equals(shareableId)) return definition;
-        }
-        return null;
-    }
-
-    private static boolean isBedrockShareableStoredInInventory(JsonObject definition) {
-        if (definition == null || definition.has("craft_into")) return false;
-        Boolean stored = readBedrockGoalBoolean(definition.get("stored_in_inventory"), false);
-        Boolean pickupOnly = readBedrockGoalBoolean(definition.get("pickup_only"), false);
-        return Boolean.TRUE.equals(stored) && Boolean.FALSE.equals(pickupOnly);
-    }
-
-    private int countBedrockInventoryItems(ItemStack stack) {
-        int count = 0;
-        for (int slot = 0; slot < this.bedrockInventory.getContainerSize(); slot++) {
-            ItemStack existing = this.bedrockInventory.getItem(slot);
-            if (!existing.isEmpty() && ItemStack.matches(existing.copyWithCount(1), stack.copyWithCount(1))) {
-                count += existing.getCount();
-            }
-        }
-        return count;
-    }
-
-    private int getBedrockShareAmount(ItemStack stack, CoreCraftEntity recipient) {
-        if (stack == null || stack.isEmpty() || recipient == null || recipient == this
-            || !recipient.isAlive()) return 0;
-        JsonObject donorDefinition =
-            findBedrockShareableItemDefinition(getEffectiveBedrockShareables(), stack);
-        JsonObject recipientDefinition =
-            findBedrockShareableItemDefinition(recipient.getEffectiveBedrockShareables(), stack);
-        if (!isBedrockShareableStoredInInventory(donorDefinition)
-            || !isBedrockShareableStoredInInventory(recipientDefinition)) return 0;
-
-        int surplus = readBedrockGoalInteger(donorDefinition.get("surplus_amount"), -1, -1, 4096);
-        int want = readBedrockGoalInteger(recipientDefinition.get("want_amount"), -1, -1, 4096);
-        if (surplus < 0 || want < 0) return 0;
-        int maxAmount = readBedrockGoalInteger(recipientDefinition.get("max_amount"), -1, -1, 4096);
-        if (maxAmount >= 0) want = Math.min(want, maxAmount);
-
-        int donorCount = countBedrockInventoryItems(stack);
-        int recipientCount = recipient.countBedrockInventoryItems(stack);
-        int available = Math.max(0, donorCount - surplus);
-        int needed = Math.max(0, want - recipientCount);
-        return Math.min(stack.getCount(), Math.min(available, needed));
-    }
-
-    private boolean canShareBedrockItemsWith(CoreCraftEntity recipient) {
-        if (recipient == null || recipient == this || !recipient.isAlive()
-            || this.bedrockInventory.getContainerSize() <= 0
-            || recipient.bedrockInventory.getContainerSize() <= 0) return false;
-        for (int slot = 0; slot < this.bedrockInventory.getContainerSize(); slot++) {
-            ItemStack stack = this.bedrockInventory.getItem(slot);
-            if (!stack.isEmpty() && getBedrockShareAmount(stack, recipient) > 0) return true;
-        }
-        return false;
-    }
-
-    private int insertBedrockShareStack(ItemStack template, int amount) {
-        if (template == null || template.isEmpty() || amount <= 0) return 0;
-        int remaining = amount;
-        for (int slot = 0; slot < this.bedrockInventory.getContainerSize() && remaining > 0; slot++) {
-            ItemStack existing = this.bedrockInventory.getItem(slot);
-            if (existing.isEmpty() || !ItemStack.matches(existing.copyWithCount(1), template.copyWithCount(1))) continue;
-            int room = Math.max(0, Math.min(existing.getMaxStackSize(), this.bedrockInventory.getMaxStackSize())
-                - existing.getCount());
-            int moved = Math.min(room, remaining);
-            if (moved > 0) {
-                existing.grow(moved);
-                remaining -= moved;
-            }
-        }
-        for (int slot = 0; slot < this.bedrockInventory.getContainerSize() && remaining > 0; slot++) {
-            if (!this.bedrockInventory.getItem(slot).isEmpty()) continue;
-            int moved = Math.min(template.getMaxStackSize(), remaining);
-            this.bedrockInventory.setItem(slot, template.copyWithCount(moved));
-            remaining -= moved;
-        }
-        if (remaining != amount) this.bedrockInventory.setChanged();
-        return amount - remaining;
-    }
-
-    private int shareBedrockItemsWith(CoreCraftEntity recipient) {
-        if (recipient == null || recipient == this || !recipient.isAlive()) return 0;
-        int transferred = 0;
-        for (int slot = 0; slot < this.bedrockInventory.getContainerSize(); slot++) {
-            ItemStack source = this.bedrockInventory.getItem(slot);
-            if (source.isEmpty()) continue;
-            int allowed = getBedrockShareAmount(source, recipient);
-            if (allowed <= 0) continue;
-            int inserted = recipient.insertBedrockShareStack(source, allowed);
-            if (inserted <= 0) continue;
-            source.shrink(inserted);
-            transferred += inserted;
-        }
-        if (transferred > 0) this.bedrockInventory.setChanged();
-        return transferred;
     }
 
     /**
@@ -1368,85 +1236,6 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 this.target = null;
                 this.owner.getNavigation().stop();
                 this.owner.pickUpBedrockItem(pickup, this.options);
-                return;
-            }
-            if (this.repathDelay-- <= 0) {
-                this.repathDelay = 10;
-                this.owner.getNavigation().moveTo(this.target, this.speedMultiplier);
-            }
-        }
-
-        @Override
-        public void stop() {
-            this.target = null;
-            this.owner.getNavigation().stop();
-        }
-    }
-
-    static final class BedrockShareItemsGoal extends Goal {
-        private final CoreCraftEntity owner;
-        private final JsonElement entityTypes;
-        private final int maxDistance;
-        private final double goalRadius;
-        private final double speedMultiplier;
-        private CoreCraftEntity target;
-        private int repathDelay;
-
-        BedrockShareItemsGoal(CoreCraftEntity owner, JsonObject options) {
-            this.owner = owner;
-            this.entityTypes = options.get("entity_types") == null ? null : options.get("entity_types").deepCopy();
-            this.maxDistance = readBedrockGoalInteger(options.get("max_dist"), 1, 1, 32);
-            this.goalRadius = readGoalNumber(options, "goal_radius", 0.5D);
-            this.speedMultiplier = readGoalNumber(options, "speed_multiplier", 1.0D);
-            this.setFlags(EnumSet.of(Goal.Flag.MOVE));
-        }
-
-        private boolean isValidTarget(CoreCraftEntity candidate) {
-            return candidate != null && candidate != this.owner && candidate.isAlive()
-                && this.owner.distanceToSqr(candidate) <= (double) (this.maxDistance + 1) * (this.maxDistance + 1)
-                && this.owner.matchesBedrockTargetTypes(candidate, this.entityTypes)
-                && this.owner.canShareBedrockItemsWith(candidate);
-        }
-
-        @Override
-        public boolean canUse() {
-            if (isValidTarget(this.target)) return true;
-            this.target = null;
-            double closestDistance = this.maxDistance * this.maxDistance;
-            for (CoreCraftEntity candidate : this.owner.level().getEntitiesOfClass(
-                CoreCraftEntity.class,
-                this.owner.getBoundingBox().inflate(this.maxDistance),
-                entity -> entity != this.owner && entity.isAlive()
-                    && this.owner.matchesBedrockTargetTypes(entity, this.entityTypes)
-                    && this.owner.canShareBedrockItemsWith(entity))) {
-                double distance = this.owner.distanceToSqr(candidate);
-                if (distance <= closestDistance) {
-                    closestDistance = distance;
-                    this.target = candidate;
-                }
-            }
-            return this.target != null;
-        }
-
-        @Override
-        public boolean canContinueToUse() {
-            return isValidTarget(this.target);
-        }
-
-        @Override
-        public void start() {
-            this.repathDelay = 0;
-            if (this.target != null) this.owner.getNavigation().moveTo(this.target, this.speedMultiplier);
-        }
-
-        @Override
-        public void tick() {
-            if (this.target == null) return;
-            if (this.owner.distanceToSqr(this.target) <= this.goalRadius * this.goalRadius) {
-                CoreCraftEntity recipient = this.target;
-                this.owner.getNavigation().stop();
-                this.owner.shareBedrockItemsWith(recipient);
-                if (!this.owner.canShareBedrockItemsWith(recipient)) this.target = null;
                 return;
             }
             if (this.repathDelay-- <= 0) {

@@ -264,9 +264,9 @@ public final class CoreCraftEntityAiGameTests {
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
     public static void shareItemsTransfersOnlyTheConfiguredSurplus(GameTestHelper helper) {
         ResourceLocation villagerId = ResourceLocation.tryParse("corecraft:advanced_plains_villager");
-        CoreCraftEntity donor = (CoreCraftEntity) helper.spawn(
+        AdvancedVillager donor = (AdvancedVillager) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(villagerId), new Vec3(1.5D, 1.0D, 1.5D));
-        CoreCraftEntity recipient = (CoreCraftEntity) helper.spawn(
+        AdvancedVillager recipient = (AdvancedVillager) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(villagerId), new Vec3(3.0D, 1.0D, 1.5D));
         recipient.setNoAi(true);
 
@@ -275,8 +275,8 @@ public final class CoreCraftEntityAiGameTests {
         helper.assertTrue(recipient.addBedrockComponentGroup("behavior_peasant"),
             "recipient activates its source villager shareables");
         donor.getInventory().setItem(0, new ItemStack(Items.BREAD, 10));
-        helper.assertTrue(donor.hasBedrockGoal(CoreCraftEntity.BedrockShareItemsGoal.class),
-            "the source share_items behavior registers its AI goal");
+        helper.assertTrue(donor.hasBedrockShareItemsGoal(),
+            "the source share_items behavior registers on AdvancedVillager");
 
         helper.runAfterDelay(20, () -> {
             int donorBread = donor.getInventory().getItem(0).getCount();
@@ -294,7 +294,7 @@ public final class CoreCraftEntityAiGameTests {
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
     public static void shareItemsRejectsTargetsOutsideTheSourceFamily(GameTestHelper helper) {
         ResourceLocation villagerId = ResourceLocation.tryParse("corecraft:advanced_plains_villager");
-        CoreCraftEntity donor = (CoreCraftEntity) helper.spawn(
+        AdvancedVillager donor = (AdvancedVillager) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(villagerId), new Vec3(1.5D, 1.0D, 1.5D));
         CoreCraftEntity nonVillager = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.tryParse("corecraft:seagull")),
@@ -315,9 +315,9 @@ public final class CoreCraftEntityAiGameTests {
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
     public static void shareItemsDoesNotDropPickupOnlyShareables(GameTestHelper helper) {
         ResourceLocation villagerId = ResourceLocation.tryParse("corecraft:advanced_plains_villager");
-        CoreCraftEntity donor = (CoreCraftEntity) helper.spawn(
+        AdvancedVillager donor = (AdvancedVillager) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(villagerId), new Vec3(1.5D, 1.0D, 1.5D));
-        CoreCraftEntity recipient = (CoreCraftEntity) helper.spawn(
+        AdvancedVillager recipient = (AdvancedVillager) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(villagerId), new Vec3(3.0D, 1.0D, 1.5D));
         recipient.setNoAi(true);
         helper.assertTrue(donor.addBedrockComponentGroup("work_schedule_farmer"),
