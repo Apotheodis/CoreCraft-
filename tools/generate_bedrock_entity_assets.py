@@ -361,6 +361,163 @@ def resolve_animation_references(
     return aliases, sorted(source_files), missing, automatic_states
 
 
+def export_wearable_assets(
+    catalog: dict[str, Any],
+    resource_root: Path,
+    geometry_index: dict[str, tuple[dict[str, Any], str]],
+    output: Path,
+) -> dict[str, Any]:
+    """Export source-derived wearable geometry and PNG textures as runtime resources."""
+    attachable_index: dict[str, tuple[dict[str, Any], Path]] = {}
+    duplicate_attachables: dict[str, list[str]] = {}
+    attachables_root = resource_root / "attachables"
+    if attachables_root.is_dir():
+        for path in sorted(attachables_root.rglob("*.json")):
+            try:
+                data = import_bedrock_pack.read_json(path)
+            except Exception:
+                continue
+            attachable = data.get("minecraft:attachable") if isinstance(data, dict) else None
+            description = attachable.get("description") if isinstance(attachable, dict) else None
+            if not isinstance(description, dict):
+                continue
+            identifier = description.get("identifier")
+            if not isinstance(identifier, str):
+                continue
+            if identifier in attachable_index:
+                duplicate_attachables.setdefault(identifier, []).append(
+                    path.relative_to(resource_root).as_posix()
+                )
+                continue
+            attachable_index[identifier] = (description, path)
+
+    exported_geometries: set[str] = set()
+    exported_textures: set[str] = set()
+    records: list[dict[str, Any]] = []
+    missing_attachables: list[str] = []
+    missing_geometry: list[dict[str, str]] = []
+    missing_textures: list[dict[str, str]] = []
+
+    wearable_items = [
+        item for item in catalog.get("items", [])
+        if isinstance(item, dict)
+        and isinstance(item.get("wearable_slot"), str)
+        and item.get("wearable_slot") in import_bedrock_pack.WEARABLE_SLOTS
+    ]
+
+    for item in sorted(wearable_items, key=lambda entry: entry.get("id", "")):
+        identifier = item.get("bedrock_identifier", "")
+        matched = attachable_index.get(identifier)
+        record: dict[str, Any] = {
+            "id": item["id"],
+            "bedrock_identifier": identifier,
+            "slot": item["wearable_slot"],
+            "protection": item.get("wearable_protection", 0),
+            "durability": item.get("durability", 0),
+            "attachable_file": None,
+            "geometry_variants": {},
+            "texture_variants": {},
+            "missing_geometry_variants": [],
+            "missing_texture_variants": [],
+            "render_model_variant": None,
+            "render_texture_variant": None,
+            "runtime_model_supported": False,
+        }
+        if matched is None:
+            missing_attachables.append(identifier)
+            records.append(record)
+            continue
+
+        description, attachable_file = matched
+        record["attachable_file"] = attachable_file.relative_to(resource_root).as_posix()
+        geometry_variants, missing_geometry_variants = resolve_geometry_variants(
+            description.get("geometry"), geometry_index
+        )
+        texture_variants, missing_texture_variants = resolve_texture_variants(
+            description.get("textures"), resource_root
+        )
+
+        for key, variant in sorted(geometry_variants.items()):
+            reference = variant["reference"]
+            slug = variant["slug"]
+            geometry, format_version = geometry_index[reference]
+            resource_path = f"assets/corecraft/geo/wearable/{slug}.geo.json"
+            if reference not in exported_geometries:
+                write_json(output / resource_path, {
+                    "format_version": format_version,
+                    "minecraft:geometry": [geometry],
+                })
+                exported_geometries.add(reference)
+            record["geometry_variants"][key] = {
+                "reference": reference,
+                "resource": f"corecraft:geo/wearable/{slug}.geo.json",
+            }
+
+        for key, variant in sorted(texture_variants.items()):
+            reference = variant["reference"]
+            slug = variant["slug"]
+            relative_path = f"assets/corecraft/textures/wearable/{slug}.png"
+            if slug not in exported_textures:
+                destination = output / relative_path
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(variant["source"], destination)
+                exported_textures.add(slug)
+            record["texture_variants"][key] = {
+                "reference": reference,
+                "resource": f"corecraft:textures/wearable/{slug}.png",
+            }
+
+        # Bedrock backpack attachables use the armor variant for worn geometry and
+        # texture; their default variant is the inventory icon and is not wearable.
+        preferred_variant = "armor" if item["wearable_slot"] == "slot.weapon.offhand" else "default"
+        if preferred_variant in record["geometry_variants"]:
+            record["render_model_variant"] = preferred_variant
+        elif "default" in record["geometry_variants"]:
+            record["render_model_variant"] = "default"
+        if preferred_variant in record["texture_variants"]:
+            record["render_texture_variant"] = preferred_variant
+        elif "default" in record["texture_variants"]:
+            record["render_texture_variant"] = "default"
+
+        record["runtime_model_supported"] = (
+            record["render_model_variant"] is not None
+            and record["render_texture_variant"] is not None
+        )
+        record["missing_geometry_variants"] = missing_geometry_variants
+        record["missing_texture_variants"] = missing_texture_variants
+        missing_geometry.extend(
+            {"item": item["id"], **entry} for entry in missing_geometry_variants
+        )
+        missing_textures.extend(
+            {"item": item["id"], **entry} for entry in missing_texture_variants
+        )
+        records.append(record)
+
+    manifest = {
+        "schema_version": 1,
+        "source": SOURCE,
+        "items": records,
+        "missing_attachables": sorted(missing_attachables),
+        "duplicate_attachables": {
+            identifier: sorted(paths)
+            for identifier, paths in sorted(duplicate_attachables.items())
+        },
+    }
+    write_json(output / "assets/corecraft/bedrock/wearable-renderers.json", manifest)
+    return {
+        "wearable_items": len(wearable_items),
+        "matched_attachables": len(wearable_items) - len(missing_attachables),
+        "exported_geometry_files": len(exported_geometries),
+        "exported_texture_files": len(exported_textures),
+        "runtime_model_entries": sum(bool(item["runtime_model_supported"]) for item in records),
+        "missing_attachables": missing_attachables,
+        "missing_geometry_variants": missing_geometry,
+        "missing_texture_variants": missing_textures,
+        "duplicate_attachables": duplicate_attachables,
+        "manifest_resource": "assets/corecraft/bedrock/wearable-renderers.json",
+    }
+
+
 def export_assets(output: Path, report_path: Path | None = None) -> dict[str, Any]:
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="corecraft-entity-assets-") as temp:
@@ -601,6 +758,7 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
             "source": SOURCE,
             "entities": dict(sorted(entities.items())),
         })
+        wearable_report = export_wearable_assets(catalog, resource_root, geometry_index, output)
 
         bones = cubes = 0
         for geometry_id in exported_models:
@@ -646,6 +804,7 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
             "missing_default_png_texture": missing_texture,
             "invalid_client_definitions": invalid_client,
             "manifest_resource": "assets/corecraft/bedrock/entity-renderers.json",
+            "wearables": wearable_report,
         }
         if report_path:
             write_json(report_path, report)
