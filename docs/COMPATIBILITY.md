@@ -97,7 +97,13 @@ Never upgrade a row to runtime verified from a standalone Core Craft run. Store 
 
 ## Current CI baseline (2026-12-31)
 
-Main includes PR #96 (follow-owner), PR #103 (random-fly), and PR #106 (share-items). The exact tested mainline before this compatibility pass passed 123 importer tests, source-pack reconstruction, and 63/63 registered GameTests on each loader in headless clients. This validates Core Craft with its build/runtime dependency set, **not** the external mod combinations listed above.
+Main includes PR #96 (follow-owner), PR #103 (random-fly), and PR #106 (share-items).
+
+- **Feature-branch validation:** PR #106 workflow [#52941868763](https://github.com/Apotheodis/CoreCraft-/actions/runs/52941868763), exact head `21a5a3c3428599b1ded524d71280a2a7ecf80f58`, passed 123 importer tests, source-pack reconstruction, and 63/63 registered GameTests on both Forge 1.20.1 and NeoForge 1.21.1. All three share_items GameTests passed on both loaders.
+- **Post-merge main validation:** workflow [#52947370714](https://github.com/Apotheodis/CoreCraft-/actions/runs/52947370714), exact main head `d9f8982374fddc1cf536035291a0c1286ee91006`, passed importer tests, source-pack reconstruction, Forge 1.20.1 build/runtime/GameTests, and NeoForge 1.21.1 build/package. The NeoForge verifier reported 63 registered, 62 passed, zero explicit failed tests, and one missing completion: `groundedfollowownerusessourcetamingeventanddistances`. The NeoForge log recorded the server running 106 ticks behind while its 50-test batch was starting. This is consistent with a runner/tick-budget timing issue, but the root cause is not yet proven; do not describe the post-merge main run as all-green until a full rerun passes.
+- The compatibility PR's own exact-head CI will validate these docs/contracts and rerun both loader suites.
+
+These CI results validate Core Craft with the repository's pinned build/runtime dependencies only. They do **not** establish runtime compatibility with the external mod combinations listed above; those require separate mixed-mod profiles with exact companion-mod files installed.
 
 ## External project references
 
