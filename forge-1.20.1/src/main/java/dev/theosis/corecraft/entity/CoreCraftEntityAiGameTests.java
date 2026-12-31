@@ -248,6 +248,8 @@ public final class CoreCraftEntityAiGameTests {
             "component-group minecraft:behavior.pickup_items registers its source goal");
         helper.assertTrue(!seagull.canPickUpLoot(),
             "active Bedrock pickup does not enable vanilla global pickup");
+        helper.assertTrue(!seagull.isNoAi(),
+            "source pickup behavior requires the seagull AI tick to remain enabled");
         helper.assertTrue(seagull.isBedrockPickupToEquipmentEnabled(),
             "group pickup settings use the hand/equipment collection route");
         helper.assertTrue(seagull.canHoldItem(new ItemStack(Items.IRON_SWORD)),
@@ -264,6 +266,11 @@ public final class CoreCraftEntityAiGameTests {
         helper.assertTrue(dropped.isAlive() && !dropped.hasPickUpDelay(),
             "the synthetic item is eligible for immediate source-goal pickup");
         helper.runAfterDelay(30, () -> {
+            String pickupGoalState = seagull.getBedrockPickupDebugState();
+            helper.assertTrue(!pickupGoalState.contains("searchCalls=0")
+                    && !pickupGoalState.contains("tickCalls=0"),
+                "active pickup goal must be scheduled by the entity AI selector (state="
+                    + pickupGoalState + ")");
             helper.assertTrue(seagull.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.IRON_SWORD),
                 "group pickup goal equips an eligible dropped sword (mob=" + seagull.position()
                     + ", item=" + dropped.position()
