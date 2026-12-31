@@ -21,11 +21,20 @@ public final class CoreCraftWearableGameTests {
     @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", timeoutTicks = 40)
     public static void bedrockArmorWearablesRegisterSourceStats(GameTestHelper helper) {
         int checked = 0;
+        java.util.List<String> nonArmorWearables = new java.util.ArrayList<>();
+        java.util.List<String> brokenBlockMappings = new java.util.ArrayList<>();
         for (ContentCatalog.Entry entry : ContentCatalog.bundled().items()) {
             if (!entry.isArmorWearable()) continue;
-            Item item = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("corecraft", entry.id()));
-            helper.assertTrue(item instanceof ArmorItem, "Wearable was not registered as ArmorItem: " + entry.id());
-            ArmorItem armor = (ArmorItem) item;
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath("corecraft", entry.id());
+            Item item = BuiltInRegistries.ITEM.get(id);
+            if (!(item instanceof ArmorItem armorItem)) {
+                nonArmorWearables.add(entry.id());
+                continue;
+            }
+            ArmorItem armor = armorItem;
+            if (entry.blockItem() && BuiltInRegistries.BLOCK.get(id).asItem() != item) {
+                brokenBlockMappings.add(entry.id());
+            }
             EquipmentSlot expectedSlot = switch (entry.wearableSlot()) {
                 case "slot.armor.head" -> EquipmentSlot.HEAD;
                 case "slot.armor.chest" -> EquipmentSlot.CHEST;
@@ -43,6 +52,10 @@ public final class CoreCraftWearableGameTests {
                 "Armor must be single-stack: " + entry.id());
             checked++;
         }
+        helper.assertTrue(nonArmorWearables.isEmpty(),
+            "Wearables not registered as ArmorItems: " + nonArmorWearables);
+        helper.assertTrue(brokenBlockMappings.isEmpty(),
+            "Wearable blocks do not resolve back to their ArmorItem: " + brokenBlockMappings);
         helper.assertTrue(checked == 17, "Expected 17 armor wearables, checked " + checked);
         helper.succeed();
     }
