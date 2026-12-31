@@ -420,6 +420,70 @@ class Wave5ImporterTest(unittest.TestCase):
         self.assertFalse((gen / "future_recipe.json").exists())
         self.assertEqual([s["id"] for s in cov["skipped_recipes"]], ["cc:brew", "cc:future_recipe"])
 
+    def test_wearable_profiles_preserve_source_slots_and_stack_defaults(self):
+        write(self.bp / "items" / "iron_cap.json", {
+            "minecraft:item": {
+                "description": {"identifier": "cc:iron_cap"},
+                "components": {
+                    "minecraft:wearable": {
+                        "slot": "slot.armor.head",
+                        "protection": 3,
+                        "hides_player_location": True,
+                        "dispensable": False,
+                    },
+                },
+            },
+        })
+        write(self.bp / "items" / "cloth_mask.json", {
+            "minecraft:item": {
+                "description": {"identifier": "cc:cloth_mask"},
+                "components": {
+                    "minecraft:wearable": {"slot": "slot.armor.body", "protection": 1},
+                    "minecraft:max_stack_size": {"value": 8},
+                },
+            },
+        })
+        write(self.bp / "items" / "offhand_charm.json", {
+            "minecraft:item": {
+                "description": {"identifier": "cc:offhand_charm"},
+                "components": {
+                    "minecraft:wearable": {"slot": "slot.weapon.offhand"},
+                    "minecraft:max_stack_size": {"value": 16},
+                },
+            },
+        })
+        write(self.bp / "items" / "invalid_wearable.json", {
+            "minecraft:item": {
+                "description": {"identifier": "cc:invalid_wearable"},
+                "components": {
+                    "minecraft:wearable": {"slot": "slot.armor.invalid", "protection": 5},
+                },
+            },
+        })
+
+        cov = imp.run_import(self.bp, self.rp, self.out)
+        items = {entry["id"]: entry for entry in self.identifiers()["items"]}
+
+        self.assertEqual(items["iron_cap"]["wearable_slot"], "slot.armor.head")
+        self.assertEqual(items["iron_cap"]["wearable_protection"], 3)
+        self.assertEqual(items["iron_cap"]["max_stack_size"], 1)
+        self.assertTrue(items["iron_cap"]["wearable_hides_player_location"])
+        self.assertFalse(items["iron_cap"]["wearable_dispensable"])
+
+        self.assertEqual(items["cloth_mask"]["wearable_slot"], "slot.armor.body")
+        self.assertEqual(items["cloth_mask"]["wearable_protection"], 1)
+        self.assertEqual(items["cloth_mask"]["max_stack_size"], 8)
+
+        self.assertEqual(items["offhand_charm"]["wearable_slot"], "slot.weapon.offhand")
+        self.assertEqual(items["offhand_charm"]["max_stack_size"], 16)
+        self.assertNotIn("wearable_slot", items["invalid_wearable"])
+        self.assertEqual(cov["wearables"]["component_count"], 4)
+        self.assertEqual(cov["wearables"]["mapped_count"], 3)
+        self.assertEqual(
+            {entry["id"] for entry in cov["wearables"]["items"]},
+            {"iron_cap", "cloth_mask", "offhand_charm"},
+        )
+
     def test_weapon_archetypes(self):
         self.assertEqual(imp.weapon_archetype("iron_javelin", {}), "lunge")
         self.assertEqual(imp.weapon_archetype("iron_battle_axe", {}), "heavy")
