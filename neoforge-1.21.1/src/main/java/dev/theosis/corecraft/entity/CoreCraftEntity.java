@@ -1438,6 +1438,10 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private boolean lastPickupAttempted;
         private Boolean lastPickupSucceeded;
         private int tickCalls;
+        private int searchCalls;
+        private int candidatesSeen;
+        private int eligibleCandidates;
+        private String lastCandidateState = "not-scanned";
         private int repathDelay;
 
         BedrockPickupItemsGoal(CoreCraftEntity owner, JsonObject options) {
@@ -1455,12 +1459,27 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             if (this.target != null
                 && this.owner.isBedrockPickupItemEligible(this.target, this.options)) return true;
             this.target = null;
+            this.searchCalls++;
+            this.eligibleCandidates = 0;
             double closestDistance = this.maxDistance * this.maxDistance;
-            for (ItemEntity candidate : this.owner.level().getEntitiesOfClass(
+            List<ItemEntity> candidates = this.owner.level().getEntitiesOfClass(
                 ItemEntity.class,
                 this.owner.getBoundingBox().inflate(this.maxDistance, this.searchHeight, this.maxDistance),
-                item -> this.owner.isBedrockPickupItemEligible(item, this.options))) {
+                item -> true);
+            this.candidatesSeen = candidates.size();
+            this.lastCandidateState = candidates.isEmpty() ? "no-entities-in-search-box" : "not-eligible";
+            for (ItemEntity candidate : candidates) {
                 double distance = this.owner.distanceToSqr(candidate);
+                boolean eligible = this.owner.isBedrockPickupItemEligible(candidate, this.options);
+                this.lastCandidateState = "position=" + candidate.position()
+                    + ", alive=" + candidate.isAlive()
+                    + ", pickupDelay=" + candidate.hasPickUpDelay()
+                    + ", stack=" + candidate.getItem()
+                    + ", canHold=" + this.owner.canHoldItem(candidate.getItem())
+                    + ", eligible=" + eligible
+                    + ", distanceSqr=" + distance;
+                if (!eligible) continue;
+                this.eligibleCandidates++;
                 if (distance <= closestDistance) {
                     closestDistance = distance;
                     this.target = candidate;
@@ -1529,6 +1548,12 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 + ", pickupAttempted=" + this.lastPickupAttempted
                 + ", pickupSucceeded=" + this.lastPickupSucceeded
                 + ", tickCalls=" + this.tickCalls
+                + ", searchCalls=" + this.searchCalls
+                + ", candidatesSeen=" + this.candidatesSeen
+                + ", eligibleCandidates=" + this.eligibleCandidates
+                + ", maxDistance=" + this.maxDistance
+                + ", searchHeight=" + this.searchHeight
+                + ", lastCandidateState=" + this.lastCandidateState
                 + ", mainHand=" + mainHand;
         }
     }
