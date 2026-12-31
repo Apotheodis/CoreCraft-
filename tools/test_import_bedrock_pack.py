@@ -471,6 +471,19 @@ class Wave5ImporterTest(unittest.TestCase):
         self.assertEqual(items["iron_cap"]["wearable_slot"], "slot.armor.head")
         self.assertEqual(items["iron_cap"]["wearable_protection"], 3)
         self.assertEqual(items["iron_cap"]["max_stack_size"], 1)
+        self.assertEqual(
+            items["iron_cap"]["wearable_source_file"],
+            "bedrock/behavior_packs/0/items/iron_cap.json",
+        )
+        preserved_source = (
+            out / "generated" / "bedrock-import" / "bedrock" / "behavior_packs"
+            / "0" / "items" / "iron_cap.json"
+        )
+        self.assertTrue(preserved_source.is_file())
+        self.assertEqual(
+            json.loads(preserved_source.read_text())["minecraft:item"]["description"]["identifier"],
+            "cc:iron_cap",
+        )
         self.assertTrue(items["iron_cap"]["wearable_hides_player_location"])
         self.assertFalse(items["iron_cap"]["wearable_dispensable"])
 
