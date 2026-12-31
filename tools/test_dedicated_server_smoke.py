@@ -5,6 +5,8 @@ from pathlib import Path
 from ci_dedicated_server_smoke import (
     collect_runtime_dependencies,
     loaded_mod_files,
+    mod_is_loaded,
+    corecraft_initialized,
     prepare_server_directory,
     server_is_ready,
 )
@@ -62,6 +64,20 @@ class DedicatedServerSmokeProfileTests(unittest.TestCase):
         self.assertIn("player-animation-lib.jar", loaded_mod_files(log))
         self.assertTrue(server_is_ready(log))
         self.assertFalse(server_is_ready("Loading server properties"))
+
+
+    def test_loader_specific_runtime_evidence_for_azurelib_and_bettercombat(self):
+        neoforge_log = "\n".join([
+            "[main/DEBUG] [mixin/]: Mixing PlayerListMixin from azurelib.neo.mixins.json into net.minecraft.server.players.PlayerList",
+            "[Server thread/INFO] [ne.be.lo.WeaponRegistry/]: Encoded Weapon Attribute registry size: 3607 bytes",
+            "[Server thread/INFO] [de.th.co.CoreCraftMod/]: Core Craft QuestRegistry loaded 20 quests",
+            "[Server thread/INFO] [de.th.co.CoreCraftMod/]: Core Craft PortalSystem restored 0 persistent portals",
+        ])
+        self.assertTrue(mod_is_loaded(neoforge_log, "azurelib"))
+        self.assertTrue(mod_is_loaded(neoforge_log, "bettercombat"))
+        self.assertTrue(corecraft_initialized(neoforge_log))
+        self.assertFalse(mod_is_loaded(neoforge_log, "ftbquests"))
+        self.assertFalse(mod_is_loaded(neoforge_log, "fancytabsections"))
 
 
 if __name__ == "__main__":

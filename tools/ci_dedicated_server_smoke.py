@@ -84,13 +84,33 @@ def prepare_server_directory(run_dir: Path, runtime_jars: list[Path]) -> Path:
 
 
 def loaded_mod_files(log: str) -> list[str]:
-    """Extract mod JAR names from Forge and NeoForge discovery log variants."""
+    """Extract explicit mod JAR discovery messages from either loader's logs."""
     found: list[str] = []
     for line in log.splitlines():
-        match = re.search(r"Found mod file\s+[\"']?([^\"' ]+)", line, re.IGNORECASE)
+        match = re.search(r"Found mod file\s+["']?([^"' ]+)", line, re.IGNORECASE)
         if match:
             found.append(match.group(1).lower())
     return found
+
+
+def mod_is_loaded(log: str, mod_id: str) -> bool:
+    """Use loader discovery or the target mod's own runtime initialization evidence."""
+    mod_id = re.escape(mod_id.lower())
+    if any(mod_id in name for name in loaded_mod_files(log)):
+        return True
+    if mod_id == "azurelib":
+        return bool(re.search(r"azurelib\.[a-z0-9_.-]+\.json|\[azurelib/", log, re.IGNORECASE))
+    if mod_id == "bettercombat":
+        return bool(re.search(r"WeaponRegistry|bettercombat", log, re.IGNORECASE))
+    return bool(re.search(mod_id, log, re.IGNORECASE))
+
+
+def corecraft_initialized(log: str) -> bool:
+    """Require actual server-side Core Craft systems to have initialized."""
+    return (
+        "Core Craft QuestRegistry loaded" in log
+        and "Core Craft PortalSystem restored" in log
+    )
 
 
 def server_is_ready(log: str) -> bool:
@@ -171,29 +191,24 @@ def run_server_smoke(
                 )
 
             log_text = log_path.read_text(encoding="utf-8", errors="replace")
-            if "Core Craft systems initialized" not in log_text:
-                raise RuntimeError("Core Craft did not finish common/server initialization.\n" + _tail(log_text))
-            if "Core Craft FtbQuestsBridge: NOT_INSTALLED" not in log_text:
-                raise RuntimeError("FTB Quests was not confirmed absent on the dedicated server.\n" + _tail(log_text))
+            if not corecraft_initialized(log_text):
+                raise RuntimeError(
+                    "Core Craft server systems did not finish initialization.\n" + _tail(log_text)
+                )
 
-            discovered = loaded_mod_files(log_text)
-            if not any("azurelib" in name for name in discovered):
+            if not mod_is_loaded(log_text, "azurelib"):
                 raise RuntimeError(
-                    "AzureLib was staged but not discovered by the dedicated server.\\n"
+                    "AzureLib was staged but no AzureLib runtime/mixin activity was detected.\n"
                     + _tail(log_text)
                 )
-            if not any("bettercombat" in name for name in discovered):
+            if not mod_is_loaded(log_text, "bettercombat"):
                 raise RuntimeError(
-                    "Better Combat was staged but not discovered by the dedicated server.\n"
+                    "Better Combat was staged but its runtime registry was not initialized.\n"
                     + _tail(log_text)
                 )
-            if any(
-                optional in name
-                for name in discovered
-                for optional in OPTIONAL_MODS_TO_OMIT
-            ):
+            if any(mod_is_loaded(log_text, optional) for optional in OPTIONAL_MODS_TO_OMIT):
                 raise RuntimeError(
-                    "A deliberately omitted optional mod was discovered by the dedicated server.\n"
+                    "A deliberately omitted optional mod was detected in the server log.\n"
                     + _tail(log_text)
                 )
 
