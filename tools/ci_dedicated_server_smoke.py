@@ -87,9 +87,9 @@ def loaded_mod_files(log: str) -> list[str]:
     """Extract explicit mod JAR discovery messages from either loader's logs."""
     found: list[str] = []
     for line in log.splitlines():
-        match = re.search(r"Found mod file\s+["']?([^"' ]+)", line, re.IGNORECASE)
+        match = re.search(r"Found mod file\s+(\S+)", line, re.IGNORECASE)
         if match:
-            found.append(match.group(1).lower())
+            found.append(match.group(1).strip("\"'").lower())
     return found
 
 
