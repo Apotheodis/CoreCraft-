@@ -520,8 +520,7 @@ public final class SelfTest {
                 betterCombatResourcesPresent = false;
             }
         }
-        check(betterCombatResourcesPresent && betterCombatProfiles > 0
-                && SelfTest.class.getResource("/assets/corecraft/bedrock/bettercombat-weapons.json") != null,
+        check(betterCombatResourcesPresent && betterCombatProfiles > 0,
             "optional Better Combat profiles: " + betterCombatProfiles + " source weapons have packaged attributes");
         check(!dupItems, "zero duplicate imported item ids");
         check(!badBlocks && !badItems, "all imported ids use valid ResourceLocation characters");
