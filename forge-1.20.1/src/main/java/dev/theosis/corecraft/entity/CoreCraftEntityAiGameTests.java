@@ -349,6 +349,14 @@ public final class CoreCraftEntityAiGameTests {
         ResourceLocation owlId = ResourceLocation.tryParse("corecraft:owl");
         CoreCraftEntity owl = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(owlId), new Vec3(28.5D, 1.0D, 28.5D));
+
+        net.minecraft.core.BlockPos owlFloor = owl.blockPosition();
+        for (int dx = -2; dx <= 10; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                helper.getLevel().setBlock(owlFloor.offset(dx, -1, dz),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+            }
+        }
         helper.assertTrue(owl.addBedrockComponentGroup("cc:tamed"),
             "owl activates the source tamed flight group");
         helper.assertTrue(owl.getNavigation() instanceof FlyingPathNavigation,
@@ -428,6 +436,18 @@ public final class CoreCraftEntityAiGameTests {
         ResourceLocation capybaraId = ResourceLocation.tryParse("corecraft:capybara");
         CoreCraftEntity capybara = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(capybaraId), new Vec3(28.5D, 1.0D, 28.5D));
+
+        net.minecraft.core.BlockPos floorOrigin = capybara.blockPosition();
+        for (int dx = 0; dx <= 10; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                helper.getLevel().setBlock(floorOrigin.offset(dx, -2, dz),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+                if (dx < 7) {
+                    helper.getLevel().setBlock(floorOrigin.offset(dx, -1, dz),
+                        net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+                }
+            }
+        }
         net.minecraft.core.BlockPos mud = capybara.blockPosition().offset(7, -1, 0);
         for (int dx = 0; dx < 3; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
@@ -447,7 +467,8 @@ public final class CoreCraftEntityAiGameTests {
                     + " (position=" + capybara.position()
                     + ", distance=" + Math.sqrt(capybara.distanceToSqr(
                         mud.getX() + 0.5D, mud.getY() + 1.0D, mud.getZ() + 0.5D))
-                    + ", navigationDone=" + capybara.getNavigation().isDone() + ")");
+                    + ", navigationDone=" + capybara.getNavigation().isDone()
+                    + ", goal=" + capybara.getBedrockMoveToBlockDebugState() + ")");
             helper.assertTrue(!capybara.hasBedrockComponentGroup("cc:look_for_mud"),
                 "the start_bathing event removes the search group");
             helper.succeed();
