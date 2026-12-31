@@ -902,7 +902,13 @@ def _import(bps: list[Path], rps: list[Path], out: Path, install: bool = False) 
             if ident in items:
                 duplicates["items"] += 1
                 continue
-            items[ident] = {"data": data, "texture_key": item_texture_key(data), "source": f.relative_to(bp).as_posix()}
+            items[ident] = {
+                "data": data,
+                "texture_key": item_texture_key(data),
+                "source": f.relative_to(bp).as_posix(),
+                "pack_index": bp_index,
+                "path": f,
+            }
         for f in iter_json_files(bp, "entities"):
             try:
                 data = read_json(f)
@@ -1118,6 +1124,10 @@ def _import(bps: list[Path], rps: list[Path], out: Path, install: bool = False) 
                 kind, src = "blockref", ref
         entry = {"id": jpath, "bedrock_identifier": ident, "java_id": jid}
         entry.update(props)
+        if "wearable_slot" in props:
+            source_rel = f"bedrock/behavior_packs/{info['pack_index']}/{info['source']}"
+            emit(gen / source_rel, info["path"].read_bytes())
+            entry["wearable_source_file"] = source_rel
         entry["block_item"] = jpath in block_paths
         archetype = weapon_archetype(jpath, props)
         if archetype and not entry["block_item"]:
