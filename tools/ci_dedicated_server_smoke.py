@@ -45,13 +45,11 @@ def prepare_server_directory(run_dir: Path, runtime_jars: list[Path]) -> Path:
     mods_dir = run_dir / "mods"
     mods_dir.mkdir(parents=True, exist_ok=True)
 
-    # Remove only profile-owned entries that would invalidate this test profile.
-    for path in list(mods_dir.iterdir()):
-        lower = path.name.lower()
-        if path.is_file() and (
-            lower.startswith(("corecraft", *OPTIONAL_MODS_TO_OMIT))
-            or any(pattern in lower for pattern in OPTIONAL_MODS_TO_OMIT)
-        ):
+    # This helper is used only by ephemeral CI server runs. Keep configs and
+    # other run data, but remove every prior JAR so the profile is exact and
+    # cannot accidentally inherit a client-only or incompatible local mod.
+    for path in mods_dir.glob("*.jar"):
+        if path.is_file():
             path.unlink()
 
     for jar in runtime_jars:
@@ -119,7 +117,16 @@ def run_server_smoke(
     mods_dir = prepare_server_directory(run_dir, runtime_jars)
     log_path = project_dir / "build" / "ci-dedicated-server-smoke.log"
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    command = [str(gradlew), "runServer", "--no-daemon", "--console=plain"]
+    # ForgeGradle 6 registers run tasks during projectsEvaluated; its
+    # configure-on-demand property can hide them from Gradle's task graph.
+    # Explicitly disable that optimization for this launch on both loaders.
+    command = [
+        str(gradlew),
+        "runServer",
+        "--no-daemon",
+        "--no-configure-on-demand",
+        "--console=plain",
+    ]
 
     print(f"Dedicated-server profile: {project_dir.name}")
     print("Staged mod JARs:")
