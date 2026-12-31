@@ -243,13 +243,13 @@ jobs:
           from pathlib import Path
 
           log = Path("run/logs/latest.log").read_text(errors="replace")
-          match = re.search(r"TestFunctions:\\s*\\[(.*?)\\]", log, re.S)
+          match = re.search(r"TestFunctions:\s*\[(.*?)\]", log, re.S)
           if not match:
               raise SystemExit("GameTest registry list not found")
           registered = [name.strip() for name in match.group(1).split(",") if name.strip()]
-          passed = set(re.findall(r"\\[CHAT\\]\\s*([a-z0-9_.]+)\\s+passed!\\s+\\(", log, re.I))
-          failed = re.findall(r"Test failed:\\s*([a-z0-9_.]+)", log, re.I)
-          failed += re.findall(r"(?m)^\\[.*?(?:Server thread|LogTestReporter).*?\\]\\s*([a-z0-9_.]+)\\s+failed(?:\\s+at|!)", log, re.I)
+          passed = set(re.findall(r"\[CHAT\]\s*([a-z0-9_.]+)\s+passed!\s+\(", log, re.I))
+          failed = re.findall(r"Test failed:\s*([a-z0-9_.]+)", log, re.I)
+          failed += re.findall(r"(?m)^\[.*?(?:Server thread|LogTestReporter).*?\]\s*([a-z0-9_.]+)\s+failed(?:\s+at|!)", log, re.I)
           missing = [name for name in registered if name not in passed]
           if len(registered) < 7 or missing or failed:
               print(f"registered={len(registered)} passed={len(passed)} failed={failed} missing={missing}")
