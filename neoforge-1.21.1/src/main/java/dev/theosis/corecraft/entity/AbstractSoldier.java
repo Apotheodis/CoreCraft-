@@ -550,11 +550,8 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
             if (maximum != 1 || rank < 0) {
                 continue;
             }
-            String itemId = item.getAsString();
-            if (!itemId.contains(":")) {
-                itemId = "minecraft:" + itemId;
-            }
-            if (net.minecraft.resources.ResourceLocation.tryParse(itemId) != null) {
+            String itemId = SoldierRules.javaItemIdForBedrockItem(item.getAsString());
+            if (itemId != null && net.minecraft.resources.ResourceLocation.tryParse(itemId) != null) {
                 preferences.putIfAbsent(itemId, rank);
             }
         }
