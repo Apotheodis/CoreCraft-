@@ -1178,6 +1178,14 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         return this.bedrockGoalTypes.stream().anyMatch(goalClass::isAssignableFrom);
     }
 
+    final String getBedrockRandomFlyDebugState() {
+        if (this.bedrockGoalsDirty && !this.bedrockAiTicking) rebuildBedrockGoals();
+        for (net.minecraft.world.entity.ai.goal.Goal goal : this.bedrockGoals) {
+            if (goal instanceof BedrockRandomFlyGoal randomFly) return randomFly.debugState();
+        }
+        return "random-fly-goal-not-registered";
+    }
+
     @Override
     public SimpleContainer getInventory() {
         return this.bedrockInventory;
@@ -1464,6 +1472,18 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private int cooldown;
         private int flightTicks;
         private boolean started;
+        private int canUseCalls;
+        private int candidateAttempts;
+        private int nullCandidates;
+        private int unsafeCandidates;
+        private int unreachableCandidates;
+        private int acceptedCandidates;
+        private int tickCalls;
+        private int lastPathNodeCount;
+        private boolean lastStartSucceeded;
+        private String lastRejectReason = "not-attempted";
+        private Vec3 lastCandidate;
+        private Vec3 lastAcceptedDestination;
 
         BedrockRandomFlyGoal(CoreCraftEntity mob, int xzDistance, int yDistance,
                              double yOffset, boolean avoidDamageBlocks, boolean canLandOnTrees) {
@@ -1478,27 +1498,42 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
         @Override
         public boolean canUse() {
+            this.canUseCalls++;
             if (!(this.mob.getNavigation()
-                    instanceof net.minecraft.world.entity.ai.navigation.FlyingPathNavigation)
-                || this.mob.isPassenger() || this.mob.isLeashed()) {
+                    instanceof net.minecraft.world.entity.ai.navigation.FlyingPathNavigation)) {
+                this.lastRejectReason = "navigation-not-flying";
+                return false;
+            }
+            if (this.mob.isPassenger() || this.mob.isLeashed()) {
+                this.lastRejectReason = "passenger-or-leashed";
                 return false;
             }
             if (this.cooldown > 0) {
                 this.cooldown--;
+                this.lastRejectReason = "cooldown";
                 return false;
             }
 
+            this.lastRejectReason = "no-valid-destination";
             for (int attempt = 0; attempt < 16; attempt++) {
+                this.candidateAttempts++;
                 Vec3 candidate = net.minecraft.world.entity.ai.util.DefaultRandomPos.getPos(
                     this.mob, this.xzDistance, this.yDistance);
-                if (candidate == null) continue;
+                if (candidate == null) {
+                    this.nullCandidates++;
+                    continue;
+                }
                 candidate = candidate.add(0.0D, this.yOffset, 0.0D);
+                this.lastCandidate = candidate;
 
                 if (this.canLandOnTrees) {
                     Vec3 treeLanding = findNearbyTreeLanding(candidate);
                     if (treeLanding != null) candidate = treeLanding;
                 }
-                if (!isSafeDestination(candidate)) continue;
+                if (!isSafeDestination(candidate)) {
+                    this.unsafeCandidates++;
+                    continue;
+                }
 
                 // DefaultRandomPos returns a plausible vector, not proof that the active
                 // flying node evaluator can reach it. Keep only candidates with a complete
@@ -1506,10 +1541,17 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 net.minecraft.world.level.pathfinder.Path candidatePath =
                     this.mob.getNavigation().createPath(
                         net.minecraft.core.BlockPos.containing(candidate), 0);
-                if (candidatePath == null || !candidatePath.canReach()) continue;
+                if (candidatePath == null || !candidatePath.canReach()) {
+                    this.unreachableCandidates++;
+                    continue;
+                }
 
                 this.destination = candidate;
+                this.lastAcceptedDestination = candidate;
                 this.destinationPath = candidatePath;
+                this.lastPathNodeCount = candidatePath.getNodeCount();
+                this.acceptedCandidates++;
+                this.lastRejectReason = "destination-accepted";
                 return true;
             }
             this.cooldown = 20;
@@ -1576,6 +1618,8 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             this.flightTicks = 0;
             this.started = this.destination != null && this.destinationPath != null
                 && this.mob.getNavigation().moveTo(this.destinationPath, 1.0D);
+            this.lastStartSucceeded = this.started;
+            if (!this.started) this.lastRejectReason = "navigation-rejected-path";
             this.destinationPath = null;
         }
 
@@ -1589,6 +1633,35 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         @Override
         public void tick() {
             this.flightTicks++;
+            this.tickCalls++;
+        }
+
+        String debugState() {
+            net.minecraft.world.level.pathfinder.Path path = this.mob.getNavigation().getPath();
+            String pathEnd = path == null || path.getEndNode() == null
+                ? "none" : path.getEndNode().toString();
+            return "mob=" + this.mob.position()
+                + ", destination=" + this.destination
+                + ", lastAcceptedDestination=" + this.lastAcceptedDestination
+                + ", lastCandidate=" + this.lastCandidate
+                + ", destinationDistanceSqr=" + (this.lastAcceptedDestination == null ? -1.0D
+                    : this.mob.distanceToSqr(this.lastAcceptedDestination))
+                + ", navigationDone=" + this.mob.getNavigation().isDone()
+                + ", navigationInProgress=" + this.mob.getNavigation().isInProgress()
+                + ", pathEnd=" + pathEnd
+                + ", pathNodes=" + this.lastPathNodeCount
+                + ", started=" + this.started
+                + ", lastStartSucceeded=" + this.lastStartSucceeded
+                + ", canUseCalls=" + this.canUseCalls
+                + ", candidateAttempts=" + this.candidateAttempts
+                + ", nullCandidates=" + this.nullCandidates
+                + ", unsafeCandidates=" + this.unsafeCandidates
+                + ", unreachableCandidates=" + this.unreachableCandidates
+                + ", acceptedCandidates=" + this.acceptedCandidates
+                + ", tickCalls=" + this.tickCalls
+                + ", flightTicks=" + this.flightTicks
+                + ", cooldown=" + this.cooldown
+                + ", lastRejectReason=" + this.lastRejectReason;
         }
 
         @Override
@@ -1598,315 +1671,6 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             this.destinationPath = null;
             this.started = false;
             this.cooldown = 20 + this.mob.getRandom().nextInt(21);
-        }
-    }
-
-
-    /** Source-backed block seeking with arrival/stay event dispatch. */
-    static final class BedrockMoveToBlockGoal extends Goal {
-        private record TargetBlock(ResourceLocation id, boolean leavesTag) {
-            boolean matches(net.minecraft.world.level.block.state.BlockState state) {
-                if (this.leavesTag) return state.is(net.minecraft.tags.BlockTags.LEAVES);
-                ResourceLocation actual = BuiltInRegistries.BLOCK.getKey(state.getBlock());
-                return this.id != null && this.id.equals(actual);
-            }
-        }
-
-        private final CoreCraftEntity mob;
-        private final List<TargetBlock> targets;
-        private final int searchRange;
-        private final int searchHeight;
-        private final int tickInterval;
-        private final double goalRadiusSqr;
-        private final double speedMultiplier;
-        private final double startChance;
-        private final double offsetX;
-        private final double offsetY;
-        private final double offsetZ;
-        private final boolean randomSelection;
-        private final int stayDuration;
-        private final String onReachEvent;
-        private final String onStayCompletedEvent;
-        private net.minecraft.core.BlockPos targetBlock;
-        private Vec3 destination;
-        private int scanCooldown;
-        private int stayRemaining;
-        private int travelTicks;
-        private boolean started;
-        private boolean reached;
-        private boolean completed;
-
-        BedrockMoveToBlockGoal(CoreCraftEntity mob, List<TargetBlock> targets,
-                               int searchRange, int searchHeight, int tickInterval,
-                               double goalRadius, double speedMultiplier, double startChance,
-                               double offsetX, double offsetY, double offsetZ,
-                               boolean randomSelection, int stayDuration,
-                               String onReachEvent, String onStayCompletedEvent) {
-            this.mob = mob;
-            this.targets = List.copyOf(targets);
-            this.searchRange = searchRange;
-            this.searchHeight = searchHeight;
-            this.tickInterval = tickInterval;
-            this.goalRadiusSqr = goalRadius * goalRadius;
-            this.speedMultiplier = speedMultiplier;
-            this.startChance = startChance;
-            this.offsetX = offsetX;
-            this.offsetY = offsetY;
-            this.offsetZ = offsetZ;
-            this.randomSelection = randomSelection;
-            this.stayDuration = stayDuration;
-            this.onReachEvent = onReachEvent;
-            this.onStayCompletedEvent = onStayCompletedEvent;
-            this.setFlags(EnumSet.of(Flag.MOVE));
-        }
-
-        @Override
-        public boolean canUse() {
-            if (this.mob.isPassenger() || this.mob.isLeashed()) return false;
-            if (this.scanCooldown > 0) {
-                this.scanCooldown--;
-                return false;
-            }
-            this.scanCooldown = this.tickInterval;
-            if (this.mob.getRandom().nextDouble() >= this.startChance) return false;
-            return findTargetBlock();
-        }
-
-        private boolean findTargetBlock() {
-            net.minecraft.core.BlockPos origin = this.mob.blockPosition();
-            net.minecraft.core.BlockPos selected = this.randomSelection
-                ? findRandomTargetBlock(origin) : findNearestTargetBlock(origin);
-            if (selected == null) return false;
-
-            this.targetBlock = selected;
-            // Navigate to the target block's top-face center, then apply Bedrock's
-            // target_offset as a real additive vector (including fractional offsets).
-            this.destination = new Vec3(
-                selected.getX() + 0.5D + this.offsetX,
-                selected.getY() + 1.0D + this.offsetY,
-                selected.getZ() + 0.5D + this.offsetZ);
-            return true;
-        }
-
-        private net.minecraft.core.BlockPos findRandomTargetBlock(net.minecraft.core.BlockPos origin) {
-            net.minecraft.core.BlockPos.MutableBlockPos cursor =
-                new net.minecraft.core.BlockPos.MutableBlockPos();
-            net.minecraft.core.BlockPos selected = null;
-            int matchCount = 0;
-            for (int dx = -this.searchRange; dx <= this.searchRange; dx++) {
-                for (int dz = -this.searchRange; dz <= this.searchRange; dz++) {
-                    for (int dy = -this.searchHeight; dy <= this.searchHeight; dy++) {
-                        cursor.setWithOffset(origin, dx, dy, dz);
-                        if (!this.mob.level().hasChunkAt(cursor)
-                            || !matchesTarget(this.mob.level().getBlockState(cursor))) continue;
-                        matchCount++;
-                        if (this.mob.getRandom().nextInt(matchCount) == 0) {
-                            selected = cursor.immutable();
-                        }
-                    }
-                }
-            }
-            return selected;
-        }
-
-        private net.minecraft.core.BlockPos findNearestTargetBlock(net.minecraft.core.BlockPos origin) {
-            net.minecraft.core.BlockPos.MutableBlockPos cursor =
-                new net.minecraft.core.BlockPos.MutableBlockPos();
-            net.minecraft.core.BlockPos selected = null;
-            double selectedDistance = Double.MAX_VALUE;
-
-            // Search outward in horizontal rings. Once the best candidate is no
-            // farther than the next ring's minimum possible distance, no unvisited
-            // block can beat it. This avoids a full 300k-block scan for nearby trees.
-            for (int radius = 0; radius <= this.searchRange; radius++) {
-                for (int dx = -radius; dx <= radius; dx++) {
-                    for (int dz = -radius; dz <= radius; dz++) {
-                        if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
-                        for (int dy = -this.searchHeight; dy <= this.searchHeight; dy++) {
-                            cursor.setWithOffset(origin, dx, dy, dz);
-                            if (!this.mob.level().hasChunkAt(cursor)
-                                || !matchesTarget(this.mob.level().getBlockState(cursor))) continue;
-                            double distance = this.mob.distanceToSqr(
-                                cursor.getX() + 0.5D, cursor.getY() + 0.5D, cursor.getZ() + 0.5D);
-                            if (distance < selectedDistance) {
-                                selectedDistance = distance;
-                                selected = cursor.immutable();
-                            }
-                        }
-                    }
-                }
-                if (selected != null) {
-                    int nextRadius = radius + 1;
-                    double minXDistance = Math.min(
-                        Math.abs(origin.getX() + nextRadius + 0.5D - this.mob.getX()),
-                        Math.abs(origin.getX() - nextRadius + 0.5D - this.mob.getX()));
-                    double minZDistance = Math.min(
-                        Math.abs(origin.getZ() + nextRadius + 0.5D - this.mob.getZ()),
-                        Math.abs(origin.getZ() - nextRadius + 0.5D - this.mob.getZ()));
-                    // Every block in a future ring is at least this far away on either
-                    // its X or Z boundary. Ignore its other axes for a safe lower bound.
-                    double nextRingLowerBound = Math.min(minXDistance, minZDistance);
-                    if (selectedDistance <= nextRingLowerBound * nextRingLowerBound) {
-                        break;
-                    }
-                }
-            }
-            return selected;
-        }
-
-        private boolean matchesTarget(net.minecraft.world.level.block.state.BlockState state) {
-            for (TargetBlock target : this.targets) {
-                if (target.matches(state)) return true;
-            }
-            return false;
-        }
-
-        @Override
-        public void start() {
-            this.started = this.destination != null
-                && this.mob.getNavigation().moveTo(
-                    this.destination.x, this.destination.y, this.destination.z, this.speedMultiplier);
-            this.travelTicks = 0;
-            this.stayRemaining = this.stayDuration;
-            this.reached = false;
-            this.completed = false;
-        }
-
-        private boolean isAtTarget() {
-            if (this.destination == null) return false;
-            double distanceSqr = this.mob.distanceToSqr(this.destination);
-            if (distanceSqr <= this.goalRadiusSqr) return true;
-
-            // Ground navigation considers a path complete when its final node is
-            // within the navigator's arrival tolerance. Bedrock radii can be much
-            // smaller (e.g. 0.1 for capybara mud), so accept a completed path only
-            // when the entity is also within one block of the requested destination.
-            return this.mob.getNavigation().isDone() && distanceSqr <= 1.0D;
-        }
-
-        @Override
-        public boolean canContinueToUse() {
-            if (!this.started || this.completed || this.destination == null) return false;
-            if (this.isAtTarget()) return true;
-            return this.travelTicks < 1200 && this.mob.getNavigation().isInProgress();
-        }
-
-        @Override
-        public void tick() {
-            this.travelTicks++;
-            if (!this.isAtTarget()) return;
-
-            this.mob.getNavigation().stop();
-            if (!this.reached) {
-                this.reached = true;
-                if (this.onReachEvent != null && !this.onReachEvent.isBlank()) {
-                    this.mob.triggerBedrockEvent(this.onReachEvent);
-                }
-            }
-
-            if (this.stayRemaining > 0) {
-                this.stayRemaining--;
-                return;
-            }
-            if (this.onStayCompletedEvent != null && !this.onStayCompletedEvent.isBlank()) {
-                this.mob.triggerBedrockEvent(this.onStayCompletedEvent);
-            }
-            this.completed = true;
-        }
-
-        @Override
-        public void stop() {
-            this.mob.getNavigation().stop();
-            this.targetBlock = null;
-            this.destination = null;
-            this.started = false;
-            this.reached = false;
-        }
-    }
-
-    /** Returns to the spawn/home anchor supplied by the Bedrock home component. */
-    static final class BedrockGoHomeGoal extends Goal {
-        private final CoreCraftEntity mob;
-        private final double goalRadiusSqr;
-        private final int interval;
-        private final double speedMultiplier;
-        private final String onHomeEvent;
-        private net.minecraft.world.level.pathfinder.Path homePath;
-        private int nextAttemptTick;
-        private int travelTicks;
-        private boolean started;
-        private boolean reached;
-
-        BedrockGoHomeGoal(CoreCraftEntity mob, double goalRadius, int interval,
-                          double speedMultiplier, String onHomeEvent) {
-            this.mob = mob;
-            this.goalRadiusSqr = goalRadius * goalRadius;
-            this.interval = interval;
-            this.speedMultiplier = speedMultiplier;
-            this.onHomeEvent = onHomeEvent;
-            this.setFlags(EnumSet.of(Flag.MOVE));
-        }
-
-        private net.minecraft.core.BlockPos homePosition() {
-            if (this.mob.bedrockHomePosition == null
-                && this.mob.hasBedrockComponent("minecraft:home")) {
-                this.mob.bedrockHomePosition = this.mob.blockPosition();
-            }
-            return this.mob.bedrockHomePosition;
-        }
-
-        private boolean isAtHome() {
-            net.minecraft.core.BlockPos home = homePosition();
-            return home != null && this.mob.distanceToSqr(
-                home.getX() + 0.5D, home.getY(), home.getZ() + 0.5D) <= this.goalRadiusSqr;
-        }
-
-        @Override
-        public boolean canUse() {
-            net.minecraft.core.BlockPos home = homePosition();
-            if (home == null || this.mob.isPassenger() || this.mob.isLeashed()
-                || this.mob.tickCount < this.nextAttemptTick || isAtHome()) return false;
-            this.nextAttemptTick = this.mob.tickCount + this.interval;
-            net.minecraft.world.level.pathfinder.Path path =
-                this.mob.getNavigation().createPath(home, 0);
-            if (path == null || !path.canReach()) return false;
-            this.homePath = path;
-            return true;
-        }
-
-        @Override
-        public void start() {
-            this.started = this.homePath != null
-                && this.mob.getNavigation().moveTo(this.homePath, this.speedMultiplier);
-            this.homePath = null;
-            this.travelTicks = 0;
-            this.reached = false;
-        }
-
-        @Override
-        public boolean canContinueToUse() {
-            if (!this.started || this.reached) return false;
-            if (isAtHome()) return true;
-            return this.travelTicks < 1200 && this.mob.getNavigation().isInProgress();
-        }
-
-        @Override
-        public void tick() {
-            this.travelTicks++;
-            if (!isAtHome() || this.reached) return;
-            this.mob.getNavigation().stop();
-            this.reached = true;
-            if (this.onHomeEvent != null && !this.onHomeEvent.isBlank()) {
-                this.mob.triggerBedrockEvent(this.onHomeEvent);
-            }
-        }
-
-        @Override
-        public void stop() {
-            this.mob.getNavigation().stop();
-            this.homePath = null;
-            this.started = false;
-            this.reached = false;
         }
     }
 
