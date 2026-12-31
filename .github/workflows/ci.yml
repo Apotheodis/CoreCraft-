@@ -10,6 +10,8 @@ on:
   pull_request:
     branches:
       - main
+      # Keep dependent feature PRs independently build- and runtime-tested.
+      - "feat/bedrock-*"
   workflow_dispatch:
 
 # Keep only the newest run for a given branch across push and pull_request
@@ -109,6 +111,7 @@ jobs:
           jar tf "$jar_file" | grep -Fx 'data/corecraft/structures/soldiershieldgametests.empty.nbt'
           jar tf "$jar_file" | grep -Fx 'data/corecraft/structures/webprojectilegametests.empty.nbt'
           jar tf "$jar_file" | grep -Fx 'data/corecraft/structures/corecraftgametests.empty.nbt'
+          jar tf "$jar_file" | grep -Fx 'data/corecraft/structures/bedrockaigametests.empty.nbt'
       - name: Stage Forge mod and runtime dependencies
         run: |
           mkdir -p run/mods
@@ -118,9 +121,13 @@ jobs:
         run: |
           mkdir -p run/gameteststructures
           cp forge-1.20.1/src/main/resources/data/corecraft/gameteststructures/*.snbt run/gameteststructures/
+          test -s run/gameteststructures/bedrockaigametests.empty.snbt
       - name: Boot Forge client and load a single-player world
         uses: headlesshq/mc-runtime-test@5.1.0
-        timeout-minutes: 30
+        # GameTest failures can leave HeadlessMC alive. Bound shutdown and
+        # validate the persisted log in the following step.
+        continue-on-error: true
+        timeout-minutes: 10
         with:
           mc: "1.20.1"
           modloader: forge
@@ -135,6 +142,29 @@ jobs:
             -Dforge.enabledGameTestNamespaces=corecraft
             -DMcRuntimeGameTest=true
             -DMcRuntimeGameTestMinExpectedGameTests=7"
+      - name: Verify Forge GameTest completion
+        if: always()
+        run: |
+          LOG="run/logs/latest.log"
+          test -s "$LOG"
+          python - <<'PY'
+          import re
+          from pathlib import Path
+
+          log = Path("run/logs/latest.log").read_text(errors="replace")
+          match = re.search(r"TestFunctions:\s*\[(.*?)\]", log, re.S)
+          if not match:
+              raise SystemExit("GameTest registry list not found")
+          registered = [name.strip() for name in match.group(1).split(",") if name.strip()]
+          passed = set(re.findall(r"\[CHAT\]\s*([a-z0-9_.]+)\s+passed!\s+\(", log, re.I))
+          failed = re.findall(r"Test failed:\s*([a-z0-9_.]+)", log, re.I)
+          failed += re.findall(r"(?m)^\[.*?(?:Server thread|LogTestReporter).*?\]\s*([a-z0-9_.]+)\s+failed(?:\s+at|!)", log, re.I)
+          missing = [name for name in registered if name not in passed]
+          if len(registered) < 7 or missing or failed:
+              print(f"registered={len(registered)} passed={len(passed)} failed={failed} missing={missing}")
+              raise SystemExit("GameTest verification failed")
+          print(f"All {len(registered)} registered GameTests passed.")
+          PY
 
   neoforge-build:
     name: NeoForge 1.21.1 build and self-tests
@@ -169,6 +199,7 @@ jobs:
           jar tf "$jar_file" | grep -Fx 'data/corecraft/structure/soldiershieldgametests.empty.nbt'
           jar tf "$jar_file" | grep -Fx 'data/corecraft/structure/webprojectilegametests.empty.nbt'
           jar tf "$jar_file" | grep -Fx 'data/corecraft/structure/corecraftgametests.empty.nbt'
+          jar tf "$jar_file" | grep -Fx 'data/corecraft/structure/bedrockaigametests.empty.nbt'
       - name: Stage NeoForge mod and runtime dependencies
         run: |
           mkdir -p run/mods
@@ -178,13 +209,16 @@ jobs:
         run: |
           mkdir -p run/gameteststructures
           cp neoforge-1.21.1/src/main/resources/data/corecraft/gameteststructures/*.snbt run/gameteststructures/
+          test -s run/gameteststructures/bedrockaigametests.empty.snbt
       - name: Boot NeoForge client and load a single-player world
         uses: headlesshq/mc-runtime-test@5.1.0
         # The NeoForge GameTest batch can finish successfully while HeadlessMC
         # remains alive during shutdown. Bound that tail, then validate the
         # persisted client log rather than treating the shutdown hang as a test failure.
         continue-on-error: true
-        timeout-minutes: 5
+        # World creation can take several minutes on shared runners before the
+        # persisted GameTest completion line is written to latest.log.
+        timeout-minutes: 10
         with:
           mc: "1.21.1"
           modloader: neoforge
@@ -204,8 +238,21 @@ jobs:
         run: |
           LOG="run/logs/latest.log"
           test -s "$LOG"
-          grep -F "All game tests passed, Successfully finished." "$LOG"
-          if grep -Eiq "GameTest.*(failed|failure)|\[FAIL\]" "$LOG"; then
-            echo "NeoForge GameTest log contains a failure marker."
-            exit 1
-          fi
+          python - <<'PY'
+          import re
+          from pathlib import Path
+
+          log = Path("run/logs/latest.log").read_text(errors="replace")
+          match = re.search(r"TestFunctions:\s*\[(.*?)\]", log, re.S)
+          if not match:
+              raise SystemExit("GameTest registry list not found")
+          registered = [name.strip() for name in match.group(1).split(",") if name.strip()]
+          passed = set(re.findall(r"\[CHAT\]\s*([a-z0-9_.]+)\s+passed!\s+\(", log, re.I))
+          failed = re.findall(r"Test failed:\s*([a-z0-9_.]+)", log, re.I)
+          failed += re.findall(r"(?m)^\[.*?(?:Server thread|LogTestReporter).*?\]\s*([a-z0-9_.]+)\s+failed(?:\s+at|!)", log, re.I)
+          missing = [name for name in registered if name not in passed]
+          if len(registered) < 7 or missing or failed:
+              print(f"registered={len(registered)} passed={len(passed)} failed={failed} missing={missing}")
+              raise SystemExit("GameTest verification failed")
+          print(f"All {len(registered)} registered GameTests passed.")
+          PY

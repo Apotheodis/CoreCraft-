@@ -64,9 +64,14 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     private boolean bedrockNavigationDefaultsCaptured;
     private boolean bedrockDefaultCanOpenDoors;
     private boolean bedrockDefaultCanPassDoors;
+    private boolean bedrockFlightNavigationActive;
+    private boolean bedrockDefaultNoGravity;
+    private net.minecraft.world.entity.ai.control.MoveControl bedrockDefaultMoveControl;
     private final Set<net.minecraft.world.entity.ai.goal.Goal> bedrockGoals = new LinkedHashSet<>();
     private final Set<net.minecraft.world.entity.ai.goal.Goal> bedrockTargetGoals = new LinkedHashSet<>();
     private boolean bedrockRootTimerInitialized;
+    private boolean bedrockGoalsDirty;
+    private boolean bedrockAiTicking;
     private UUID bedrockOwnerUUID;
     private SimpleContainer bedrockInventory = new SimpleContainer(0);
 
@@ -97,16 +102,28 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
     public CoreCraftEntity(EntityType<? extends CoreCraftEntity> type, Level level) {
         super(type, level);
+        this.bedrockDefaultNoGravity = this.isNoGravity();
+        this.bedrockDefaultMoveControl = this.moveControl;
         initializeBedrockPropertyDefaults();
         refreshBedrockInventoryCapacity();
+        refreshBedrockComponentAttributes();
         rebuildBedrockGoals();
     }
 
     @Override
     public void tick() {
-        super.tick();
+        this.bedrockAiTicking = true;
+        try {
+            super.tick();
+        } finally {
+            this.bedrockAiTicking = false;
+        }
         if (!this.level().isClientSide) {
             BedrockEntityTimerRuntime.tick(this);
+            // Component events may run from inside a Goal.tick(). Mutating GoalSelector
+            // during its iteration causes ConcurrentModificationException, so rebuild only
+            // after Mob.tick() has finished iterating its selectors.
+            if (this.bedrockGoalsDirty) rebuildBedrockGoals();
         }
     }
 
@@ -120,6 +137,46 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
      * vanilla defaults are retained so removing a group cannot leave stale flags.
      */
     private void configureBedrockNavigation(String entityId) {
+        Set<String> activeComponents = getBedrockComponentIds();
+        boolean usesFlightNavigation = activeComponents.contains("minecraft:can_fly")
+            || activeComponents.contains("minecraft:navigation.fly");
+
+        if (usesFlightNavigation != this.bedrockFlightNavigationActive) {
+            this.getNavigation().stop();
+            if (usesFlightNavigation) {
+                net.minecraft.world.entity.ai.navigation.FlyingPathNavigation navigation =
+                    new net.minecraft.world.entity.ai.navigation.FlyingPathNavigation(this, this.level());
+                JsonElement flightNavigationData = BedrockEntityEventRegistry.getRootComponent(
+                    entityId, "minecraft:navigation.fly");
+                for (String groupId : this.bedrockComponentGroups) {
+                    JsonElement group = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
+                    if (group == null || !group.isJsonObject()) continue;
+                    JsonElement groupNavigation = group.getAsJsonObject().get("minecraft:navigation.fly");
+                    if (groupNavigation != null) flightNavigationData = groupNavigation;
+                }
+                boolean canOpenDoors = false;
+                boolean canPassDoors = false;
+                if (flightNavigationData != null && flightNavigationData.isJsonObject()) {
+                    JsonObject options = flightNavigationData.getAsJsonObject();
+                    Boolean open = readBedrockGoalBoolean(options.get("can_open_doors"), false);
+                    Boolean pass = readBedrockGoalBoolean(options.get("can_pass_doors"), false);
+                    if (open != null) canOpenDoors = open;
+                    if (pass != null) canPassDoors = pass;
+                }
+                navigation.setCanOpenDoors(canOpenDoors);
+                navigation.setCanPassDoors(canPassDoors);
+                this.navigation = navigation;
+                this.moveControl = new net.minecraft.world.entity.ai.control.FlyingMoveControl(
+                    this, 20, true);
+            } else {
+                this.navigation = new net.minecraft.world.entity.ai.navigation.GroundPathNavigation(
+                    this, this.level());
+                this.moveControl = this.bedrockDefaultMoveControl;
+            }
+            this.bedrockFlightNavigationActive = usesFlightNavigation;
+        }
+
+        configureBedrockPhysics(entityId);
         if (!(this.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation navigation)) {
             return;
         }
@@ -151,6 +208,30 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         }
         navigation.setCanOpenDoors(canOpenDoors);
         navigation.setCanPassDoors(canPassDoors);
+    }
+
+    /**
+     * Resolves source physics independently from navigation. A flying mob may
+     * still have gravity (for example, the owl's root physics component says
+     * has_gravity=true). Root values are overridden by active component groups.
+     */
+    private void configureBedrockPhysics(String entityId) {
+        JsonElement physics = BedrockEntityEventRegistry.getRootComponent(
+            entityId, "minecraft:physics");
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
+            if (group == null || !group.isJsonObject()) continue;
+            JsonElement groupPhysics = group.getAsJsonObject().get("minecraft:physics");
+            if (groupPhysics != null) physics = groupPhysics;
+        }
+
+        boolean noGravity = this.bedrockDefaultNoGravity;
+        if (physics != null && physics.isJsonObject()) {
+            Boolean hasGravity = readBedrockGoalBoolean(
+                physics.getAsJsonObject().get("has_gravity"), !this.bedrockDefaultNoGravity);
+            if (hasGravity != null) noGravity = !hasGravity;
+        }
+        this.setNoGravity(noGravity);
     }
 
     final Map<String, Integer> getBedrockTimerState() {
@@ -215,6 +296,15 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         String javaEntityId = entityKey.toString();
         JsonElement source = BedrockEntityEventRegistry.getRootComponent(
             javaEntityId, "minecraft:tameable");
+        // Bedrock commonly places tameable settings in spawn-activated component
+        // groups (for example, the adult cassowary's cc:tameable group).
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(javaEntityId, groupId);
+            if (group != null && group.isJsonObject()) {
+                JsonElement groupTameable = group.getAsJsonObject().get("minecraft:tameable");
+                if (groupTameable != null) source = groupTameable;
+            }
+        }
         if (source == null || !source.isJsonObject()) return null;
 
         JsonObject component = source.getAsJsonObject();
@@ -322,7 +412,12 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             BedrockEntityTimerRuntime.onGroupAdded(this, key);
             refreshBedrockInventoryCapacity();
             refreshBedrockComponentAttributes();
-            rebuildBedrockGoals();
+            this.bedrockGoalsDirty = true;
+            // Navigation and physics are safe to refresh outside this entity's AI tick.
+            // Keep GoalSelector mutations deferred while selectors may be iterating.
+            if (!this.bedrockAiTicking) {
+                configureBedrockNavigation(getBedrockEntityId());
+            }
         }
         return changed;
     }
@@ -339,7 +434,11 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             BedrockEntityTimerRuntime.onGroupRemoved(this, key);
             refreshBedrockInventoryCapacity();
             refreshBedrockComponentAttributes();
-            rebuildBedrockGoals();
+            this.bedrockGoalsDirty = true;
+            // Restore navigation immediately when possible; goal removal remains deferred.
+            if (!this.bedrockAiTicking) {
+                configureBedrockNavigation(getBedrockEntityId());
+            }
         }
         return changed;
     }
@@ -633,6 +732,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
      * deliberately left to later dedicated adapters.
      */
     private void rebuildBedrockGoals() {
+        this.bedrockGoalsDirty = false;
         this.goalSelector.removeAllGoals(this.bedrockGoals::contains);
         this.targetSelector.removeAllGoals(this.bedrockTargetGoals::contains);
         this.bedrockGoals.clear();
@@ -672,7 +772,8 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 case "minecraft:behavior.melee_attack" -> 3;
                 case "minecraft:behavior.tempt" -> 4;
                 case "minecraft:behavior.random_stroll" -> 5;
-                case "minecraft:behavior.pickup_items" -> 5;
+                case "minecraft:behavior.pickup_items" -> 4; // Preempt same-priority random strolling when an item-pickup group activates.
+                case "minecraft:behavior.follow_owner" -> 2;
                 case "minecraft:behavior.look_at_player" -> 6;
                 case "minecraft:behavior.random_look_around" -> 7;
                 default -> 5;
@@ -767,6 +868,32 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 case "minecraft:behavior.pickup_items" -> {
                     if (supportsBedrockPickupItems(options)) {
                         addBedrockGoal(priority, new BedrockPickupItemsGoal(this, options), false);
+                    }
+                }
+                case "minecraft:behavior.follow_owner" -> {
+                    JsonElement canTeleport = options.get("can_teleport");
+                    Double startDistance = readFiniteNumber(options.get("start_distance"));
+                    Double stopDistance = readFiniteNumber(options.get("stop_distance"));
+                    Double configuredSpeed = options.has("speed_multiplier")
+                        ? readFiniteNumber(options.get("speed_multiplier")) : 1.0D;
+                    boolean explicitlyDisablesTeleport = canTeleport != null
+                        && canTeleport.isJsonPrimitive()
+                        && canTeleport.getAsJsonPrimitive().isBoolean()
+                        && !canTeleport.getAsBoolean();
+                    Set<String> activeComponents = getBedrockComponentIds();
+                    boolean usesFlightNavigation = activeComponents.contains("minecraft:can_fly")
+                        || activeComponents.contains("minecraft:navigation.fly");
+                    if (explicitlyDisablesTeleport
+                        && startDistance != null && stopDistance != null
+                        && configuredSpeed != null
+                        && startDistance > stopDistance && stopDistance >= 0.0D
+                        && startDistance <= 512.0D
+                        && configuredSpeed > 0.0D && configuredSpeed <= 16.0D
+                        && (usesFlightNavigation
+                            ? this.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.FlyingPathNavigation
+                            : this.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation)) {
+                        addBedrockGoal(priority, new BedrockFollowOwnerGoal(
+                            this, startDistance, stopDistance, configuredSpeed), false);
                     }
                 }
                 case "minecraft:behavior.tempt" -> {
@@ -909,7 +1036,44 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     }
 
     final boolean hasBedrockGoal(Class<?> goalClass) {
+        if (this.bedrockGoalsDirty && !this.bedrockAiTicking) rebuildBedrockGoals();
         return this.bedrockGoalTypes.stream().anyMatch(goalClass::isAssignableFrom);
+    }
+
+    final String getBedrockFollowOwnerDebugState() {
+        for (net.minecraft.world.entity.ai.goal.Goal goal : this.bedrockGoals) {
+            if (goal instanceof BedrockFollowOwnerGoal followOwner) return followOwner.debugState();
+        }
+        return "follow-owner-goal-not-registered";
+    }
+
+    final String getBedrockPickupDebugState() {
+        for (net.minecraft.world.entity.ai.goal.Goal goal : this.bedrockGoals) {
+            if (goal instanceof BedrockPickupItemsGoal pickupItems) {
+                return pickupItems.debugState() + ", selector=" + getBedrockGoalSelectorDebugState();
+            }
+        }
+        return "pickup-items-goal-not-registered, selector=" + getBedrockGoalSelectorDebugState();
+    }
+
+    /**
+     * Reports the live server goal selector state for reproducible GameTest diagnostics.
+     * This is read only and deliberately does not change selector scheduling.
+     */
+    final String getBedrockGoalSelectorDebugState() {
+        StringBuilder state = new StringBuilder();
+        for (net.minecraft.world.entity.ai.goal.WrappedGoal wrapped : this.goalSelector.getAvailableGoals()) {
+            if (state.length() > 0) state.append("; ");
+            state.append(wrapped.getPriority())
+                .append(':')
+                .append(wrapped.getGoal().getClass().getSimpleName())
+                .append("=")
+                .append(wrapped.isRunning());
+        }
+        return "alive=" + this.isAlive()
+            + ", noAi=" + this.isNoAi()
+            + ", tickCount=" + this.tickCount
+            + ", available=[" + state + "]";
     }
 
     @Override
@@ -1146,10 +1310,21 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         if (equipment) {
             ItemStack source = itemEntity.getItem();
             ItemStack offered = source.copy();
-            ItemStack equipped = this.equipItemIfPossible(offered);
-            if (equipped.isEmpty()) return false;
+            net.minecraft.world.entity.EquipmentSlot slot = this.getEquipmentSlotForItem(offered);
+            ItemStack current = this.getItemBySlot(slot);
+            if (!this.canHoldItem(offered) || !this.canReplaceCurrentItem(offered, current)) {
+                return false;
+            }
 
-            int pickedUp = Math.min(source.getCount(), equipped.getCount());
+            // The Bedrock pickup goal is deliberately independent of vanilla
+            // canPickUpLoot. equipItemIfPossible gates on that vanilla flag, so
+            // perform the same slot/replacement operation here after the Bedrock
+            // eligibility checks have already authorized this item.
+            ItemStack displaced = current.copy();
+            this.setItemSlot(slot, offered.copy());
+            if (!displaced.isEmpty()) this.spawnAtLocation(displaced);
+
+            int pickedUp = Math.min(source.getCount(), offered.getCount());
             if (pickedUp <= 0) return false;
             this.onItemPickup(itemEntity);
             this.take(itemEntity, pickedUp);
@@ -1175,6 +1350,103 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         return true;
     }
 
+    /**
+     * Ground/flying navigation adapter for the source Bedrock follow_owner behavior.
+     * Teleporting is intentionally not implemented: this adapter only accepts
+     * source definitions that explicitly disable it.
+     */
+    static final class BedrockFollowOwnerGoal extends Goal {
+        private final CoreCraftEntity mob;
+        private final double startDistanceSqr;
+        private final double stopDistanceSqr;
+        private final double speedMultiplier;
+        private Player owner;
+        private net.minecraft.world.phys.Vec3 lastRequestedOwnerPosition;
+        private int repathDelay;
+
+        BedrockFollowOwnerGoal(CoreCraftEntity mob, double startDistance,
+                               double stopDistance, double speedMultiplier) {
+            this.mob = mob;
+            this.startDistanceSqr = startDistance * startDistance;
+            this.stopDistanceSqr = stopDistance * stopDistance;
+            this.speedMultiplier = speedMultiplier;
+            this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
+        }
+
+        private Player resolveOwner() {
+            UUID ownerUuid = this.mob.getOwnerUUID();
+            if (ownerUuid == null) return null;
+            Player candidate = this.mob.level().getPlayerByUUID(ownerUuid);
+            return candidate != null && candidate.isAlive()
+                && candidate.level() == this.mob.level() ? candidate : null;
+        }
+
+        @Override
+        public boolean canUse() {
+            this.owner = resolveOwner();
+            return this.owner != null && !this.mob.isPassenger() && !this.mob.isLeashed()
+                && this.mob.distanceToSqr(this.owner) > this.startDistanceSqr;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            this.owner = resolveOwner();
+            return this.owner != null && !this.mob.isPassenger() && !this.mob.isLeashed()
+                && this.mob.distanceToSqr(this.owner) > this.stopDistanceSqr;
+        }
+
+        @Override
+        public void start() {
+            this.repathDelay = 0;
+            this.lastRequestedOwnerPosition = null;
+        }
+
+        @Override
+        public void tick() {
+            this.owner = resolveOwner();
+            if (this.owner == null) return;
+            this.mob.getLookControl().setLookAt(
+                this.owner, 10.0F, (float) this.mob.getMaxHeadXRot());
+            if (this.repathDelay-- <= 0) {
+                this.repathDelay = 10;
+                net.minecraft.world.phys.Vec3 ownerPosition = this.owner.position();
+                boolean ownerMoved = this.lastRequestedOwnerPosition == null
+                    || this.lastRequestedOwnerPosition.distanceToSqr(ownerPosition) > 1.0D;
+                // Keep an active path instead of rebuilding it every ten ticks for a
+                // stationary owner. Repath when the route ends or the owner has moved
+                // far enough that the old destination is stale.
+                if (this.mob.getNavigation().isDone() || ownerMoved) {
+                    if (this.mob.getNavigation().moveTo(this.owner, this.speedMultiplier)) {
+                        this.lastRequestedOwnerPosition = ownerPosition;
+                    }
+                }
+            }
+        }
+
+        @Override
+        public void stop() {
+            this.owner = null;
+            this.lastRequestedOwnerPosition = null;
+            this.mob.getNavigation().stop();
+        }
+
+        String debugState() {
+            net.minecraft.world.level.pathfinder.Path path = this.mob.getNavigation().getPath();
+            String pathEnd = path == null || path.getEndNode() == null
+                ? "none" : path.getEndNode().toString();
+            return "owner=" + (this.owner == null ? "none" : this.owner.position())
+                + ", mob=" + this.mob.position()
+                + ", distance=" + (this.owner == null ? -1.0D : this.mob.distanceTo(this.owner))
+                + ", startDistanceSqr=" + this.startDistanceSqr
+                + ", stopDistanceSqr=" + this.stopDistanceSqr
+                + ", speedMultiplier=" + this.speedMultiplier
+                + ", navigationDone=" + this.mob.getNavigation().isDone()
+                + ", pathEnd=" + pathEnd
+                + ", repathDelay=" + this.repathDelay
+                + ", requestedOwner=" + this.lastRequestedOwnerPosition;
+        }
+    }
+
     static final class BedrockPickupItemsGoal extends Goal {
         private final CoreCraftEntity owner;
         private final JsonObject options;
@@ -1183,6 +1455,15 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private final double goalRadius;
         private final double speedMultiplier;
         private ItemEntity target;
+        private net.minecraft.world.phys.Vec3 lastTargetPosition;
+        private ItemEntity lastAttemptedItem;
+        private boolean lastPickupAttempted;
+        private Boolean lastPickupSucceeded;
+        private int tickCalls;
+        private int searchCalls;
+        private int candidatesSeen;
+        private int eligibleCandidates;
+        private String lastCandidateState = "not-scanned";
         private int repathDelay;
 
         BedrockPickupItemsGoal(CoreCraftEntity owner, JsonObject options) {
@@ -1200,17 +1481,33 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             if (this.target != null
                 && this.owner.isBedrockPickupItemEligible(this.target, this.options)) return true;
             this.target = null;
+            this.searchCalls++;
+            this.eligibleCandidates = 0;
             double closestDistance = this.maxDistance * this.maxDistance;
-            for (ItemEntity candidate : this.owner.level().getEntitiesOfClass(
+            List<ItemEntity> candidates = this.owner.level().getEntitiesOfClass(
                 ItemEntity.class,
                 this.owner.getBoundingBox().inflate(this.maxDistance, this.searchHeight, this.maxDistance),
-                item -> this.owner.isBedrockPickupItemEligible(item, this.options))) {
+                item -> true);
+            this.candidatesSeen = candidates.size();
+            this.lastCandidateState = candidates.isEmpty() ? "no-entities-in-search-box" : "not-eligible";
+            for (ItemEntity candidate : candidates) {
                 double distance = this.owner.distanceToSqr(candidate);
+                boolean eligible = this.owner.isBedrockPickupItemEligible(candidate, this.options);
+                this.lastCandidateState = "position=" + candidate.position()
+                    + ", alive=" + candidate.isAlive()
+                    + ", pickupDelay=" + candidate.hasPickUpDelay()
+                    + ", stack=" + candidate.getItem()
+                    + ", canHold=" + this.owner.canHoldItem(candidate.getItem())
+                    + ", eligible=" + eligible
+                    + ", distanceSqr=" + distance;
+                if (!eligible) continue;
+                this.eligibleCandidates++;
                 if (distance <= closestDistance) {
                     closestDistance = distance;
                     this.target = candidate;
                 }
             }
+            if (this.target != null) this.lastTargetPosition = this.target.position();
             return this.target != null;
         }
 
@@ -1225,17 +1522,24 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         @Override
         public void start() {
             this.repathDelay = 0;
-            if (this.target != null) this.owner.getNavigation().moveTo(this.target, this.speedMultiplier);
+            if (this.target != null) {
+                this.lastTargetPosition = this.target.position();
+                this.owner.getNavigation().moveTo(this.target, this.speedMultiplier);
+            }
         }
 
         @Override
         public void tick() {
+            this.tickCalls++;
             if (this.target == null) return;
             if (this.owner.distanceToSqr(this.target) <= this.goalRadius * this.goalRadius) {
                 ItemEntity pickup = this.target;
+                this.lastTargetPosition = pickup.position();
+                this.lastAttemptedItem = pickup;
                 this.target = null;
                 this.owner.getNavigation().stop();
-                this.owner.pickUpBedrockItem(pickup, this.options);
+                this.lastPickupAttempted = true;
+                this.lastPickupSucceeded = this.owner.pickUpBedrockItem(pickup, this.options);
                 return;
             }
             if (this.repathDelay-- <= 0) {
@@ -1248,6 +1552,31 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         public void stop() {
             this.target = null;
             this.owner.getNavigation().stop();
+        }
+
+        String debugState() {
+            ItemEntity observed = this.target != null ? this.target : this.lastAttemptedItem;
+            double distance = observed == null ? -1.0D : this.owner.distanceTo(observed);
+            String mainHand = this.owner.getItemBySlot(
+                net.minecraft.world.entity.EquipmentSlot.MAINHAND).toString();
+            return "target=" + this.target
+                + ", lastTargetPosition=" + this.lastTargetPosition
+                + ", observedItemAlive=" + (observed != null && observed.isAlive())
+                + ", distance=" + distance
+                + ", goalRadius=" + this.goalRadius
+                + ", speedMultiplier=" + this.speedMultiplier
+                + ", eligible=" + (this.target != null
+                    && this.owner.isBedrockPickupItemEligible(this.target, this.options))
+                + ", pickupAttempted=" + this.lastPickupAttempted
+                + ", pickupSucceeded=" + this.lastPickupSucceeded
+                + ", tickCalls=" + this.tickCalls
+                + ", searchCalls=" + this.searchCalls
+                + ", candidatesSeen=" + this.candidatesSeen
+                + ", eligibleCandidates=" + this.eligibleCandidates
+                + ", maxDistance=" + this.maxDistance
+                + ", searchHeight=" + this.searchHeight
+                + ", lastCandidateState=" + this.lastCandidateState
+                + ", mainHand=" + mainHand;
         }
     }
 
@@ -1287,6 +1616,27 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         double movementSpeed = 0.25D;
         double attackDamage = profile.attackDamage();
 
+        // Root components establish the baseline; active component groups
+        // override them in activation order, matching Bedrock inheritance.
+        JsonElement rootHealth = BedrockEntityEventRegistry.getRootComponent(
+            entityId, "minecraft:health");
+        if (rootHealth != null && rootHealth.isJsonObject()) {
+            Double value = readFiniteNumber(rootHealth.getAsJsonObject().get("max"));
+            if (value != null && value >= 1.0D && value <= 1024.0D) maxHealth = value;
+        }
+        JsonElement rootMovement = BedrockEntityEventRegistry.getRootComponent(
+            entityId, "minecraft:movement");
+        if (rootMovement != null && rootMovement.isJsonObject()) {
+            Double value = readFiniteNumber(rootMovement.getAsJsonObject().get("value"));
+            if (value != null && value >= 0.0D && value <= 1024.0D) movementSpeed = value;
+        }
+        JsonElement rootAttack = BedrockEntityEventRegistry.getRootComponent(
+            entityId, "minecraft:attack");
+        if (rootAttack != null && rootAttack.isJsonObject()) {
+            Double value = readFiniteNumber(rootAttack.getAsJsonObject().get("damage"));
+            if (value != null && value >= 0.0D && value <= 2048.0D) attackDamage = value;
+        }
+
         for (String groupId : this.bedrockComponentGroups) {
             JsonElement groupElement = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
             if (groupElement == null || !groupElement.isJsonObject()) continue;
@@ -1315,6 +1665,8 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         if (healthAttribute != null) healthAttribute.setBaseValue(maxHealth);
         var movementAttribute = this.getAttribute(Attributes.MOVEMENT_SPEED);
         if (movementAttribute != null) movementAttribute.setBaseValue(movementSpeed);
+        var flyingAttribute = this.getAttribute(Attributes.FLYING_SPEED);
+        if (flyingAttribute != null) flyingAttribute.setBaseValue(movementSpeed);
         var attackAttribute = this.getAttribute(Attributes.ATTACK_DAMAGE);
         if (attackAttribute != null) attackAttribute.setBaseValue(attackDamage);
         if (this.getHealth() > maxHealth) this.setHealth((float) maxHealth);
@@ -1332,6 +1684,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         return PathfinderMob.createMobAttributes()
             .add(Attributes.MAX_HEALTH, profile.maxHealth())
             .add(Attributes.MOVEMENT_SPEED, 0.25F)
+            .add(Attributes.FLYING_SPEED, 0.35F)
             .add(Attributes.ATTACK_DAMAGE, profile.attackDamage());
     }
 
@@ -1340,6 +1693,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         return PathfinderMob.createMobAttributes()
             .add(Attributes.MAX_HEALTH, 20.0D)
             .add(Attributes.MOVEMENT_SPEED, 0.25F)
+            .add(Attributes.FLYING_SPEED, 0.35F)
             .add(Attributes.ATTACK_DAMAGE, 1.0D);
     }
 }

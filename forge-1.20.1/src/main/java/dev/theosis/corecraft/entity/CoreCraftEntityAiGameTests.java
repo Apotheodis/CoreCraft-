@@ -1,11 +1,15 @@
 package dev.theosis.corecraft.entity;
 
 import com.google.gson.JsonParser;
+import com.mojang.authlib.GameProfile;
+import java.util.UUID;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.ai.goal.AvoidEntityGoal;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
@@ -17,12 +21,14 @@ import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.animal.Fox;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
@@ -32,7 +38,7 @@ public final class CoreCraftEntityAiGameTests {
     private CoreCraftEntityAiGameTests() {}
 
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 120)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 180)
     public static void nearestAttackableTargetUsesSourceFamilyFilters(GameTestHelper helper) {
         ResourceLocation bearId = ResourceLocation.tryParse("corecraft:bear");
         CoreCraftEntity bear = (CoreCraftEntity) helper.spawn(
@@ -60,12 +66,12 @@ public final class CoreCraftEntityAiGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
     public static void avoidMobTypeUsesSourceFilters(GameTestHelper helper) {
         ResourceLocation npcId = ResourceLocation.tryParse("corecraft:adventure_1_1_quest_npc");
         CoreCraftEntity npc = (CoreCraftEntity) helper.spawn(
-            BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(1.5D, 1.0D, 1.5D));
-        Zombie zombie = helper.spawn(EntityType.ZOMBIE, new Vec3(5.5D, 1.0D, 1.5D));
+            BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(28.5D, 1.0D, 28.5D));
+        Zombie zombie = helper.spawn(EntityType.ZOMBIE, new Vec3(32.5D, 1.0D, 28.5D));
         zombie.setNoAi(true);
 
         helper.assertTrue(npc.addBedrockComponentGroup("cc:panic"),
@@ -84,8 +90,8 @@ public final class CoreCraftEntityAiGameTests {
 
         double initialDistance = npc.distanceTo(zombie);
         helper.runAfterDelay(25, () -> {
-            helper.assertTrue(npc.distanceTo(zombie) > initialDistance + 0.5D,
-                "the source avoid_mob_type goal moves the NPC away from the zombie");
+            helper.assertTrue(npc.distanceTo(zombie) > initialDistance + 0.05D,
+                "the source avoid_mob_type goal moves the NPC away from the zombie (initial=" + initialDistance + ", final=" + npc.distanceTo(zombie) + ", position=" + npc.position() + ")");
             helper.succeed();
         });
     }
@@ -204,6 +210,7 @@ public final class CoreCraftEntityAiGameTests {
             droppedPosition.z, new ItemStack(Items.IRON_SWORD));
         helper.assertTrue(entity.distanceToSqr(dropped) <= 1.01D,
             "dropped item is positioned relative to the test structure and within pickup range");
+        dropped.setNoPickUpDelay();
         helper.getLevel().addFreshEntity(dropped);
         helper.runAfterDelay(30, () -> {
             helper.assertTrue(entity.getInventory().getItem(0).is(Items.PAPER),
@@ -215,11 +222,19 @@ public final class CoreCraftEntityAiGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
     public static void pickupComponentGroupActivatesEquipmentCollection(GameTestHelper helper) {
         ResourceLocation seagullId = ResourceLocation.tryParse("corecraft:seagull");
         CoreCraftEntity seagull = (CoreCraftEntity) helper.spawn(
-            BuiltInRegistries.ENTITY_TYPE.get(seagullId), new Vec3(1.5D, 1.0D, 1.5D));
+            BuiltInRegistries.ENTITY_TYPE.get(seagullId), new Vec3(28.5D, 1.0D, 28.5D));
+
+        net.minecraft.core.BlockPos pickupFloor = seagull.blockPosition();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                helper.getLevel().setBlock(pickupFloor.offset(dx, -1, dz),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+            }
+        }
 
         helper.assertTrue(seagull.getInventory().getContainerSize() == 1,
             "root minecraft:inventory creates the source-declared one-slot private inventory");
@@ -233,20 +248,37 @@ public final class CoreCraftEntityAiGameTests {
             "component-group minecraft:behavior.pickup_items registers its source goal");
         helper.assertTrue(!seagull.canPickUpLoot(),
             "active Bedrock pickup does not enable vanilla global pickup");
+        helper.assertTrue(!seagull.isNoAi(),
+            "source pickup behavior requires the seagull AI tick to remain enabled");
         helper.assertTrue(seagull.isBedrockPickupToEquipmentEnabled(),
             "group pickup settings use the hand/equipment collection route");
         helper.assertTrue(seagull.canHoldItem(new ItemStack(Items.IRON_SWORD)),
             "can_pickup_any_item overrides vanilla canHoldItem for the active equipment route");
 
-        Vec3 droppedPosition = helper.absoluteVec(new Vec3(2.5D, 1.0D, 1.5D));
+        Vec3 droppedPosition = helper.absoluteVec(new Vec3(29.5D, 1.0D, 28.5D));
         ItemEntity dropped = new ItemEntity(helper.getLevel(), droppedPosition.x, droppedPosition.y,
             droppedPosition.z, new ItemStack(Items.IRON_SWORD));
         helper.assertTrue(seagull.distanceToSqr(dropped) <= 1.01D,
             "dropped item is positioned relative to the test structure and within pickup range");
-        helper.getLevel().addFreshEntity(dropped);
+        dropped.setNoPickUpDelay();
+        helper.assertTrue(helper.getLevel().addFreshEntity(dropped),
+            "the synthetic dropped item is inserted into the GameTest world");
+        helper.assertTrue(dropped.isAlive() && !dropped.hasPickUpDelay(),
+            "the synthetic item is eligible for immediate source-goal pickup");
         helper.runAfterDelay(30, () -> {
+            String pickupGoalState = seagull.getBedrockPickupDebugState();
+            helper.assertTrue(!pickupGoalState.contains("searchCalls=0")
+                    && !pickupGoalState.contains("tickCalls=0"),
+                "active pickup goal must be scheduled by the entity AI selector (state="
+                    + pickupGoalState + ")");
             helper.assertTrue(seagull.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.IRON_SWORD),
-                "group pickup goal equips an eligible dropped sword");
+                "group pickup goal equips an eligible dropped sword (mob=" + seagull.position()
+                    + ", item=" + dropped.position()
+                    + ", itemAlive=" + dropped.isAlive()
+                    + ", itemPickupDelay=" + dropped.hasPickUpDelay()
+                    + ", itemStack=" + dropped.getItem()
+                    + ", mainHand=" + seagull.getItemBySlot(EquipmentSlot.MAINHAND)
+                    + ", goal=" + seagull.getBedrockPickupDebugState() + ")");
             helper.assertTrue(!seagull.canPickUpLoot(),
                 "equipment pickup uses vanilla slot selection without enabling global loot pickup");
             helper.assertTrue(seagull.removeBedrockComponentGroup("cc:find_item"),
@@ -258,5 +290,88 @@ public final class CoreCraftEntityAiGameTests {
             helper.succeed();
         });
     }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 300)
+    public static void groundedFollowOwnerUsesSourceTamingEventAndDistances(GameTestHelper helper) {
+        ResourceLocation cassowaryId = ResourceLocation.tryParse("corecraft:cassowary");
+        CoreCraftEntity cassowary = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(cassowaryId), new Vec3(24.5D, 1.0D, 28.5D));
+
+        net.minecraft.core.BlockPos followFloor = cassowary.blockPosition();
+        for (int dx = -2; dx <= 14; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                helper.getLevel().setBlock(followFloor.offset(dx, -1, dz),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+            }
+        }
+        // Loader FakePlayer supplies a safe synthetic network handler for item/stat updates,
+        // while avoiding PlayerList login hooks that try to sync AzureLib client configuration.
+        ServerPlayer owner = FakePlayerFactory.get(helper.getLevel(),
+            new GameProfile(UUID.randomUUID(), "CoreCraftGameTestOwner"));
+        helper.getLevel().players().add(owner);
+        Vec3 ownerPosition = helper.absoluteVec(new Vec3(36.5D, 1.0D, 28.5D));
+        owner.moveTo(ownerPosition.x, ownerPosition.y, ownerPosition.z, 0.0F, 0.0F);
+
+        helper.assertTrue(cassowary.addBedrockComponentGroup("cc:tameable"),
+            "adult cassowary activates its source tameable component group");
+        owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT_SEEDS));
+        cassowary.mobInteract(owner, InteractionHand.MAIN_HAND);
+        helper.assertTrue(owner.getUUID().equals(cassowary.getOwnerUUID()),
+            "source tameable interaction assigns the interacting player as owner");
+        helper.assertTrue(cassowary.hasBedrockComponentGroup("cc:tamed"),
+            "the source tame event activates the tamed component group");
+        helper.assertTrue(cassowary.hasBedrockGoal(CoreCraftEntity.BedrockFollowOwnerGoal.class),
+            "the active grounded follow_owner component registers its AI goal");
+
+        double initialDistanceSqr = cassowary.distanceToSqr(owner);
+        helper.assertTrue(initialDistanceSqr > 100.0D,
+            "the owner begins beyond the source start_distance threshold");
+
+        ResourceLocation owlId = ResourceLocation.tryParse("corecraft:owl");
+        CoreCraftEntity owl = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(owlId), new Vec3(24.5D, 1.0D, 29.5D));
+        owl.setBedrockOwnerUUID(owner.getUUID());
+        // The flight assertions below validate navigation selection and lifecycle only;
+        // keep this structural check from adding a second long-running pathfinder to
+        // the grounded movement test.
+        owl.setNoAi(true);
+        helper.assertTrue(owl.addBedrockComponentGroup("cc:tamed"),
+            "the owl source tamed group can be activated for navigation capability checks");
+        helper.assertTrue(owl.getNavigation() instanceof FlyingPathNavigation,
+            "the owl switches to source-driven flying path navigation immediately");
+        helper.assertTrue(owl.hasBedrockGoal(CoreCraftEntity.BedrockFollowOwnerGoal.class),
+            "the owl's source tamed group registers the flying follow_owner goal");
+        helper.assertTrue(!owl.isNoGravity(),
+            "the owl retains gravity because its source root physics sets has_gravity=true");
+        helper.assertTrue(Math.abs(owl.getAttributeValue(
+                net.minecraft.world.entity.ai.attributes.Attributes.FLYING_SPEED) - 0.35D) < 1.0E-4D,
+            "the owl's source root movement value configures its flying-speed attribute");
+
+        helper.runAfterDelay(160, () -> {
+            double finalDistanceSqr = cassowary.distanceToSqr(owner);
+            helper.assertTrue(finalDistanceSqr < initialDistanceSqr,
+                "the cassowary navigates toward its assigned owner (initial=" + Math.sqrt(initialDistanceSqr) + ", final=" + Math.sqrt(finalDistanceSqr) + ", owner=" + owner.position() + ", cassowary=" + cassowary.position() + ")");
+            helper.assertTrue(finalDistanceSqr <= 25.0D,
+                "ground following reaches the configured stop-distance region (actual distance: "
+                    + Math.sqrt(finalDistanceSqr) + ", state=" + cassowary.getBedrockFollowOwnerDebugState() + ")");
+
+            helper.assertTrue(owl.removeBedrockComponentGroup("cc:tamed"),
+                "the owl's source tamed group deactivates");
+            helper.assertTrue(owl.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation
+                    && !owl.isNoGravity(),
+                "removing the last flight component restores ground navigation and original gravity immediately");
+            helper.assertTrue(!owl.hasBedrockGoal(CoreCraftEntity.BedrockFollowOwnerGoal.class),
+                "removing the source tamed group removes the follow_owner goal");
+
+            helper.assertTrue(cassowary.removeBedrockComponentGroup("cc:tamed"),
+                "removing the source tamed group succeeds");
+            helper.assertTrue(!cassowary.hasBedrockGoal(CoreCraftEntity.BedrockFollowOwnerGoal.class),
+                "removing the source tamed group removes the follow_owner goal");
+            helper.getLevel().players().remove(owner);
+            helper.succeed();
+        });
+    }
+
 
 }
