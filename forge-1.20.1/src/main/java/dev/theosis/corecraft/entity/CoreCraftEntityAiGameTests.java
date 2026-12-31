@@ -557,14 +557,14 @@ public final class CoreCraftEntityAiGameTests {
             for (int dz = -2; dz <= 2; dz++) {
                 helper.getLevel().setBlock(floorOrigin.offset(dx, -2, dz),
                     net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
-                // Leave the approach lane open: a second stone layer here occupies
-                // the capybara's movement volume and makes the mud target unreachable.
-                // The shared empty template can also leave solid blocks above the spawn
-                // plane; explicitly clear two blocks of headroom for the entire route.
-                helper.getLevel().setBlock(floorOrigin.offset(dx, 1, dz),
-                    net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
-                helper.getLevel().setBlock(floorOrigin.offset(dx, 2, dz),
-                    net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+                // floorOrigin is captured at spawn time, before the capybara settles
+                // onto the platform. The live entity can therefore be one block lower.
+                // Clear from floorOrigin.y through three blocks above it so the entire
+                // walking volume is open even after that initial settling step.
+                for (int dy = 0; dy <= 3; dy++) {
+                    helper.getLevel().setBlock(floorOrigin.offset(dx, dy, dz),
+                        net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+                }
             }
         }
         net.minecraft.core.BlockPos mud = capybara.blockPosition().offset(7, -1, 0);
