@@ -33,10 +33,22 @@ class WearableRuntimeAssetExportTests(unittest.TestCase):
             models = resources / "models" / "armor"
 
             model_definitions = {
-                "geometry.cc.helmet": [{"name": "head", "cubes": [{"origin": [0, 0, 0], "size": [8, 8, 8]}]}],
+                "geometry.cc.helmet": [
+                    {"name": "waist", "cubes": []},
+                    {"name": "body", "parent": "waist", "cubes": []},
+                    {"name": "head", "parent": "body", "cubes": [{"origin": [0, 0, 0], "size": [8, 8, 8]}]},
+                ],
                 "geometry.cc.item": [{"name": "icon", "cubes": [{"origin": [0, 0, 0], "size": [1, 1, 1]}]}],
-                "geometry.cc.backpack": [{"name": "body", "cubes": [{"origin": [0, 0, 0], "size": [8, 8, 8]}]}],
-                "geometry.cc.antler": [{"name": "head", "cubes": []}, {"name": "antlers", "parent": "head", "cubes": [{"origin": [0, 0, 0], "size": [4, 4, 4]}]}],
+                "geometry.cc.backpack": [
+                    {"name": "waist", "cubes": []},
+                    {"name": "body", "parent": "waist", "cubes": [{"origin": [0, 0, 0], "size": [8, 8, 8]}]},
+                ],
+                "geometry.cc.antler": [
+                    {"name": "waist", "cubes": []},
+                    {"name": "body", "parent": "waist", "cubes": []},
+                    {"name": "head", "parent": "body", "cubes": []},
+                    {"name": "antlers", "parent": "head", "cubes": [{"origin": [0, 0, 0], "size": [4, 4, 4]}]},
+                ],
                 "geometry.cc.helmet_crate": [{"name": "crate", "cubes": [{"origin": [0, 0, 0], "size": [2, 2, 2]}]}],
             }
             for identifier, bones in model_definitions.items():
@@ -53,7 +65,7 @@ class WearableRuntimeAssetExportTests(unittest.TestCase):
                 "textures/armor/antler_detail",
             )
             dimensions = {
-                "textures/armor/helmet": (64, 32),
+                "textures/armor/helmet": (128, 128),
                 "textures/backpack/icon": (16, 16),
                 "textures/backpack/worn": (32, 32),
                 "textures/armor/antler_base": (64, 32),
@@ -102,8 +114,12 @@ class WearableRuntimeAssetExportTests(unittest.TestCase):
             self.assertTrue(entries["sample_helmet"]["runtime_model_supported"])
             self.assertEqual(entries["sample_helmet"]["render_model_variant"], "default")
             self.assertTrue(entries["sample_helmet"]["runtime_armor_supported"])
-            self.assertEqual(entries["sample_helmet"]["geometry_variants"]["default"]["bone_names"], ["head"])
+            self.assertEqual(entries["sample_helmet"]["geometry_variants"]["default"]["bone_names"], ["body", "head", "waist"])
+            self.assertEqual(entries["sample_helmet"]["parent_bones"], ["body", "waist"])
             self.assertEqual(entries["sample_helmet"]["vanilla_armor_texture"], "corecraft:sample_helmet")
+            self.assertEqual(entries["sample_helmet"]["vanilla_armor_texture_source"], "transparent")
+            self.assertTrue((output / "assets/corecraft/textures/models/armor/sample_helmet_layer_1.png").is_file())
+            self.assertEqual(exporter.png_dimensions(output / "assets/corecraft/textures/models/armor/sample_helmet_layer_1.png"), (64, 32))
             self.assertEqual(entries["sample_helmet"]["durability"], 256)
             self.assertEqual(entries["sample_helmet"]["max_stack_size"], 1)
             self.assertTrue(entries["sample_helmet"]["dispensable"])
@@ -115,12 +131,17 @@ class WearableRuntimeAssetExportTests(unittest.TestCase):
             self.assertTrue(entries["sample_backpack"]["runtime_model_supported"])
             self.assertEqual(entries["sample_backpack"]["render_model_variant"], "armor")
             self.assertEqual(entries["sample_backpack"]["render_texture_variant"], "armor")
+            self.assertTrue(entries["sample_backpack"]["runtime_backpack_supported"])
+            self.assertEqual(entries["sample_backpack"]["parent_bones"], ["waist"])
 
             self.assertFalse(entries["sample_antler"]["runtime_model_supported"])
             self.assertFalse(entries["sample_antler"]["runtime_armor_supported"])
             self.assertTrue(entries["sample_antler"]["runtime_armor_overlay_supported"])
             self.assertEqual(entries["sample_antler"]["render_overlay_model_variant"], "detail")
+            self.assertEqual(entries["sample_antler"]["render_overlay_texture_variant"], "detail")
+            self.assertEqual(entries["sample_antler"]["overlay_parent_bones"], ["body", "head", "waist"])
             self.assertEqual(entries["sample_antler"]["vanilla_armor_texture"], "corecraft:sample_antler")
+            self.assertEqual(entries["sample_antler"]["vanilla_armor_texture_source"], "bedrock")
             self.assertIn("detail", entries["sample_antler"]["geometry_variants"])
             self.assertEqual(entries["sample_antler"]["missing_geometry_variants"][0]["reference"], "geometry.humanoid.armor.helmet")
 
