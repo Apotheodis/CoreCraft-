@@ -663,107 +663,6 @@ def export_wearable_assets(
     }
 
 
-
-BETTER_COMBAT_WEAPON_ARCHETYPES = {"sweep", "lunge", "heavy"}
-BETTER_COMBAT_WEAPON_PATH_MARKERS = (
-    "spear", "javelin", "battle_axe", "hammer", "stormbreaker",
-    "fire_sword", "ice_sword", "staff", "scythe", "greatsword",
-)
-BETTER_COMBAT_PRESETS = {
-    "sword", "axe", "dagger", "spear", "hammer", "heavy_axe",
-    "battlestaff", "scythe", "claymore", "mace", "sickle",
-}
-
-
-def classify_better_combat_weapon(item: dict[str, Any]) -> str | None:
-    """Mirror WeaponRules.isWeapon and map the source item to a Better Combat preset."""
-    item_id = str(item.get("id", "")).lower().split(":", 1)[-1]
-    archetype = str(item.get("weapon", "") or "").lower()
-    if not item_id:
-        return None
-    is_weapon = (
-        archetype in BETTER_COMBAT_WEAPON_ARCHETYPES
-        or any(marker in item_id for marker in BETTER_COMBAT_WEAPON_PATH_MARKERS)
-    )
-    if not is_weapon:
-        return None
-
-    if "spear" in item_id or "javelin" in item_id:
-        return "spear"
-    if "battle_axe" in item_id or "stormbreaker" in item_id:
-        return "heavy_axe"
-    if "hammer" in item_id:
-        return "hammer"
-    if "fire_sword" in item_id or "ice_sword" in item_id:
-        return "sword"
-    if "staff" in item_id:
-        return "battlestaff"
-    if "scythe" in item_id:
-        return "scythe"
-    if "greatsword" in item_id:
-        return "claymore"
-    if "dagger" in item_id or "knife" in item_id:
-        return "dagger"
-    if "sickle" in item_id:
-        return "sickle"
-    if "mace" in item_id or "club" in item_id:
-        return "mace"
-    if "axe" in item_id:
-        return "axe"
-    return "sword"
-
-
-def export_better_combat_weapon_attributes(
-    catalog: dict[str, Any],
-    output: Path,
-) -> dict[str, Any]:
-    """Generate optional Better Combat data-driven weapon profiles for Core Craft weapons."""
-    records: list[dict[str, str]] = []
-    parent_counts: dict[str, int] = {}
-    seen: set[str] = set()
-    for item in sorted(catalog.get("items", []), key=lambda entry: str(entry.get("id", ""))):
-        if not isinstance(item, dict):
-            continue
-        item_id = str(item.get("id", "")).lower().split(":", 1)[-1]
-        parent = classify_better_combat_weapon(item)
-        if parent is None:
-            continue
-        if not re.fullmatch(r"[a-z0-9_./-]+", item_id) or ".." in item_id.split("/"):
-            raise ValueError(f"Unsafe Better Combat item identifier: {item_id!r}")
-        if item_id in seen:
-            raise ValueError(f"Duplicate Better Combat weapon identifier: {item_id}")
-        if parent not in BETTER_COMBAT_PRESETS:
-            raise ValueError(f"Unknown Better Combat preset: {parent}")
-        seen.add(item_id)
-
-        relative = f"data/corecraft/weapon_attributes/{item_id}.json"
-        write_json(output / relative, {"parent": f"bettercombat:{parent}"})
-        parent_counts[parent] = parent_counts.get(parent, 0) + 1
-        records.append({
-            "id": item_id,
-            "bedrock_identifier": str(item.get("bedrock_identifier", "")),
-            "source_weapon_archetype": str(item.get("weapon", "") or ""),
-            "parent": f"bettercombat:{parent}",
-            "resource": f"corecraft:weapon_attributes/{item_id}",
-        })
-
-    manifest = {
-        "schema_version": 1,
-        "source": SOURCE,
-        "integration": "bettercombat",
-        "optional_dependency": True,
-        "items": records,
-        "parent_counts": dict(sorted(parent_counts.items())),
-    }
-    write_json(output / "assets/corecraft/bedrock/bettercombat-weapons.json", manifest)
-    return {
-        "weapon_items": len(records),
-        "parent_counts": dict(sorted(parent_counts.items())),
-        "manifest_resource": "assets/corecraft/bedrock/bettercombat-weapons.json",
-        "resource_directory": "data/corecraft/weapon_attributes/",
-    }
-
-
 def export_assets(output: Path, report_path: Path | None = None) -> dict[str, Any]:
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="corecraft-entity-assets-") as temp:
@@ -1005,7 +904,6 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
             "entities": dict(sorted(entities.items())),
         })
         wearable_report = export_wearable_assets(catalog, resource_root, geometry_index, output)
-        better_combat_report = export_better_combat_weapon_attributes(catalog, output)
 
         bones = cubes = 0
         for geometry_id in exported_models:
@@ -1052,7 +950,6 @@ def export_assets(output: Path, report_path: Path | None = None) -> dict[str, An
             "invalid_client_definitions": invalid_client,
             "manifest_resource": "assets/corecraft/bedrock/entity-renderers.json",
             "wearables": wearable_report,
-            "better_combat": better_combat_report,
         }
         if report_path:
             write_json(report_path, report)
