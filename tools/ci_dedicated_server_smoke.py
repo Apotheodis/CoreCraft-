@@ -39,7 +39,7 @@ def collect_runtime_dependencies(libs_dir: Path) -> list[Path]:
     return selected
 
 
-def prepare_server_directory(run_dir: Path, runtime_jars: list[Path]) -> Path:
+def prepare_server_directory(run_dir: Path, runtime_jars: list[Path], *, stage_jars: bool = True) -> Path:
     """Stage the dedicated-server profile without deleting unrelated run data."""
     run_dir.mkdir(parents=True, exist_ok=True)
     mods_dir = run_dir / "mods"
@@ -52,8 +52,9 @@ def prepare_server_directory(run_dir: Path, runtime_jars: list[Path]) -> Path:
         if path.is_file():
             path.unlink()
 
-    for jar in runtime_jars:
-        shutil.copy2(jar, mods_dir / jar.name)
+    if stage_jars:
+        for jar in runtime_jars:
+            shutil.copy2(jar, mods_dir / jar.name)
 
     staged_names = {path.name.lower() for path in mods_dir.glob("*.jar")}
     omitted = sorted(
@@ -136,7 +137,11 @@ def run_server_smoke(
         raise RuntimeError(f"Gradle wrapper not found: {gradlew}")
 
     runtime_jars = collect_runtime_dependencies(project_dir / "libs")
-    mods_dir = prepare_server_directory(run_dir, runtime_jars)
+    # ForgeGradle development runs need mapped runtime dependencies on
+    # their transformed classpath. NeoForge's ModDevGradle server consumes
+    # ordinary production mod JARs from the run/mods directory.
+    stage_jars = project_dir.name.startswith("neoforge-")
+    mods_dir = prepare_server_directory(run_dir, runtime_jars, stage_jars=stage_jars)
     log_path = project_dir / "build" / "ci-dedicated-server-smoke.log"
     log_path.parent.mkdir(parents=True, exist_ok=True)
     # ForgeGradle 6 registers run tasks during projectsEvaluated; its
@@ -154,6 +159,10 @@ def run_server_smoke(
     print("Staged mod JARs:")
     for jar in sorted(mods_dir.glob("*.jar")):
         print(f"  - {jar.name}")
+    if stage_jars:
+        print("Runtime libraries staged into the NeoForge mods directory.")
+    else:
+        print("Forge runtime dependencies are supplied through fg.deobf runtimeClasspath.")
     print("Deliberately absent: Fancy Tab Sections, FTB Quests")
     print("Launching: " + " ".join(command))
 

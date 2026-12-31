@@ -99,8 +99,13 @@ repositories {
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     // Published AzureLib / Fancy Tab Sections jars are production (SRG) artifacts.
-    compileOnly fg.deobf("maven.modrinth:7zlUOZvb:e4ZiVdR5")
+    // Runtime mod JARs must pass through ForgeGradle's deobfuscation
+    // transform in the named-mapping development server/client runs.
+    implementation fg.deobf("maven.modrinth:7zlUOZvb:e4ZiVdR5")
     compileOnly fg.deobf(files("libs/fancytabsections-7.0-FORGE-1.20.1.jar"))
+    runtimeOnly fg.deobf(files("libs/bettercombat-forge-1.9.0+1.20.1.jar"))
+    runtimeOnly fg.deobf(files("libs/player-animation-lib-forge-1.0.2-rc1+1.20.jar"))
+    runtimeOnly fg.deobf(files("libs/cloth-config-11.1.165-forge.jar"))
 }
 
 tasks.named('processResources', ProcessResources).configure {

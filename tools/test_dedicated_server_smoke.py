@@ -44,6 +44,17 @@ class DedicatedServerSmokeProfileTests(unittest.TestCase):
             self.assertIn("online-mode=false", properties)
             self.assertIn("spawn-protection=0", properties)
 
+    def test_forge_development_profile_uses_deobfuscated_runtime_classpath(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            runtime = []
+            for name in ("azurelib.jar", "bettercombat.jar", "player-animation-lib.jar", "cloth-config.jar"):
+                jar = root / name
+                jar.write_bytes(b"test")
+                runtime.append(jar)
+            mods_dir = prepare_server_directory(root / "run", runtime, stage_jars=False)
+            self.assertEqual(list(mods_dir.glob("*.jar")), [])
+
     def test_dependency_resolution_fails_closed_for_missing_or_ambiguous_jars(self):
         with tempfile.TemporaryDirectory() as temp:
             libs = Path(temp)
