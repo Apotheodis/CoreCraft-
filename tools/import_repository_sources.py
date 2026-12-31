@@ -512,7 +512,10 @@ def build_wearable_source_audit(import_root: Path, output_dir: Path, coverage: d
 
             texture_refs = sorted(set(_string_values(description.get("textures", {}))))
             geometry_refs = sorted(set(_string_values(description.get("geometry", {}))))
-            controller_refs = sorted(set(_string_values(description.get("render_controllers", []))))
+            controller_refs = sorted({
+                value for value in _string_values(description.get("render_controllers", []))
+                if value.startswith("controller.")
+            })
             controller_data: dict[str, Any] = {}
             for controller_ref in controller_refs:
                 match = render_controller_index.get(controller_ref)
