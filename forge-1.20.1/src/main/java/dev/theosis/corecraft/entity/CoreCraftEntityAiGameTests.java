@@ -557,10 +557,8 @@ public final class CoreCraftEntityAiGameTests {
             for (int dz = -2; dz <= 2; dz++) {
                 helper.getLevel().setBlock(floorOrigin.offset(dx, -2, dz),
                     net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
-                if (dx < 7) {
-                    helper.getLevel().setBlock(floorOrigin.offset(dx, -1, dz),
-                        net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
-                }
+                // Leave the approach lane open: a second stone layer here occupies
+                // the capybara's movement volume and makes the mud target unreachable.
             }
         }
         net.minecraft.core.BlockPos mud = capybara.blockPosition().offset(7, -1, 0);
