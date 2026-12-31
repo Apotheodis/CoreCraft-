@@ -1,6 +1,5 @@
 package dev.theosis.corecraft.compat;
 
-import dev.theosis.corecraft.registry.BlockRegistry;
 import dev.theosis.corecraft.registry.ModCreativeTabs;
 import dev.theosis.corecraft.tabs.CoreCraftSection;
 import net.mcexpanded.fancytabsections.FancyTabSections;

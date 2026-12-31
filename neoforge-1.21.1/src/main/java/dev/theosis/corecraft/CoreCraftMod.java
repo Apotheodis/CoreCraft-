@@ -21,9 +21,17 @@ public class CoreCraftMod {
         ModRegistries.register(modBus);
         dev.theosis.corecraft.registry.BlockRegistry.logSummary();
         if (CoreCraftConfig.get().enableFancyTabSections && ModList.get().isLoaded("fancytabsections")) {
-            FancyTabIntegration.register(modBus);
+            try {
+                FancyTabIntegration.register(modBus);
+            } catch (LinkageError | RuntimeException integrationFailure) {
+                LOGGER.warn("Fancy Tab Sections integration is unavailable; continuing without the optional tab extension", integrationFailure);
+            }
         }
-        FtbQuestsBridge.init();
+        try {
+            FtbQuestsBridge.init();
+        } catch (LinkageError | RuntimeException integrationFailure) {
+            LOGGER.warn("FTB Quests API detection failed; Core Craft progression remains available without the optional bridge", integrationFailure);
+        }
         LOGGER.info("Core Craft systems initialized: CoreCraftConfig, PortalSystem (persistent SavedData), VillagerTradeSystem, QuestSystem, FtbQuestsBridge");
     }
 }
