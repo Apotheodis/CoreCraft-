@@ -1,5 +1,7 @@
 package dev.theosis.corecraft;
 
+import dev.theosis.corecraft.client.BedrockWearableAssets;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -472,6 +474,40 @@ public final class SelfTest {
         check(wearableEntries.stream().filter(ContentCatalog.Entry::isOffhandWearable)
                 .allMatch(e -> e.wearableProtection() == 0),
             "catalog: backpacks do not acquire armor protection");
+        int customArmorModels = 0;
+        int armorDetailOverlays = 0;
+        int vanillaArmorFallbacks = 0;
+        int backpackModels = 0;
+        boolean wearableAssetsComplete = true;
+        for (ContentCatalog.Entry entry : wearableEntries) {
+            BedrockWearableAssets.Asset asset = BedrockWearableAssets.get(entry.id());
+            wearableAssetsComplete &= asset != null;
+            if (asset == null) continue;
+            if (entry.isArmorWearable()) {
+                if (asset.runtimeArmorSupported()) {
+                    customArmorModels++;
+                    wearableAssetsComplete &= asset.model() != null && asset.texture() != null
+                        && !asset.parentBones().isEmpty();
+                } else if (asset.runtimeArmorOverlaySupported()) {
+                    armorDetailOverlays++;
+                    wearableAssetsComplete &= asset.overlayModel() != null && asset.overlayTexture() != null
+                        && !asset.overlayParentBones().isEmpty();
+                } else {
+                    vanillaArmorFallbacks++;
+                }
+            } else if (entry.isOffhandWearable()) {
+                if (asset.runtimeBackpackSupported()) {
+                    backpackModels++;
+                    wearableAssetsComplete &= asset.model() != null && asset.texture() != null
+                        && !asset.parentBones().isEmpty();
+                }
+            }
+        }
+        check(wearableAssetsComplete && customArmorModels == 14 && armorDetailOverlays == 2
+                && vanillaArmorFallbacks == 1 && backpackModels == 17,
+            "wearable render manifest: 14 geo armor, 2 composite antler overlays, 1 vanilla chest fallback, 17 backpacks"
+                + " (geo=" + customArmorModels + ", overlays=" + armorDetailOverlays
+                + ", vanilla=" + vanillaArmorFallbacks + ", backpacks=" + backpackModels + ")");
         check(!dupItems, "zero duplicate imported item ids");
         check(!badBlocks && !badItems, "all imported ids use valid ResourceLocation characters");
         boolean overlap = false;
