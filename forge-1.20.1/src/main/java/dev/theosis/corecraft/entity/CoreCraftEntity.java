@@ -1274,7 +1274,8 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         if (equipment) {
             ItemStack source = itemEntity.getItem();
             ItemStack offered = source.copy();
-            EquipmentSlot slot = LivingEntity.getEquipmentSlotForItem(offered);
+            net.minecraft.world.entity.EquipmentSlot slot =
+                net.minecraft.world.entity.LivingEntity.getEquipmentSlotForItem(offered);
             ItemStack current = this.getItemBySlot(slot);
             if (!this.canHoldItem(offered) || !this.canReplaceCurrentItem(offered, current)) {
                 return false;
