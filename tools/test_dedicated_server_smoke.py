@@ -50,6 +50,7 @@ class DedicatedServerSmokeProfileTests(unittest.TestCase):
             self.assertIn("enable-rcon=true", properties)
             self.assertIn(f"rcon.password={password}", properties)
             self.assertIn(f"rcon.port={RCON_PORT}", properties)
+            self.assertIn("server-ip=127.0.0.1", properties)
 
     def test_forge_development_profile_uses_deobfuscated_runtime_classpath(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -59,7 +60,7 @@ class DedicatedServerSmokeProfileTests(unittest.TestCase):
                 jar = root / name
                 jar.write_bytes(b"test")
                 runtime.append(jar)
-            mods_dir = prepare_server_directory(root / "run", runtime, stage_jars=False)
+            mods_dir, _password = prepare_server_directory(root / "run", runtime, stage_jars=False)
             self.assertEqual(list(mods_dir.glob("*.jar")), [])
 
     def test_rcon_packet_encoding_and_response_parsing(self):

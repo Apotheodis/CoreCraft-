@@ -91,6 +91,7 @@ def prepare_server_directory(
         "enable-rcon": "true",
         "rcon.password": rcon_password,
         "rcon.port": str(RCON_PORT),
+        "server-ip": RCON_HOST,
         "broadcast-rcon-to-ops": "false",
     })
     properties_path.write_text(
@@ -169,12 +170,12 @@ def send_rcon_command(password: str, command: str, *, tolerate_disconnect: bool 
     with socket.create_connection((RCON_HOST, RCON_PORT), timeout=8) as sock:
         sock.settimeout(8)
         sock.sendall(_pack_rcon_packet(1, 3, password))
-        auth_id, _auth_type, _auth_payload = _read_rcon_packet(sock)
-        if auth_id != 1:
+        auth_id, auth_type, _auth_payload = _read_rcon_packet(sock)
+        if auth_id != 1 or auth_type != 2:
             raise RuntimeError("Minecraft RCON authentication failed")
 
-        sock.sendall(_pack_rcon_packet(2, 2, command))
         try:
+            sock.sendall(_pack_rcon_packet(2, 2, command))
             response_id, _response_type, response = _read_rcon_packet(sock)
             if response_id != 2:
                 raise RuntimeError(f"Unexpected RCON response ID {response_id} for command {command!r}")
