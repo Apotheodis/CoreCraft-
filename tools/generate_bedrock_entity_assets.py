@@ -142,9 +142,9 @@ def write_transparent_png(path: Path, width: int = 64, height: int = 32) -> None
         )
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    pixels = b"".join(b"\\x00" + b"\\x00\\x00\\x00\\x00" * width for _ in range(height))
+    pixels = b"".join(b"\x00" + b"\x00\x00\x00\x00" * width for _ in range(height))
     png = (
-        b"\\x89PNG\\r\\n\\x1a\\n"
+        b"\x89PNG\r\n\x1a\n"
         + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
         + chunk(b"IDAT", zlib.compress(pixels))
         + chunk(b"IEND", b"")
