@@ -457,7 +457,9 @@ public final class SelfTest {
         long backpackWearables = wearableEntries.stream().filter(ContentCatalog.Entry::isOffhandWearable).count();
         check(wearableEntries.size() == 34 && helmetWearables == 15 && chestWearables == 1
                 && feetWearables == 1 && backpackWearables == 17,
-            "catalog: all 34 source wearables retain their exact slots");
+            "catalog: source wearable slot distribution (total=" + wearableEntries.size()
+                + ", head=" + helmetWearables + ", chest=" + chestWearables
+                + ", feet=" + feetWearables + ", offhand=" + backpackWearables + ")");
         check(wearableEntries.stream().filter(ContentCatalog.Entry::isArmorWearable)
                 .allMatch(e -> e.maxStackSize() == 1),
             "catalog: armor-slot wearables retain single-item stack limits");
