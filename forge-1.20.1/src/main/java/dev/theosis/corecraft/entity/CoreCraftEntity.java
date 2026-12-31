@@ -1148,7 +1148,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     }
 
     private static java.util.EnumSet<Goal.Flag> readBedrockGoHomeControlFlags(JsonElement value) {
-        java.util.EnumSet<Goal.Flag> flags = java.util.EnumSet.of(Goal.Flag.MOVE);
+        java.util.EnumSet<Goal.Flag> flags = java.util.EnumSet.noneOf(Goal.Flag.class);
         if (value == null || value.isJsonNull()) return flags;
         if (!value.isJsonArray()) return null;
         flags.clear();
