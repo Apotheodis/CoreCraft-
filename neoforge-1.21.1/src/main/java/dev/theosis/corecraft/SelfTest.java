@@ -510,7 +510,7 @@ public final class SelfTest {
                 + ", vanilla=" + vanillaArmorFallbacks + ", backpacks=" + backpackModels + ")");
         int betterCombatProfiles = 0;
         boolean betterCombatResourcesPresent = true;
-        for (ContentCatalog.Entry entry : c.items()) {
+        for (ContentCatalog.Entry entry : catalog.items()) {
             if (!WeaponRules.isWeapon(entry)) continue;
             betterCombatProfiles++;
             try (java.io.InputStream resource = SelfTest.class.getResourceAsStream(
