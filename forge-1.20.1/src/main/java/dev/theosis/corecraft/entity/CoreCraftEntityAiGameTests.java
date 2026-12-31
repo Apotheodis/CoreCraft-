@@ -285,6 +285,69 @@ public final class CoreCraftEntityAiGameTests {
     }
 
     @PrefixGameTestTemplate(false)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 140)
+    public static void randomFlyUsesSourceFlightGroupsAndFindsDestinations(GameTestHelper helper) {
+        ResourceLocation owlId = ResourceLocation.tryParse("corecraft:owl");
+        CoreCraftEntity owl = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(owlId), new Vec3(28.5D, 1.0D, 28.5D));
+
+        net.minecraft.core.BlockPos owlFlightFloor = owl.blockPosition();
+        for (int dx = -12; dx <= 12; dx++) {
+            for (int dz = -12; dz <= 12; dz++) {
+                helper.getLevel().setBlock(owlFlightFloor.offset(dx, -1, dz),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+            }
+        }
+        helper.assertTrue(owl.addBedrockComponentGroup("cc:tamed"),
+            "owl activates the source tamed flight group");
+        helper.assertTrue(owl.getNavigation() instanceof FlyingPathNavigation,
+            "owl uses flying navigation while its source flight group is active");
+        helper.assertTrue(owl.hasBedrockGoal(CoreCraftEntity.BedrockRandomFlyGoal.class),
+            "owl registers source random_fly from its tamed group");
+        Vec3 owlStart = owl.position();
+
+        ResourceLocation seagullId = ResourceLocation.tryParse("corecraft:seagull");
+        CoreCraftEntity seagull = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(seagullId), new Vec3(10.5D, 1.0D, 10.5D));
+
+        net.minecraft.core.BlockPos seagullFlightFloor = seagull.blockPosition();
+        for (int dx = -12; dx <= 12; dx++) {
+            for (int dz = -12; dz <= 12; dz++) {
+                helper.getLevel().setBlock(seagullFlightFloor.offset(dx, -1, dz),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+            }
+        }
+        helper.assertTrue(seagull.addBedrockComponentGroup("cc:flying_with_item"),
+            "seagull activates the source flying-with-item group");
+        helper.assertTrue(seagull.getNavigation() instanceof FlyingPathNavigation,
+            "seagull uses flying navigation while its source flight group is active");
+        helper.assertTrue(seagull.hasBedrockGoal(CoreCraftEntity.BedrockRandomFlyGoal.class),
+            "seagull registers source random_fly from its flying-with-item group");
+        Vec3 seagullStart = seagull.position();
+
+        helper.runAfterDelay(60, () -> {
+            double owlTravelled = owl.distanceToSqr(owlStart);
+            double seagullTravelled = seagull.distanceToSqr(seagullStart);
+            // A short flight can complete before this assertion runs; verify movement rather
+            // than requiring navigation to still be active at the sampling tick.
+            helper.assertTrue(owlTravelled > 0.25D,
+                "owl random_fly produces real movement (distance squared: " + owlTravelled
+                    + ", state=" + owl.getBedrockRandomFlyDebugState() + ")");
+            helper.assertTrue(seagullTravelled > 0.25D,
+                "seagull random_fly produces real movement (distance squared: " + seagullTravelled
+                    + ", state=" + seagull.getBedrockRandomFlyDebugState() + ")");
+            helper.assertTrue(owl.removeBedrockComponentGroup("cc:tamed"),
+                "removing the source tamed group disables owl flight");
+            helper.assertTrue(owl.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation
+                    && !owl.isNoGravity(),
+                "removing the source flight group immediately restores ground navigation and gravity");
+            helper.assertTrue(!owl.hasBedrockGoal(CoreCraftEntity.BedrockRandomFlyGoal.class),
+                "removing the source tamed group removes random_fly");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
     @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 300)
     public static void groundedFollowOwnerUsesSourceTamingEventAndDistances(GameTestHelper helper) {
         ResourceLocation cassowaryId = ResourceLocation.tryParse("corecraft:cassowary");
