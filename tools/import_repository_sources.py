@@ -551,7 +551,7 @@ def build_wearable_source_audit(import_root: Path, output_dir: Path, coverage: d
         "asset_archive": "wearable-source-assets.zip",
     }
     (output_dir / "wearable-source-index.json").write_text(
-        json.dumps(index, indent=2, sort_keys=True, ensure_ascii=False) + "\\n",
+        json.dumps(index, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
 
