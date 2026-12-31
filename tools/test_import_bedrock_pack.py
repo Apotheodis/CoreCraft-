@@ -421,7 +421,10 @@ class Wave5ImporterTest(unittest.TestCase):
         self.assertEqual([s["id"] for s in cov["skipped_recipes"]], ["cc:brew", "cc:future_recipe"])
 
     def test_wearable_profiles_preserve_source_slots_and_stack_defaults(self):
-        write(self.bp / "items" / "iron_cap.json", {
+        bp = make_bp(self.tmp / "src")
+        rp = make_rp(self.tmp / "src")
+        out = self.tmp / "out_wearables"
+        write(bp / "items" / "iron_cap.json", {
             "minecraft:item": {
                 "description": {"identifier": "cc:iron_cap"},
                 "components": {
@@ -434,7 +437,7 @@ class Wave5ImporterTest(unittest.TestCase):
                 },
             },
         })
-        write(self.bp / "items" / "cloth_mask.json", {
+        write(bp / "items" / "cloth_mask.json", {
             "minecraft:item": {
                 "description": {"identifier": "cc:cloth_mask"},
                 "components": {
@@ -443,7 +446,7 @@ class Wave5ImporterTest(unittest.TestCase):
                 },
             },
         })
-        write(self.bp / "items" / "offhand_charm.json", {
+        write(bp / "items" / "offhand_charm.json", {
             "minecraft:item": {
                 "description": {"identifier": "cc:offhand_charm"},
                 "components": {
@@ -452,7 +455,7 @@ class Wave5ImporterTest(unittest.TestCase):
                 },
             },
         })
-        write(self.bp / "items" / "invalid_wearable.json", {
+        write(bp / "items" / "invalid_wearable.json", {
             "minecraft:item": {
                 "description": {"identifier": "cc:invalid_wearable"},
                 "components": {
@@ -461,8 +464,9 @@ class Wave5ImporterTest(unittest.TestCase):
             },
         })
 
-        cov = imp.run_import(self.bp, self.rp, self.out)
-        items = {entry["id"]: entry for entry in self.identifiers()["items"]}
+        cov = imp.run_import(bp, rp, out)
+        identifiers = json.loads((out / "data" / "identifiers.json").read_text())
+        items = {entry["id"]: entry for entry in identifiers["items"]}
 
         self.assertEqual(items["iron_cap"]["wearable_slot"], "slot.armor.head")
         self.assertEqual(items["iron_cap"]["wearable_protection"], 3)
