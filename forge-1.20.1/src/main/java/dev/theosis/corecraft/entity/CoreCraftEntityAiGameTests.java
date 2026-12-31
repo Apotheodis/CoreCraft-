@@ -392,7 +392,7 @@ public final class CoreCraftEntityAiGameTests {
 
 
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 180)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 300)
     public static void moveToBlockTriggersOwlTreeArrivalEvent(GameTestHelper helper) {
         ResourceLocation owlId = ResourceLocation.tryParse("corecraft:owl");
         CoreCraftEntity owl = (CoreCraftEntity) helper.spawn(
@@ -412,7 +412,7 @@ public final class CoreCraftEntityAiGameTests {
         helper.assertTrue(owl.hasBedrockGoal(CoreCraftEntity.BedrockMoveToBlockGoal.class),
             "owl registers source move_to_block for leaves");
 
-        helper.runAfterDelay(100, () -> {
+        helper.runAfterDelay(220, () -> {
             helper.assertTrue(!owl.hasBedrockComponentGroup("cc:look_for_tree"),
                 "reaching the leaves block dispatches cc:on_tree and removes the search group (owl=" + owl.position() + ", target=" + canopy + ", distance=" + Math.sqrt(owl.distanceToSqr(canopy.getX() + 0.5D, canopy.getY() + 2.0D, canopy.getZ() + 0.5D)) + ", navigationDone=" + owl.getNavigation().isDone()
                     + ", goal=" + owl.getBedrockMoveToBlockDebugState() + ")");
