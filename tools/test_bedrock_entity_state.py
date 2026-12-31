@@ -674,10 +674,7 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn("public boolean canHoldItem(ItemStack stack)", source)
             self.assertIn('options.get("can_pickup_any_item")', source)
             self.assertIn("super.canHoldItem(stack)", source)
-            if loader == "forge-1.20.1":
-                self.assertIn("LivingEntity.getEquipmentSlotForItem(offered)", source)
-            else:
-                self.assertIn("this.getEquipmentSlotForItem(offered)", source)
+            self.assertIn("this.getEquipmentSlotForItem(offered)", source)
             self.assertIn("this.canReplaceCurrentItem(offered, current)", source)
             self.assertIn("this.setItemSlot(slot, offered.copy())", source)
             self.assertIn("this.onItemPickup(itemEntity)", source)
