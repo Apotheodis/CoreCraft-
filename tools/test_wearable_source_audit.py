@@ -81,7 +81,7 @@ class WearableSourceAuditTests(unittest.TestCase):
 
             index = json.loads((output / "wearable-source-index.json").read_text(encoding="utf-8"))
             self.assertEqual(index["items"][0]["attachables"][0]["identifier"], "cc:iron_cap")
-            self.assertTrue((output / "wearable-source-index.json").read_bytes().endswith(b"\\n"))
+            self.assertTrue((output / "wearable-source-index.json").read_bytes().endswith(b"\n"))
 
             with zipfile.ZipFile(output / "wearable-source-assets.zip") as archive:
                 names = set(archive.namelist())
