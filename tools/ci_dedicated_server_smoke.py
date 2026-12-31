@@ -170,6 +170,11 @@ def run_server_smoke(
                 raise RuntimeError("FTB Quests was not confirmed absent on the dedicated server.\n" + _tail(log_text))
 
             discovered = loaded_mod_files(log_text)
+            if not any("azurelib" in name for name in discovered):
+                raise RuntimeError(
+                    "AzureLib was staged but not discovered by the dedicated server.\\n"
+                    + _tail(log_text)
+                )
             if not any("bettercombat" in name for name in discovered):
                 raise RuntimeError(
                     "Better Combat was staged but not discovered by the dedicated server.\n"
