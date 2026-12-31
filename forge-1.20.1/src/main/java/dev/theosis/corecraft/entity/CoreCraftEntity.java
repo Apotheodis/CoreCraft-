@@ -1049,6 +1049,60 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         return false;
     }
 
+
+private static List<BedrockMoveToBlockGoal.TargetBlock> readBedrockMoveToBlockTargets(
+            JsonElement value) {
+        if (value == null || !value.isJsonArray() || value.getAsJsonArray().isEmpty()) return List.of();
+        List<BedrockMoveToBlockGoal.TargetBlock> targets = new java.util.ArrayList<>();
+        for (JsonElement entry : value.getAsJsonArray()) {
+            if (!entry.isJsonPrimitive() || !entry.getAsJsonPrimitive().isString()) return List.of();
+            String name = entry.getAsString();
+            if ("minecraft:leaves".equals(name) || "#minecraft:leaves".equals(name)) {
+                targets.add(new BedrockMoveToBlockGoal.TargetBlock(null, true));
+                continue;
+            }
+            if (name.startsWith("cc:")) name = "corecraft:" + name.substring(3);
+            else if (!name.contains(":")) name = "minecraft:" + name;
+            ResourceLocation id = ResourceLocation.tryParse(name);
+            if (id == null || !BuiltInRegistries.BLOCK.containsKey(id)) return List.of();
+            targets.add(new BedrockMoveToBlockGoal.TargetBlock(id, false));
+        }
+        return List.copyOf(targets);
+    }
+
+private static double[] readBedrockMoveToBlockOffset(JsonElement value) {
+        if (value == null) return new double[] {0.0D, 0.0D, 0.0D};
+        if (!value.isJsonArray() || value.getAsJsonArray().size() != 3) return null;
+        double[] offset = new double[3];
+        for (int i = 0; i < 3; i++) {
+            Double component = readFiniteNumber(value.getAsJsonArray().get(i));
+            if (component == null || Math.abs(component) > 64.0D) return null;
+            offset[i] = component;
+        }
+        return offset;
+    }
+
+private static String readBedrockMoveToBlockEvent(JsonElement value) {
+        if (value == null) return "";
+        if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
+            String event = value.getAsString();
+            return event.isBlank() ? null : event;
+        }
+        if (!value.isJsonObject()) return null;
+        JsonObject object = value.getAsJsonObject();
+        JsonElement eventValue = object.get("event");
+        if (eventValue == null || !eventValue.isJsonPrimitive()
+            || !eventValue.getAsJsonPrimitive().isString()) return null;
+        JsonElement targetValue = object.get("target");
+        if (targetValue != null
+            && (!targetValue.isJsonPrimitive() || !targetValue.getAsJsonPrimitive().isString()
+                || !"self".equals(targetValue.getAsString()))) return null;
+        for (String key : object.keySet()) {
+            if (!"event".equals(key) && !"target".equals(key)) return null;
+        }
+        String event = eventValue.getAsString();
+        return event.isBlank() ? null : event;
+    }
     private static int readBedrockGoalInteger(JsonElement value, int fallback, int min, int max) {
         if (value == null) return fallback;
         if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) return -1;
