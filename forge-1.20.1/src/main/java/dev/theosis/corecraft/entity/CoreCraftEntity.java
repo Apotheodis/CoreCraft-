@@ -1339,7 +1339,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private final double stopDistanceSqr;
         private final double speedMultiplier;
         private Player owner;
-        private Vec3 lastRequestedOwnerPosition;
+        private net.minecraft.world.phys.Vec3 lastRequestedOwnerPosition;
         private int repathDelay;
 
         BedrockFollowOwnerGoal(CoreCraftEntity mob, double startDistance,
@@ -1387,7 +1387,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 this.owner, 10.0F, (float) this.mob.getMaxHeadXRot());
             if (this.repathDelay-- <= 0) {
                 this.repathDelay = 10;
-                Vec3 ownerPosition = this.owner.position();
+                net.minecraft.world.phys.Vec3 ownerPosition = this.owner.position();
                 boolean ownerMoved = this.lastRequestedOwnerPosition == null
                     || this.lastRequestedOwnerPosition.distanceToSqr(ownerPosition) > 1.0D;
                 // Keep an active path instead of rebuilding it every ten ticks for a
@@ -1433,7 +1433,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private final double goalRadius;
         private final double speedMultiplier;
         private ItemEntity target;
-        private Vec3 lastTargetPosition;
+        private net.minecraft.world.phys.Vec3 lastTargetPosition;
         private ItemEntity lastAttemptedItem;
         private boolean lastPickupAttempted;
         private Boolean lastPickupSucceeded;
