@@ -1762,6 +1762,9 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private boolean completed;
         private int approachCandidatesChecked;
         private int reachableApproachCandidates;
+        private int approachPathNullCount;
+        private int approachPathUnreachableCount;
+        private final List<String> approachPathDiagnostics = new java.util.ArrayList<>();
         private String lastPathFailureReason = "not-attempted";
 
         BedrockMoveToBlockGoal(CoreCraftEntity mob, List<TargetBlock> targets,
@@ -1803,6 +1806,9 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private boolean findTargetBlock() {
             this.approachCandidatesChecked = 0;
             this.reachableApproachCandidates = 0;
+            this.approachPathNullCount = 0;
+            this.approachPathUnreachableCount = 0;
+            this.approachPathDiagnostics.clear();
             this.lastPathFailureReason = "searching";
             net.minecraft.core.BlockPos origin = this.mob.blockPosition();
             net.minecraft.core.BlockPos selected = this.randomSelection
@@ -1857,6 +1863,24 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                             this.approachCandidatesChecked++;
                             net.minecraft.world.level.pathfinder.Path path =
                                 this.mob.getNavigation().createPath(approach, 0);
+                            if (path == null) {
+                                this.approachPathNullCount++;
+                            } else if (!path.canReach()) {
+                                this.approachPathUnreachableCount++;
+                            }
+                            if (this.approachPathDiagnostics.size() < 10) {
+                                String pathState = path == null ? "null"
+                                    : path.canReach() ? "reachable"
+                                    : "partial(end=" + path.getEndNode() + ")";
+                                String at = String.valueOf(BuiltInRegistries.BLOCK.getKey(
+                                    this.mob.level().getBlockState(approach).getBlock()));
+                                String below = String.valueOf(BuiltInRegistries.BLOCK.getKey(
+                                    this.mob.level().getBlockState(approach.below()).getBlock()));
+                                String above = String.valueOf(BuiltInRegistries.BLOCK.getKey(
+                                    this.mob.level().getBlockState(approach.above()).getBlock()));
+                                this.approachPathDiagnostics.add(approach + "{at=" + at
+                                    + ",below=" + below + ",above=" + above + ",path=" + pathState + "}");
+                            }
                             if (path == null || !path.canReach()) continue;
                             this.reachableApproachCandidates++;
                             double distance = this.mob.distanceToSqr(
@@ -1979,6 +2003,11 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 + ", targetChecks=" + this.targetChecks
                 + ", approachCandidatesChecked=" + this.approachCandidatesChecked
                 + ", reachableApproachCandidates=" + this.reachableApproachCandidates
+                + ", approachPathNullCount=" + this.approachPathNullCount
+                + ", approachPathUnreachableCount=" + this.approachPathUnreachableCount
+                + ", approachPathSamples=" + String.join("|", this.approachPathDiagnostics)
+                + ", onGround=" + this.mob.onGround()
+                + ", mobDimensions=" + this.mob.getBbWidth() + "x" + this.mob.getBbHeight()
                 + ", lastPathFailureReason=" + this.lastPathFailureReason
                 + ", lastTargetDistanceSqr=" + this.lastTargetDistanceSqr
                 + ", lastNavigationDone=" + this.lastNavigationDone
