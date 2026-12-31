@@ -656,6 +656,8 @@ public final class CoreCraftEntityAiGameTests {
             cassowary.addAdditionalSaveData(savedHome);
             helper.assertTrue(savedHome.contains("CoreCraftBedrockHomePosition", net.minecraft.nbt.Tag.TAG_LONG),
                 "go_home must persist its captured home anchor");
+            helper.assertTrue(savedHome.getLong("CoreCraftBedrockHomePosition") == expectedHome.asLong(),
+                "go_home must persist the original home block position");
             Vec3 away = helper.absoluteVec(new Vec3(40.5D, 1.0D, 28.5D));
             cassowary.moveTo(away.x, away.y, away.z, 0.0F, 0.0F);
             helper.assertTrue(cassowary.addBedrockComponentGroup("cc:pregnant"),
