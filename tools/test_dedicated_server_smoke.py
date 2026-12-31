@@ -29,6 +29,11 @@ class DedicatedServerSmokeProfileTests(unittest.TestCase):
             self.assertEqual({path.name for path in runtime}, set(required))
 
             run_dir = root / "run"
+            mods_dir = run_dir / "mods"
+            mods_dir.mkdir(parents=True)
+            (mods_dir / "fancytabsections-previous.jar").write_bytes(b"old")
+            (mods_dir / "ftbquests-previous.jar").write_bytes(b"old")
+            (mods_dir / "corecraft-previous.jar").write_bytes(b"old")
             mods_dir = prepare_server_directory(run_dir, runtime)
             self.assertEqual({path.name for path in mods_dir.glob("*.jar")}, set(required))
             self.assertEqual((run_dir / "eula.txt").read_text(encoding="utf-8"), "eula=true\n")
@@ -46,10 +51,12 @@ class DedicatedServerSmokeProfileTests(unittest.TestCase):
 
     def test_loaded_mod_parser_and_ready_marker_cover_both_loader_log_formats(self):
         log = "\n".join([
+            '[main/INFO]: Found mod file "azurelib-neo.jar" [locator: mods folder]',
             "[main/INFO]: Found mod file bettercombat-forge.jar of type MOD",
             '[main/INFO]: Found mod file "player-animation-lib.jar" [locator: mods folder]',
             '[Server thread/INFO]: Done (12.3s)! For help, type "help"',
         ])
+        self.assertIn("azurelib-neo.jar", loaded_mod_files(log))
         self.assertIn("bettercombat-forge.jar", loaded_mod_files(log))
         self.assertIn("player-animation-lib.jar", loaded_mod_files(log))
         self.assertTrue(server_is_ready(log))
