@@ -513,4 +513,125 @@ public final class CoreCraftEntityAiGameTests {
     }
 
 
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 300)
+    public static void moveToBlockTriggersOwlTreeArrivalEvent(GameTestHelper helper) {
+        ResourceLocation owlId = ResourceLocation.tryParse("corecraft:owl");
+        CoreCraftEntity owl = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(owlId), new Vec3(28.5D, 1.0D, 28.5D));
+        net.minecraft.core.BlockPos canopy = owl.blockPosition().offset(7, 2, 0);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                helper.getLevel().setBlock(canopy.offset(dx, 0, dz),
+                    net.minecraft.world.level.block.Blocks.OAK_LEAVES.defaultBlockState(), 3);
+            }
+        }
+
+        helper.assertTrue(owl.addBedrockComponentGroup("cc:look_for_tree"),
+            "owl activates its source tree-seeking component group");
+        helper.assertTrue(owl.getNavigation() instanceof FlyingPathNavigation,
+            "owl uses flight navigation while seeking a canopy");
+        helper.assertTrue(owl.hasBedrockGoal(CoreCraftEntity.BedrockMoveToBlockGoal.class),
+            "owl registers source move_to_block for leaves");
+
+        helper.runAfterDelay(220, () -> {
+            helper.assertTrue(!owl.hasBedrockComponentGroup("cc:look_for_tree"),
+                "reaching the leaves block dispatches cc:on_tree and removes the search group (owl=" + owl.position() + ", target=" + canopy + ", distance=" + Math.sqrt(owl.distanceToSqr(canopy.getX() + 0.5D, canopy.getY() + 2.0D, canopy.getZ() + 0.5D)) + ", navigationDone=" + owl.getNavigation().isDone()
+                    + ", goal=" + owl.getBedrockMoveToBlockDebugState() + ")");
+            helper.assertTrue(!owl.hasBedrockGoal(CoreCraftEntity.BedrockMoveToBlockGoal.class),
+                "the on_tree event removes the active move_to_block goal");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 300)
+    public static void moveToBlockTriggersCapybaraBathingEvent(GameTestHelper helper) {
+        ResourceLocation capybaraId = ResourceLocation.tryParse("corecraft:capybara");
+        CoreCraftEntity capybara = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(capybaraId), new Vec3(28.5D, 1.0D, 28.5D));
+
+        net.minecraft.core.BlockPos floorOrigin = capybara.blockPosition();
+        for (int dx = 0; dx <= 10; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                helper.getLevel().setBlock(floorOrigin.offset(dx, -2, dz),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+                if (dx < 7) {
+                    helper.getLevel().setBlock(floorOrigin.offset(dx, -1, dz),
+                        net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+                }
+            }
+        }
+        net.minecraft.core.BlockPos mud = capybara.blockPosition().offset(7, -1, 0);
+        for (int dx = 0; dx < 3; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                helper.getLevel().setBlock(mud.offset(dx, 0, dz),
+                    net.minecraft.world.level.block.Blocks.MUD.defaultBlockState(), 3);
+            }
+        }
+
+        helper.assertTrue(capybara.addBedrockComponentGroup("cc:look_for_mud"),
+            "capybara activates its source mud-seeking component group");
+        helper.assertTrue(capybara.hasBedrockGoal(CoreCraftEntity.BedrockMoveToBlockGoal.class),
+            "capybara registers source move_to_block for mud");
+
+        helper.runAfterDelay(220, () -> {
+            helper.assertTrue(capybara.hasBedrockComponentGroup("cc:bath_timer"),
+                "reaching mud dispatches cc:start_bathing and activates the bath timer group"
+                    + " (position=" + capybara.position()
+                    + ", distance=" + Math.sqrt(capybara.distanceToSqr(
+                        mud.getX() + 0.5D, mud.getY() + 1.0D, mud.getZ() + 0.5D))
+                    + ", navigationDone=" + capybara.getNavigation().isDone()
+                    + ", goal=" + capybara.getBedrockMoveToBlockDebugState() + ")");
+            helper.assertTrue(!capybara.hasBedrockComponentGroup("cc:look_for_mud"),
+                "the start_bathing event removes the search group");
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 300)
+    public static void moveToBlockTriggersCapybaraBathingEvent(GameTestHelper helper) {
+        ResourceLocation capybaraId = ResourceLocation.tryParse("corecraft:capybara");
+        CoreCraftEntity capybara = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(capybaraId), new Vec3(28.5D, 1.0D, 28.5D));
+
+        net.minecraft.core.BlockPos floorOrigin = capybara.blockPosition();
+        for (int dx = 0; dx <= 10; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                helper.getLevel().setBlock(floorOrigin.offset(dx, -2, dz),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+                if (dx < 7) {
+                    helper.getLevel().setBlock(floorOrigin.offset(dx, -1, dz),
+                        net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+                }
+            }
+        }
+        net.minecraft.core.BlockPos mud = capybara.blockPosition().offset(7, -1, 0);
+        for (int dx = 0; dx < 3; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                helper.getLevel().setBlock(mud.offset(dx, 0, dz),
+                    net.minecraft.world.level.block.Blocks.MUD.defaultBlockState(), 3);
+            }
+        }
+
+        helper.assertTrue(capybara.addBedrockComponentGroup("cc:look_for_mud"),
+            "capybara activates its source mud-seeking component group");
+        helper.assertTrue(capybara.hasBedrockGoal(CoreCraftEntity.BedrockMoveToBlockGoal.class),
+            "capybara registers source move_to_block for mud");
+
+        helper.runAfterDelay(220, () -> {
+            helper.assertTrue(capybara.hasBedrockComponentGroup("cc:bath_timer"),
+                "reaching mud dispatches cc:start_bathing and activates the bath timer group"
+                    + " (position=" + capybara.position()
+                    + ", distance=" + Math.sqrt(capybara.distanceToSqr(
+                        mud.getX() + 0.5D, mud.getY() + 1.0D, mud.getZ() + 0.5D))
+                    + ", navigationDone=" + capybara.getNavigation().isDone()
+                    + ", goal=" + capybara.getBedrockMoveToBlockDebugState() + ")");
+            helper.assertTrue(!capybara.hasBedrockComponentGroup("cc:look_for_mud"),
+                "the start_bathing event removes the search group");
+            helper.succeed();
+        });
+    }
 }
