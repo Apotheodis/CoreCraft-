@@ -115,7 +115,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
     @Override
     public void tick() {
-if (!this.level().isClientSide && this.bedrockHomePosition == null
+        if (!this.level().isClientSide && this.bedrockHomePosition == null
             && hasBedrockComponent("minecraft:home")) {
             // Capture before vanilla AI can move the entity on its first server tick.
             this.bedrockHomePosition = this.blockPosition();
@@ -694,8 +694,10 @@ if (!this.level().isClientSide && this.bedrockHomePosition == null
         }
         tag.put(BEDROCK_TIMERS_TAG, timers);
         tag.putBoolean(BEDROCK_ROOT_TIMERS_INITIALIZED_TAG, this.bedrockRootTimerInitialized);
-if (this.bedrockHomePosition != null) {
+        if (this.bedrockHomePosition != null) {
             tag.putLong(BEDROCK_HOME_POSITION_TAG, this.bedrockHomePosition.asLong());
+        } else {
+            tag.remove(BEDROCK_HOME_POSITION_TAG);
         }
     }
 
@@ -943,7 +945,7 @@ if (this.bedrockHomePosition != null) {
                             this, xzDistance, yDistance, yOffset, avoidDamage, canLandOnTrees), false);
                     }
                 }
-case "minecraft:behavior.go_home" -> {
+                case "minecraft:behavior.go_home" -> {
                     if (!hasBedrockComponent("minecraft:home")) continue;
                     double goalRadius = readGoalNumber(options, "goal_radius", 1.0D);
                     int interval = readBedrockGoalInteger(options.get("interval"), 120, 1, 72000);
