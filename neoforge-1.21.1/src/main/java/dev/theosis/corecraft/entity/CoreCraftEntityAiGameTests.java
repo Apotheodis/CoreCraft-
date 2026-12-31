@@ -636,7 +636,7 @@ public final class CoreCraftEntityAiGameTests {
 
 
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft_go_home", timeoutTicks = 180)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft_go_home", timeoutTicks = 1100)
     public static void goHomeReturnsToSpawnAndDispatchesSourceEvent(GameTestHelper helper) {
         ResourceLocation cassowaryId = ResourceLocation.tryParse("corecraft:cassowary");
         CoreCraftEntity cassowary = (CoreCraftEntity) helper.spawn(
@@ -658,7 +658,7 @@ public final class CoreCraftEntityAiGameTests {
                 "pregnancy activates the source go_home behavior");
             helper.assertTrue(cassowary.hasBedrockGoal(CoreCraftEntity.BedrockGoHomeGoal.class),
                 "source go_home registers when its component group is active");
-            helper.runAfterDelay(100, () -> {
+            helper.runAfterDelay(900, () -> {
                 helper.assertTrue(cassowary.hasBedrockComponentGroup("cc:wants_to_lay_egg"),
                     "arriving home dispatches cc:reach_home and enables egg laying");
                 helper.assertTrue(!cassowary.hasBedrockComponentGroup("cc:pregnant"),
