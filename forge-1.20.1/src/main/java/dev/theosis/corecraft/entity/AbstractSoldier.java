@@ -565,6 +565,18 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
         if (stack.getItem() instanceof ShieldItem) {
             return EquipmentSlot.OFFHAND;
         }
+
+        // Imported Bedrock wearable items currently register as plain Items rather
+        // than ArmorItems. Preserve their source equipment slot by identifier so
+        // equip_item can still place them into the correct entity equipment slot.
+        String path = itemId;
+        int namespaceSeparator = path.indexOf(':');
+        if (namespaceSeparator >= 0) path = path.substring(namespaceSeparator + 1);
+        if (path.endsWith("_helmet") || path.endsWith("_headgear")) return EquipmentSlot.HEAD;
+        if (path.endsWith("_chestplate")) return EquipmentSlot.CHEST;
+        if (path.endsWith("_leggings")) return EquipmentSlot.LEGS;
+        if (path.endsWith("_boots")) return EquipmentSlot.FEET;
+
         return SoldierRules.isBuiltinWeapon(itemId) || SoldierRules.isSlingshotId(itemId)
             ? EquipmentSlot.MAINHAND : null;
     }
