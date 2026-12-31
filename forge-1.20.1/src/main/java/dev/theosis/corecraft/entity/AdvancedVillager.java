@@ -1,6 +1,12 @@
 package dev.theosis.corecraft.entity;
 
 import com.google.gson.JsonElement;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.resources.ResourceLocation;
+import java.util.EnumSet;
+import com.google.gson.JsonObject;
 import dev.theosis.corecraft.systems.VillagerTradeSystem;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -151,6 +157,330 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject,
             }
         }
         return false;
+    }
+
+
+    @Override
+    protected void registerGoals() {
+        super.registerGoals();
+
+        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
+        JsonElement behavior = BedrockEntityEventRegistry.getRootComponent(
+            entityId, "minecraft:behavior.share_items");
+        if (behavior == null || !behavior.isJsonObject()) return;
+
+        JsonObject options = behavior.getAsJsonObject();
+        JsonElement entityTypes = options.get("entity_types");
+        double maxDistance = readGoalNumber(options, "max_dist", 1.0D);
+        double goalRadius = readGoalNumber(options, "goal_radius", 0.5D);
+        double speed = readGoalNumber(options, "speed_multiplier", 1.0D);
+        int priority = readGoalInteger(options.get("priority"), 5, 0, 100);
+        if ((entityTypes == null || !(entityTypes.isJsonArray() || entityTypes.isJsonObject()))
+            || !Double.isFinite(maxDistance) || maxDistance <= 0.0D || maxDistance > 32.0D
+            || !Double.isFinite(goalRadius) || goalRadius < 0.0D || goalRadius > maxDistance
+            || !Double.isFinite(speed) || speed <= 0.0D || speed > 16.0D || priority < 0) return;
+
+        this.goalSelector.addGoal(priority, new BedrockShareItemsGoal(this, options));
+    }
+
+    /** Test-visible registration check without exposing the GoalSelector itself. */
+    final boolean hasBedrockShareItemsGoal() {
+        return this.goalSelector.getAvailableGoals().stream()
+            .anyMatch(wrapped -> wrapped.getGoal() instanceof BedrockShareItemsGoal);
+    }
+
+    private JsonObject getEffectiveBedrockShareables() {
+        String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
+        JsonElement root = BedrockEntityEventRegistry.getRootComponent(
+            entityId, "minecraft:shareables");
+        JsonObject effective = root != null && root.isJsonObject()
+            ? root.getAsJsonObject().deepCopy() : null;
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
+            if (group == null || !group.isJsonObject()) continue;
+            JsonElement shareables = group.getAsJsonObject().get("minecraft:shareables");
+            if (shareables != null && shareables.isJsonObject()) {
+                effective = shareables.getAsJsonObject().deepCopy();
+            }
+        }
+        return effective;
+    }
+
+    private JsonObject findBedrockShareableItemDefinition(JsonObject shareables, ItemStack stack) {
+        if (shareables == null || stack == null || stack.isEmpty()) return null;
+        JsonElement entries = shareables.get("items");
+        if (entries == null || !entries.isJsonArray()) return null;
+
+        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        for (JsonElement entry : entries.getAsJsonArray()) {
+            if (!entry.isJsonObject()) continue;
+            JsonObject definition = entry.getAsJsonObject();
+            // Do not skip an unevaluated tag: Bedrock list order means it may shadow
+            // later exact item entries, so unsupported tag expressions fail closed.
+            if (definition.has("tags")) return null;
+            JsonElement item = definition.get("item");
+            if (item == null || !item.isJsonPrimitive()
+                || !item.getAsJsonPrimitive().isString()) continue;
+
+            String identifier = item.getAsString();
+            if (identifier.startsWith("#")) return null;
+            if (identifier.startsWith("cc:")) identifier = "corecraft:" + identifier.substring(3);
+            else if (!identifier.contains(":")) identifier = "minecraft:" + identifier;
+            ResourceLocation shareableId = ResourceLocation.tryParse(identifier);
+            if (itemId.equals(shareableId)) return definition;
+        }
+        return null;
+    }
+
+    private static boolean isBedrockShareableStoredInInventory(JsonObject definition) {
+        if (definition == null || definition.has("craft_into")) return false;
+        Boolean stored = readGoalBoolean(definition.get("stored_in_inventory"), false);
+        Boolean pickupOnly = readGoalBoolean(definition.get("pickup_only"), false);
+        return Boolean.TRUE.equals(stored) && Boolean.FALSE.equals(pickupOnly);
+    }
+
+    private int countBedrockInventoryItems(ItemStack stack) {
+        int count = 0;
+        SimpleContainer inventory = getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack existing = inventory.getItem(slot);
+            if (!existing.isEmpty()
+                && ItemStack.matches(existing.copyWithCount(1), stack.copyWithCount(1))) {
+                count += existing.getCount();
+            }
+        }
+        return count;
+    }
+
+    private int getBedrockShareAmount(ItemStack stack, AdvancedVillager recipient) {
+        if (stack == null || stack.isEmpty() || recipient == null || recipient == this
+            || !recipient.isAlive()) return 0;
+
+        JsonObject donorDefinition =
+            findBedrockShareableItemDefinition(getEffectiveBedrockShareables(), stack);
+        JsonObject recipientDefinition =
+            findBedrockShareableItemDefinition(recipient.getEffectiveBedrockShareables(), stack);
+        if (!isBedrockShareableStoredInInventory(donorDefinition)
+            || !isBedrockShareableStoredInInventory(recipientDefinition)) return 0;
+
+        int surplus = readGoalInteger(donorDefinition.get("surplus_amount"), -1, 0, 4096);
+        int want = readGoalInteger(recipientDefinition.get("want_amount"), -1, 0, 4096);
+        if (surplus < 0 || want < 0) return 0;
+        int maxAmount = -1;
+        if (recipientDefinition.has("max_amount")) {
+            maxAmount = readGoalInteger(recipientDefinition.get("max_amount"), -1, 0, 4096);
+            if (maxAmount < 0) return 0;
+        }
+        if (maxAmount >= 0) want = Math.min(want, maxAmount);
+
+        int donorCount = countBedrockInventoryItems(stack);
+        int recipientCount = recipient.countBedrockInventoryItems(stack);
+        int available = Math.max(0, donorCount - surplus);
+        int needed = Math.max(0, want - recipientCount);
+        int capacity = recipient.getBedrockInventoryCapacityFor(stack);
+        return Math.min(stack.getCount(), Math.min(available, Math.min(needed, capacity)));
+    }
+
+    private int getBedrockInventoryCapacityFor(ItemStack template) {
+        SimpleContainer inventory = getInventory();
+        int capacity = 0;
+        int maxStackSize = Math.min(template.getMaxStackSize(), inventory.getMaxStackSize());
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack existing = inventory.getItem(slot);
+            if (existing.isEmpty()) {
+                capacity += maxStackSize;
+            } else if (ItemStack.matches(existing.copyWithCount(1), template.copyWithCount(1))) {
+                capacity += Math.max(0, Math.min(existing.getMaxStackSize(), inventory.getMaxStackSize())
+                    - existing.getCount());
+            }
+        }
+        return capacity;
+    }
+
+    private boolean canShareBedrockItemsWith(AdvancedVillager recipient) {
+        if (recipient == null || recipient == this || !recipient.isAlive()
+            || getInventory().getContainerSize() <= 0
+            || recipient.getInventory().getContainerSize() <= 0) return false;
+        for (int slot = 0; slot < getInventory().getContainerSize(); slot++) {
+            ItemStack stack = getInventory().getItem(slot);
+            if (!stack.isEmpty() && getBedrockShareAmount(stack, recipient) > 0) return true;
+        }
+        return false;
+    }
+
+    private int insertBedrockShareStack(ItemStack template, int amount) {
+        if (template == null || template.isEmpty() || amount <= 0) return 0;
+        SimpleContainer inventory = getInventory();
+        int remaining = amount;
+        for (int slot = 0; slot < inventory.getContainerSize() && remaining > 0; slot++) {
+            ItemStack existing = inventory.getItem(slot);
+            if (existing.isEmpty()
+                || !ItemStack.matches(existing.copyWithCount(1), template.copyWithCount(1))) continue;
+            int room = Math.max(0, Math.min(existing.getMaxStackSize(), inventory.getMaxStackSize())
+                - existing.getCount());
+            int moved = Math.min(room, remaining);
+            if (moved > 0) {
+                existing.grow(moved);
+                remaining -= moved;
+            }
+        }
+        for (int slot = 0; slot < inventory.getContainerSize() && remaining > 0; slot++) {
+            if (!inventory.getItem(slot).isEmpty()) continue;
+            int moved = Math.min(Math.min(template.getMaxStackSize(), inventory.getMaxStackSize()), remaining);
+            inventory.setItem(slot, template.copyWithCount(moved));
+            remaining -= moved;
+        }
+        if (remaining != amount) inventory.setChanged();
+        return amount - remaining;
+    }
+
+    private int shareBedrockItemsWith(AdvancedVillager recipient) {
+        if (recipient == null || recipient == this || !recipient.isAlive()) return 0;
+        int transferred = 0;
+        SimpleContainer donorInventory = getInventory();
+        for (int slot = 0; slot < donorInventory.getContainerSize(); slot++) {
+            ItemStack source = donorInventory.getItem(slot);
+            if (source.isEmpty()) continue;
+            int allowed = getBedrockShareAmount(source, recipient);
+            if (allowed <= 0) continue;
+            int inserted = recipient.insertBedrockShareStack(source, allowed);
+            if (inserted <= 0) continue;
+            source.shrink(inserted);
+            transferred += inserted;
+        }
+        if (transferred > 0) donorInventory.setChanged();
+        return transferred;
+    }
+
+    private boolean matchesBedrockShareTarget(AdvancedVillager candidate, JsonElement entityTypes,
+                                               double fallbackDistance) {
+        if (candidate == null || candidate == this || !candidate.isAlive()) return false;
+        Iterable<JsonElement> definitions = entityTypes.isJsonArray()
+            ? entityTypes.getAsJsonArray() : List.of(entityTypes);
+        for (JsonElement definition : definitions) {
+            if (!definition.isJsonObject()) continue;
+            JsonObject type = definition.getAsJsonObject();
+            double maxDistance = fallbackDistance;
+            if (type.has("max_dist")) {
+                Double configured = readGoalNumber(type.get("max_dist"));
+                if (configured == null || configured <= 0.0D || configured > 512.0D) continue;
+                maxDistance = configured;
+            }
+            if (distanceToSqr(candidate) > maxDistance * maxDistance) continue;
+            JsonElement filters = type.get("filters");
+            if (filters == null) return true;
+            BedrockEntityEventRuntime.FilterResult result =
+                BedrockEntityEventRuntime.evaluateFilters(this, candidate, filters);
+            if (result.supported() && result.matches()) return true;
+        }
+        return false;
+    }
+
+    private static int readGoalInteger(JsonElement value, int fallback, int min, int max) {
+        if (value == null) return fallback;
+        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) return -1;
+        double number = value.getAsDouble();
+        if (!Double.isFinite(number) || number != Math.rint(number)
+            || number < min || number > max) return -1;
+        return (int) number;
+    }
+
+    private static Boolean readGoalBoolean(JsonElement value, boolean fallback) {
+        if (value == null) return fallback;
+        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isBoolean()) return null;
+        return value.getAsBoolean();
+    }
+
+    private static double readGoalNumber(JsonObject object, String key, double fallback) {
+        JsonElement value = object.get(key);
+        if (value == null) return fallback;
+        Double parsed = readGoalNumber(value);
+        return parsed == null ? Double.NaN : parsed;
+    }
+
+    private static Double readGoalNumber(JsonElement value) {
+        if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) return null;
+        double number = value.getAsDouble();
+        return Double.isFinite(number) ? number : null;
+    }
+
+    private static final class BedrockShareItemsGoal extends Goal {
+        private final AdvancedVillager owner;
+        private final JsonElement entityTypes;
+        private final double maxDistance;
+        private final double goalRadius;
+        private final double speedMultiplier;
+        private AdvancedVillager target;
+        private int repathDelay;
+
+        private BedrockShareItemsGoal(AdvancedVillager owner, JsonObject options) {
+            this.owner = owner;
+            this.entityTypes = options.get("entity_types").deepCopy();
+            this.maxDistance = readGoalNumber(options, "max_dist", 1.0D);
+            this.goalRadius = readGoalNumber(options, "goal_radius", 0.5D);
+            this.speedMultiplier = readGoalNumber(options, "speed_multiplier", 1.0D);
+            this.setFlags(EnumSet.of(Goal.Flag.MOVE));
+        }
+
+        private boolean isValidTarget(AdvancedVillager candidate) {
+            return candidate != null && candidate != this.owner && candidate.isAlive()
+                && this.owner.distanceToSqr(candidate) <= (this.maxDistance + 1.0D) * (this.maxDistance + 1.0D)
+                && this.owner.matchesBedrockShareTarget(candidate, this.entityTypes, this.maxDistance)
+                && this.owner.canShareBedrockItemsWith(candidate);
+        }
+
+        @Override
+        public boolean canUse() {
+            if (isValidTarget(this.target)) return true;
+            this.target = null;
+            double closestDistance = this.maxDistance * this.maxDistance;
+            for (AdvancedVillager candidate : this.owner.level().getEntitiesOfClass(
+                AdvancedVillager.class,
+                this.owner.getBoundingBox().inflate(this.maxDistance),
+                entity -> entity != this.owner && entity.isAlive()
+                    && this.owner.matchesBedrockShareTarget(entity, this.entityTypes, this.maxDistance)
+                    && this.owner.canShareBedrockItemsWith(entity))) {
+                double distance = this.owner.distanceToSqr(candidate);
+                if (distance <= closestDistance) {
+                    closestDistance = distance;
+                    this.target = candidate;
+                }
+            }
+            return this.target != null;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return isValidTarget(this.target);
+        }
+
+        @Override
+        public void start() {
+            this.repathDelay = 0;
+            if (this.target != null) this.owner.getNavigation().moveTo(this.target, this.speedMultiplier);
+        }
+
+        @Override
+        public void tick() {
+            if (this.target == null) return;
+            if (this.owner.distanceToSqr(this.target) <= this.goalRadius * this.goalRadius) {
+                AdvancedVillager recipient = this.target;
+                this.owner.getNavigation().stop();
+                this.owner.shareBedrockItemsWith(recipient);
+                if (!this.owner.canShareBedrockItemsWith(recipient)) this.target = null;
+                return;
+            }
+            if (this.repathDelay-- <= 0) {
+                this.repathDelay = 10;
+                this.owner.getNavigation().moveTo(this.target, this.speedMultiplier);
+            }
+        }
+
+        @Override
+        public void stop() {
+            this.target = null;
+            this.owner.getNavigation().stop();
+        }
     }
 
     private static final class ItemStackMatch {
