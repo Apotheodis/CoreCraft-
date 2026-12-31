@@ -1836,12 +1836,16 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             double bestDistance = Double.MAX_VALUE;
             // Path destinations are feet-space nodes. Search concentric horizontal
             // rings because the target may be a solid patch with no free adjacent cell.
-            for (int radius = 1; radius <= 3; radius++) {
+            for (int radius = 1; radius <= 2; radius++) {
                 for (int dx = -radius; dx <= radius; dx++) {
                     for (int dz = -radius; dz <= radius; dz++) {
                         if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
                         net.minecraft.core.BlockPos approach = pathTarget.offset(dx, 0, dz);
-                        if (!this.mob.level().hasChunkAt(approach)) continue;
+                        double targetDistance = this.destination.distanceToSqr(
+                            approach.getX() + 0.5D, approach.getY(), approach.getZ() + 0.5D);
+                        // isAtTarget() allows a bounded completed-path fallback of 2.25 blocks.
+                        // Never choose an approach cell outside that arrival envelope.
+                        if (targetDistance > 5.0625D || !this.mob.level().hasChunkAt(approach)) continue;
                         net.minecraft.world.level.pathfinder.Path path =
                             this.mob.getNavigation().createPath(approach, 0);
                         if (path == null || !path.canReach()) continue;
