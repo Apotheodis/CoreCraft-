@@ -559,6 +559,12 @@ public final class CoreCraftEntityAiGameTests {
                     net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
                 // Leave the approach lane open: a second stone layer here occupies
                 // the capybara's movement volume and makes the mud target unreachable.
+                // The shared empty template can also leave solid blocks above the spawn
+                // plane; explicitly clear two blocks of headroom for the entire route.
+                helper.getLevel().setBlock(floorOrigin.offset(dx, 1, dz),
+                    net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+                helper.getLevel().setBlock(floorOrigin.offset(dx, 2, dz),
+                    net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
             }
         }
         net.minecraft.core.BlockPos mud = capybara.blockPosition().offset(7, -1, 0);
