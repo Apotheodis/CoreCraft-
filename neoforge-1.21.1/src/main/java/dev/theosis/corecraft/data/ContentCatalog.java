@@ -63,14 +63,19 @@ public final class ContentCatalog {
     /** Loads and caches the bundled catalog; returns an empty catalog if the resource is missing. */
     public static synchronized ContentCatalog bundled() {
         if (cached == null) {
-            try (InputStream in = ContentCatalog.class.getResourceAsStream(RESOURCE);
-                 InputStream wearableIn = ContentCatalog.class.getResourceAsStream(WEARABLE_RESOURCE)) {
-                ContentCatalog base = in == null ? empty()
-                    : parse(new InputStreamReader(in, StandardCharsets.UTF_8));
+            ContentCatalog base;
+            try (InputStream in = ContentCatalog.class.getResourceAsStream(RESOURCE)) {
+                base = in == null ? empty() : parse(new InputStreamReader(in, StandardCharsets.UTF_8));
+            } catch (Exception e) {
+                base = empty();
+            }
+
+            try (InputStream wearableIn = ContentCatalog.class.getResourceAsStream(WEARABLE_RESOURCE)) {
                 cached = wearableIn == null ? base
                     : mergeWearableManifest(base, new InputStreamReader(wearableIn, StandardCharsets.UTF_8));
-            } catch (Exception e) {
-                cached = empty();
+            } catch (Exception ignored) {
+                // A malformed optional visual manifest must never suppress the base item/block catalog.
+                cached = base;
             }
         }
         return cached;
