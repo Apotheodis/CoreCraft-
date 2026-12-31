@@ -1274,10 +1274,21 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         if (equipment) {
             ItemStack source = itemEntity.getItem();
             ItemStack offered = source.copy();
-            ItemStack equipped = this.equipItemIfPossible(offered);
-            if (equipped.isEmpty()) return false;
+            EquipmentSlot slot = LivingEntity.getEquipmentSlotForItem(offered);
+            ItemStack current = this.getItemBySlot(slot);
+            if (!this.canHoldItem(offered) || !this.canReplaceCurrentItem(offered, current)) {
+                return false;
+            }
 
-            int pickedUp = Math.min(source.getCount(), equipped.getCount());
+            // The Bedrock pickup goal is deliberately independent of vanilla
+            // canPickUpLoot. equipItemIfPossible gates on that vanilla flag, so
+            // perform the same slot/replacement operation here after the Bedrock
+            // eligibility checks have already authorized this item.
+            ItemStack displaced = current.copy();
+            this.setItemSlot(slot, offered.copy());
+            if (!displaced.isEmpty()) this.spawnAtLocation(displaced);
+
+            int pickedUp = Math.min(source.getCount(), offered.getCount());
             if (pickedUp <= 0) return false;
             this.onItemPickup(itemEntity);
             this.take(itemEntity, pickedUp);
