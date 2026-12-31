@@ -9,6 +9,9 @@ from ci_dedicated_server_smoke import (
     corecraft_initialized,
     prepare_server_directory,
     server_is_ready,
+    RCON_PORT,
+    _pack_rcon_packet,
+    _read_rcon_packet,
 )
 
 
@@ -37,12 +40,16 @@ class DedicatedServerSmokeProfileTests(unittest.TestCase):
             (mods_dir / "ftbquests-previous.jar").write_bytes(b"old")
             (mods_dir / "corecraft-previous.jar").write_bytes(b"old")
             (mods_dir / "unrelated-old-content-mod.jar").write_bytes(b"old")
-            mods_dir = prepare_server_directory(run_dir, runtime)
+            mods_dir, password = prepare_server_directory(run_dir, runtime)
             self.assertEqual({path.name for path in mods_dir.glob("*.jar")}, set(required))
+            self.assertGreaterEqual(len(password), 24)
             self.assertEqual((run_dir / "eula.txt").read_text(encoding="utf-8"), "eula=true\n")
             properties = (run_dir / "server.properties").read_text(encoding="utf-8")
             self.assertIn("online-mode=false", properties)
             self.assertIn("spawn-protection=0", properties)
+            self.assertIn("enable-rcon=true", properties)
+            self.assertIn(f"rcon.password={password}", properties)
+            self.assertIn(f"rcon.port={RCON_PORT}", properties)
 
     def test_forge_development_profile_uses_deobfuscated_runtime_classpath(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -54,6 +61,24 @@ class DedicatedServerSmokeProfileTests(unittest.TestCase):
                 runtime.append(jar)
             mods_dir = prepare_server_directory(root / "run", runtime, stage_jars=False)
             self.assertEqual(list(mods_dir.glob("*.jar")), [])
+
+    def test_rcon_packet_encoding_and_response_parsing(self):
+        import socket
+        import struct
+
+        packet = _pack_rcon_packet(7, 2, "list")
+        length = struct.unpack("<i", packet[:4])[0]
+        self.assertEqual(length, len(packet) - 4)
+        self.assertEqual(struct.unpack("<ii", packet[4:12]), (7, 2))
+        self.assertEqual(packet[-2:], b"\x00\x00")
+
+        left, right = socket.socketpair()
+        try:
+            right.sendall(packet)
+            self.assertEqual(_read_rcon_packet(left), (7, 2, "list"))
+        finally:
+            left.close()
+            right.close()
 
     def test_dependency_resolution_fails_closed_for_missing_or_ambiguous_jars(self):
         with tempfile.TemporaryDirectory() as temp:
