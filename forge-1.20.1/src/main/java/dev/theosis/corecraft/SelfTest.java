@@ -412,6 +412,23 @@ public final class SelfTest {
             "{\"blocks\":[{\"id\":\"malformed_block\",\"destroy_time\":2.0,\"explosion_resistance\":\"bad\"}],\"items\":[]}"));
         check(malformed.blocks().get(0).explosionResistance() == 3.0D,
             "malformed resistance falls back safely");
+        ContentCatalog wearableFixture = ContentCatalog.parse(new java.io.StringReader(
+            "{\"items\":["
+                + "{\"id\":\"fixture_helmet\",\"wearable_slot\":\"slot.armor.head\","
+                + "\"wearable_protection\":3,\"wearable_dispensable\":true,"
+                + "\"wearable_hides_player_location\":false,\"durability\":256},"
+                + "{\"id\":\"fixture_backpack\",\"wearable_slot\":\"slot.weapon.offhand\","
+                + "\"wearable_protection\":0,\"wearable_dispensable\":false}]}"
+        ));
+        ContentCatalog.Entry fixtureHelmet = wearableFixture.items().get(0);
+        ContentCatalog.Entry fixtureBackpack = wearableFixture.items().get(1);
+        check(fixtureHelmet.isArmorWearable() && !fixtureHelmet.isOffhandWearable()
+                && fixtureHelmet.wearableProtection() == 3 && fixtureHelmet.durability() == 256
+                && fixtureHelmet.wearableDispensable() && !fixtureHelmet.wearableHidesPlayerLocation(),
+            "catalog: preserves armor wearable slot, protection, durability, and flags");
+        check(fixtureBackpack.isOffhandWearable() && !fixtureBackpack.isArmorWearable()
+                && fixtureBackpack.wearableProtection() == 0,
+            "catalog: classifies offhand backpacks separately from armor");
         boolean invalidResistance = catalog.blocks().stream()
             .anyMatch(e -> !Double.isFinite(e.explosionResistance()) || e.explosionResistance() < 0.0D);
         check(!invalidResistance, "all imported block explosion resistances are finite and non-negative");
@@ -432,6 +449,21 @@ public final class SelfTest {
             badItems |= !JAVA_PATH.matcher(e.id()).matches();
         }
         check(!dupBlocks, "zero duplicate imported block ids");
+        List<ContentCatalog.Entry> wearableEntries = catalog.items().stream()
+            .filter(e -> e.wearableSlot() != null).toList();
+        long helmetWearables = wearableEntries.stream().filter(e -> "slot.armor.head".equals(e.wearableSlot())).count();
+        long chestWearables = wearableEntries.stream().filter(e -> "slot.armor.chest".equals(e.wearableSlot())).count();
+        long feetWearables = wearableEntries.stream().filter(e -> "slot.armor.feet".equals(e.wearableSlot())).count();
+        long backpackWearables = wearableEntries.stream().filter(ContentCatalog.Entry::isOffhandWearable).count();
+        check(wearableEntries.size() == 34 && helmetWearables == 15 && chestWearables == 1
+                && feetWearables == 1 && backpackWearables == 17,
+            "catalog: all 34 source wearables retain their exact slots");
+        check(wearableEntries.stream().filter(ContentCatalog.Entry::isArmorWearable)
+                .allMatch(e -> e.maxStackSize() == 1),
+            "catalog: armor-slot wearables retain single-item stack limits");
+        check(wearableEntries.stream().filter(ContentCatalog.Entry::isOffhandWearable)
+                .allMatch(e -> e.wearableProtection() == 0),
+            "catalog: backpacks do not acquire armor protection");
         check(!dupItems, "zero duplicate imported item ids");
         check(!badBlocks && !badItems, "all imported ids use valid ResourceLocation characters");
         boolean overlap = false;
