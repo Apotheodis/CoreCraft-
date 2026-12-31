@@ -1049,9 +1049,31 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
     final String getBedrockPickupDebugState() {
         for (net.minecraft.world.entity.ai.goal.Goal goal : this.bedrockGoals) {
-            if (goal instanceof BedrockPickupItemsGoal pickupItems) return pickupItems.debugState();
+            if (goal instanceof BedrockPickupItemsGoal pickupItems) {
+                return pickupItems.debugState() + ", selector=" + getBedrockGoalSelectorDebugState();
+            }
         }
-        return "pickup-items-goal-not-registered";
+        return "pickup-items-goal-not-registered, selector=" + getBedrockGoalSelectorDebugState();
+    }
+
+    /**
+     * Reports the live server goal selector state for reproducible GameTest diagnostics.
+     * This is read only and deliberately does not change selector scheduling.
+     */
+    final String getBedrockGoalSelectorDebugState() {
+        StringBuilder state = new StringBuilder();
+        for (net.minecraft.world.entity.ai.goal.WrappedGoal wrapped : this.goalSelector.getAvailableGoals()) {
+            if (state.length() > 0) state.append("; ");
+            state.append(wrapped.getPriority())
+                .append(':')
+                .append(wrapped.getGoal().getClass().getSimpleName())
+                .append("=")
+                .append(wrapped.isRunning());
+        }
+        return "alive=" + this.isAlive()
+            + ", noAi=" + this.isNoAi()
+            + ", tickCount=" + this.tickCount
+            + ", available=[" + state + "]";
     }
 
     @Override
