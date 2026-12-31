@@ -446,13 +446,10 @@ def export_wearable_assets(
             "render_model_variant": None,
             "render_texture_variant": None,
             "runtime_model_supported": False,
-            "render_controllers": description.get("render_controllers", []),
-            "render_controller_refs": sorted(set(
-                value for value in import_repository_sources._string_values(description.get("render_controllers", []))
-                if value.startswith("controller.")
-            )),
-            "scripts": description.get("scripts", {}),
-            "materials": description.get("materials", {}),
+            "render_controllers": [],
+            "render_controller_refs": [],
+            "scripts": {},
+            "materials": {},
             "render_overlay_model_variant": None,
             "runtime_armor_supported": False,
             "runtime_armor_overlay_supported": False,
@@ -467,6 +464,13 @@ def export_wearable_assets(
 
         description, attachable_file = matched
         record["attachable_file"] = attachable_file.relative_to(resource_root).as_posix()
+        record["render_controllers"] = description.get("render_controllers", [])
+        record["render_controller_refs"] = sorted(set(
+            value for value in import_repository_sources._string_values(description.get("render_controllers", []))
+            if value.startswith("controller.")
+        ))
+        record["scripts"] = description.get("scripts", {})
+        record["materials"] = description.get("materials", {})
         geometry_variants, missing_geometry_variants = resolve_geometry_variants(
             description.get("geometry"), geometry_index
         )
