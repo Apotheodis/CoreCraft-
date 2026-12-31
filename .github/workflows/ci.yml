@@ -159,8 +159,10 @@ jobs:
               raise SystemExit("GameTest registry list not found")
           registered = [name.strip() for name in match.group(1).split(",") if name.strip()]
           passed = set(re.findall(r"\[CHAT\]\s*([a-z0-9_.]+)\s+passed!\s+\(", log, re.I))
-          failed = re.findall(r"Test failed:\s*([a-z0-9_.]+)", log, re.I)
-          failed += re.findall(r"(?m)^\[.*?(?:Server thread|LogTestReporter).*?\]\s*([a-z0-9_.]+)\s+failed(?:\s+at|!)", log, re.I)
+          failed_candidates = re.findall(r"Test failed:\s*([a-z0-9_.]+)", log, re.I)
+          failed_candidates += re.findall(r"(?m)^\[.*?(?:Server thread|LogTestReporter).*?\]\s*([a-z0-9_.]+)\s+failed(?:\s+at|!)", log, re.I)
+          # Ignore unrelated prose/log text; only registered GameTest names can fail this suite.
+          failed = [name for name in failed_candidates if name in registered]
           missing = [name for name in registered if name not in passed]
           if len(registered) < 7 or missing or failed:
               print(f"registered={len(registered)} passed={len(passed)} failed={failed} missing={missing}")
@@ -252,8 +254,10 @@ jobs:
               raise SystemExit("GameTest registry list not found")
           registered = [name.strip() for name in match.group(1).split(",") if name.strip()]
           passed = set(re.findall(r"\[CHAT\]\s*([a-z0-9_.]+)\s+passed!\s+\(", log, re.I))
-          failed = re.findall(r"Test failed:\s*([a-z0-9_.]+)", log, re.I)
-          failed += re.findall(r"(?m)^\[.*?(?:Server thread|LogTestReporter).*?\]\s*([a-z0-9_.]+)\s+failed(?:\s+at|!)", log, re.I)
+          failed_candidates = re.findall(r"Test failed:\s*([a-z0-9_.]+)", log, re.I)
+          failed_candidates += re.findall(r"(?m)^\[.*?(?:Server thread|LogTestReporter).*?\]\s*([a-z0-9_.]+)\s+failed(?:\s+at|!)", log, re.I)
+          # Ignore unrelated prose/log text; only registered GameTest names can fail this suite.
+          failed = [name for name in failed_candidates if name in registered]
           missing = [name for name in registered if name not in passed]
           if len(registered) < 7 or missing or failed:
               print(f"registered={len(registered)} passed={len(passed)} failed={failed} missing={missing}")
