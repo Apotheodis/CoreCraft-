@@ -611,6 +611,15 @@ public final class CoreCraftEntityAiGameTests {
         helper.assertTrue(groupedResult.supported() && groupedResult.matches(),
             "nested all_of and none_of filters are evaluated conjunctively");
 
+        var anyOf = JsonParser.parseString(
+            "{\"any_of\":[{\"test\":\"is_waterlogged\",\"subject\":\"block\",\"value\":true},"
+                + "{\"test\":\"is_waterlogged\",\"subject\":\"block\",\"operator\":\"=\",\"value\":false}]}");
+        var anyOfDry = BedrockBlockFilterRuntime.evaluate(dryBlock, anyOf);
+        var anyOfWet = BedrockBlockFilterRuntime.evaluate(waterloggedBlock, anyOf);
+        helper.assertTrue(anyOfDry.supported() && anyOfDry.matches()
+                && anyOfWet.supported() && anyOfWet.matches(),
+            "any_of accepts a candidate matching either nested predicate");
+
         var unknown = JsonParser.parseString(
             "{\"test\":\"is_something_not_supported\",\"subject\":\"block\",\"value\":true}");
         var unknownResult = BedrockBlockFilterRuntime.evaluate(dryBlock, unknown);
