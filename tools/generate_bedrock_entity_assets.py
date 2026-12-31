@@ -7,7 +7,9 @@ import hashlib
 import json
 import re
 import shutil
+import struct
 import sys
+import zlib
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -129,6 +131,25 @@ def png_dimensions(path: Path) -> tuple[int, int] | None:
     width = int.from_bytes(header[16:20], "big")
     height = int.from_bytes(header[20:24], "big")
     return (width, height) if width > 0 and height > 0 else None
+
+
+def write_transparent_png(path: Path, width: int = 64, height: int = 32) -> None:
+    """Write a valid transparent RGBA PNG for vanilla armor layers replaced by geo overlays."""
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return (
+            len(data).to_bytes(4, "big") + kind + data
+            + (zlib.crc32(kind + data) & 0xFFFFFFFF).to_bytes(4, "big")
+        )
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pixels = b"".join(b"\\x00" + b"\\x00\\x00\\x00\\x00" * width for _ in range(height))
+    png = (
+        b"\\x89PNG\\r\\n\\x1a\\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(pixels))
+        + chunk(b"IEND", b"")
+    )
+    path.write_bytes(png)
 
 
 def build_geometry_index(resource_root: Path) -> dict[str, tuple[dict[str, Any], str]]:
@@ -519,6 +540,19 @@ def export_wearable_assets(
         selected_geometry = record["geometry_variants"].get(record["render_model_variant"], {})
         selected_bones = set(selected_geometry.get("bone_names", []))
         record["missing_armor_bones"] = [bone for bone in required_bones if bone not in selected_bones]
+        selected_geometry_data = geometry_index.get(selected_geometry.get("reference"), ({}, ""))[0]
+        parent_map = {
+            bone.get("name"): bone.get("parent")
+            for bone in selected_geometry_data.get("bones", [])
+            if isinstance(bone, dict) and isinstance(bone.get("name"), str)
+        }
+        parent_bones: set[str] = set()
+        for bone_name in required_bones:
+            parent = parent_map.get(bone_name)
+            while isinstance(parent, str) and parent not in parent_bones:
+                parent_bones.add(parent)
+                parent = parent_map.get(parent)
+        record["parent_bones"] = sorted(parent_bones)
         record["runtime_armor_supported"] = (
             item["wearable_slot"].startswith("slot.armor.")
             and record["runtime_model_supported"]
@@ -534,21 +568,46 @@ def export_wearable_assets(
         ):
             detail_bones = set(record["geometry_variants"]["detail"].get("bone_names", []))
             record["render_overlay_model_variant"] = "detail"
+            record["render_overlay_texture_variant"] = "detail"
             record["runtime_armor_overlay_supported"] = {"head", "antlers"}.issubset(detail_bones)
+            detail_geometry = geometry_index[record["geometry_variants"]["detail"]["reference"]][0]
+            parent_map = {
+                bone.get("name"): bone.get("parent")
+                for bone in detail_geometry.get("bones", [])
+                if isinstance(bone, dict) and isinstance(bone.get("name"), str)
+            }
+            overlay_parents: set[str] = set()
+            for bone_name in ("head", "antlers"):
+                parent = parent_map.get(bone_name)
+                while isinstance(parent, str) and parent not in overlay_parents:
+                    overlay_parents.add(parent)
+                    parent = parent_map.get(parent)
+            record["overlay_parent_bones"] = sorted(overlay_parents)
 
-        # Vanilla humanoid armor uses a 64x32 atlas. Only expose a fallback
-        # layer when the source texture already has that exact UV canvas; never
-        # stretch a Bedrock entity skin into a vanilla armor atlas.
-        if item["wearable_slot"].startswith("slot.armor.") and record["render_texture_variant"] is not None:
+        # Vanilla humanoid armor uses a 64x32 atlas. Copy exact-size source atlases;
+        # use transparent layers for geo-rendered armor so the vanilla layer does not
+        # draw a second, misaligned humanoid mesh underneath the AzureLib geometry.
+        if item["wearable_slot"].startswith("slot.armor."):
             selected_texture = texture_variants.get(record["render_texture_variant"])
-            if selected_texture is not None:
-                if png_dimensions(selected_texture["source"]) == (64, 32):
-                    material_name = item["id"]
-                    for layer in (1, 2):
-                        layer_path = output / f"assets/corecraft/textures/models/armor/{material_name}_layer_{layer}.png"
-                        layer_path.parent.mkdir(parents=True, exist_ok=True)
-                        shutil.copyfile(selected_texture["source"], layer_path)
-                    record["vanilla_armor_texture"] = f"corecraft:{material_name}"
+            material_name = item["id"]
+            layer_paths = [
+                output / f"assets/corecraft/textures/models/armor/{material_name}_layer_{layer}.png"
+                for layer in (1, 2)
+            ]
+            if selected_texture is not None and png_dimensions(selected_texture["source"]) == (64, 32):
+                for layer_path in layer_paths:
+                    layer_path.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(selected_texture["source"], layer_path)
+                record["vanilla_armor_texture_source"] = "bedrock"
+            elif record["runtime_armor_supported"] or record["runtime_armor_overlay_supported"]:
+                for layer_path in layer_paths:
+                    write_transparent_png(layer_path)
+                record["vanilla_armor_texture_source"] = "transparent"
+            else:
+                record["vanilla_armor_texture_source"] = None
+            if record["vanilla_armor_texture_source"] is not None:
+                record["vanilla_armor_texture"] = f"corecraft:{material_name}"
+
 
         record["missing_geometry_variants"] = missing_geometry_variants
         record["missing_texture_variants"] = missing_texture_variants
