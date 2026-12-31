@@ -613,14 +613,11 @@ def export_wearable_assets(
                     layer_path.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(selected_texture["source"], layer_path)
                 record["vanilla_armor_texture_source"] = "bedrock"
-            elif record["runtime_armor_overlay_supported"]:
+            else:
                 for layer_path in layer_paths:
                     write_transparent_png(layer_path)
                 record["vanilla_armor_texture_source"] = "transparent"
-            else:
-                record["vanilla_armor_texture_source"] = None
-            if record["vanilla_armor_texture_source"] is not None:
-                record["vanilla_armor_texture"] = f"corecraft:{material_name}"
+            record["vanilla_armor_texture"] = f"corecraft:{material_name}"
 
 
         record["missing_geometry_variants"] = missing_geometry_variants
