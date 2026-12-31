@@ -1760,6 +1760,9 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private boolean started;
         private boolean reached;
         private boolean completed;
+        private int approachCandidatesChecked;
+        private int reachableApproachCandidates;
+        private String lastPathFailureReason = "not-attempted";
 
         BedrockMoveToBlockGoal(CoreCraftEntity mob, List<TargetBlock> targets,
                                int searchRange, int searchHeight, int tickInterval,
@@ -1798,10 +1801,16 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         }
 
         private boolean findTargetBlock() {
+            this.approachCandidatesChecked = 0;
+            this.reachableApproachCandidates = 0;
+            this.lastPathFailureReason = "searching";
             net.minecraft.core.BlockPos origin = this.mob.blockPosition();
             net.minecraft.core.BlockPos selected = this.randomSelection
                 ? findRandomTargetBlock(origin) : findNearestTargetBlock(origin);
-            if (selected == null) return false;
+            if (selected == null) {
+                this.lastPathFailureReason = "no-target-block";
+                return false;
+            }
 
             this.targetBlock = selected;
             // Navigate to the target block's top-face center, then apply Bedrock's
@@ -1815,8 +1824,11 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             this.destinationPath = this.mob.getNavigation().createPath(
                 net.minecraft.core.BlockPos.containing(this.destination), 0);
             if (this.destinationPath != null && this.destinationPath.canReach()) {
+                this.lastPathFailureReason = "direct-path";
                 return true;
             }
+            this.lastPathFailureReason = this.destinationPath == null
+                ? "direct-path-null" : "direct-path-unreachable";
 
             // A target block is not necessarily a walkable destination (for example,
             // a solid mud/leaf block). If its top-face node is unreachable, route to
@@ -1832,29 +1844,35 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             // Search concentric horizontal rings because a target can be part of a
             // multi-block patch (e.g. a 3x3 mud bath) with no free adjacent surface.
             for (int radius = 1; radius <= 2; radius++) {
-                for (int dx = -radius; dx <= radius; dx++) {
-                    for (int dz = -radius; dz <= radius; dz++) {
-                        if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
-                        net.minecraft.core.BlockPos approach = pathTarget.offset(dx, 0, dz);
-                        double targetDistance = this.destination.distanceToSqr(
-                            approach.getX() + 0.5D, approach.getY(), approach.getZ() + 0.5D);
-                        // isAtTarget() allows a bounded completed-path fallback of 2.25 blocks.
-                        // Never choose an approach cell outside that arrival envelope.
-                        if (targetDistance > 5.0625D || !this.mob.level().hasChunkAt(approach)) continue;
-                        net.minecraft.world.level.pathfinder.Path path =
-                            this.mob.getNavigation().createPath(approach, 0);
-                        if (path == null || !path.canReach()) continue;
-                        double distance = this.mob.distanceToSqr(
-                            approach.getX() + 0.5D, approach.getY(), approach.getZ() + 0.5D);
-                        if (distance < bestDistance) {
-                            bestDistance = distance;
-                            bestPath = path;
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dx = -radius; dx <= radius; dx++) {
+                        for (int dz = -radius; dz <= radius; dz++) {
+                            if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                            net.minecraft.core.BlockPos approach = pathTarget.offset(dx, dy, dz);
+                            double targetDistance = this.destination.distanceToSqr(
+                                approach.getX() + 0.5D, approach.getY(), approach.getZ() + 0.5D);
+                            // isAtTarget() allows a bounded completed-path fallback of 2.25 blocks.
+                            // Never choose an approach cell outside that arrival envelope.
+                            if (targetDistance > 5.0625D || !this.mob.level().hasChunkAt(approach)) continue;
+                            this.approachCandidatesChecked++;
+                            net.minecraft.world.level.pathfinder.Path path =
+                                this.mob.getNavigation().createPath(approach, 0);
+                            if (path == null || !path.canReach()) continue;
+                            this.reachableApproachCandidates++;
+                            double distance = this.mob.distanceToSqr(
+                                approach.getX() + 0.5D, approach.getY(), approach.getZ() + 0.5D);
+                            if (distance < bestDistance) {
+                                bestDistance = distance;
+                                bestPath = path;
+                            }
                         }
                     }
                 }
                 if (bestPath != null) break;
             }
             this.destinationPath = bestPath;
+            this.lastPathFailureReason = bestPath == null
+                ? "no-reachable-approach" : "approach-path-found";
             return this.destinationPath != null;
         }
 
@@ -1959,6 +1977,9 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 + ", travelTicks=" + this.travelTicks
                 + ", goalTickCalls=" + this.goalTickCalls
                 + ", targetChecks=" + this.targetChecks
+                + ", approachCandidatesChecked=" + this.approachCandidatesChecked
+                + ", reachableApproachCandidates=" + this.reachableApproachCandidates
+                + ", lastPathFailureReason=" + this.lastPathFailureReason
                 + ", lastTargetDistanceSqr=" + this.lastTargetDistanceSqr
                 + ", lastNavigationDone=" + this.lastNavigationDone
                 + ", lastWithinGoalRadius=" + this.lastWithinGoalRadius
