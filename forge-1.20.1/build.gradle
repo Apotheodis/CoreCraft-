@@ -69,11 +69,16 @@ minecraft {
         client {
             workingDirectory project.file('run')
             property 'forge.logging.console.level', 'info'
+            // AzureLib publishes an SRG refmap; remap it for ForgeGradle's named dev runtime.
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
             mods { "${mod_id}" { source sourceSets.main } }
         }
         server {
             workingDirectory project.file('run')
             property 'forge.logging.console.level', 'info'
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
             args '--nogui'
             mods { "${mod_id}" { source sourceSets.main } }
         }
@@ -94,8 +99,14 @@ repositories {
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
     // Published AzureLib / Fancy Tab Sections jars are production (SRG) artifacts.
-    compileOnly fg.deobf("maven.modrinth:7zlUOZvb:e4ZiVdR5")
+    // Runtime mod JARs must pass through ForgeGradle's deobfuscation
+    // transform in the named-mapping development server/client runs.
+    implementation fg.deobf("maven.modrinth:7zlUOZvb:e4ZiVdR5")
     compileOnly fg.deobf(files("libs/fancytabsections-7.0-FORGE-1.20.1.jar"))
+    // Better Combat publishes a ForgeGradle-compatible Modrinth Maven artifact.
+    implementation fg.deobf("maven.modrinth:5sy6g3kz:rnhiaw3t")
+    runtimeOnly fg.deobf(files("libs/player-animation-lib-forge-1.0.2-rc1+1.20.jar"))
+    runtimeOnly fg.deobf(files("libs/cloth-config-11.1.165-forge.jar"))
 }
 
 tasks.named('processResources', ProcessResources).configure {

@@ -104,6 +104,8 @@ jobs:
           JAR="$(find build/libs -type f -name '*.jar' ! -name '*-sources.jar' | head -n 1)"
           test -n "$JAR"
           jar tf "$JAR" | grep -F 'data/corecraft/structures/soldiershieldgametests.empty.nbt'
+      - name: Smoke-test Forge dedicated server without optional client integrations
+        run: python tools/ci_dedicated_server_smoke.py --project forge-1.20.1 --run-dir run
       - name: Verify Forge GameTest template is packaged
         run: |
           jar_file=$(find forge-1.20.1/build/libs -maxdepth 1 -name 'corecraft-forge-1.20.1-*.jar' ! -name '*sources*' | head -n1)
@@ -192,6 +194,8 @@ jobs:
           JAR="$(find build/libs -type f -name '*.jar' ! -name '*-sources.jar' | head -n 1)"
           test -n "$JAR"
           jar tf "$JAR" | grep -F 'data/corecraft/structure/soldiershieldgametests.empty.nbt'
+      - name: Smoke-test NeoForge dedicated server without optional client integrations
+        run: python tools/ci_dedicated_server_smoke.py --project neoforge-1.21.1 --run-dir run
       - name: Verify NeoForge GameTest template is packaged
         run: |
           jar_file=$(find neoforge-1.21.1/build/libs -maxdepth 1 -name 'corecraft-*.jar' ! -name '*sources*' | head -n1)
