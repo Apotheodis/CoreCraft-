@@ -1150,6 +1150,15 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         return this.bedrockGoalTypes.stream().anyMatch(goalClass::isAssignableFrom);
     }
 
+    final String getBedrockMoveToBlockDebugState() {
+        for (net.minecraft.world.entity.ai.goal.Goal goal : this.bedrockGoals) {
+            if (goal instanceof BedrockMoveToBlockGoal moveToBlock) {
+                return moveToBlock.debugState();
+            }
+        }
+        return "goal-not-registered";
+    }
+
     @Override
     public SimpleContainer getInventory() {
         return this.bedrockInventory;
@@ -1748,6 +1757,23 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             this.stayRemaining = this.stayDuration;
             this.reached = false;
             this.completed = false;
+        }
+
+        String debugState() {
+            net.minecraft.world.level.pathfinder.Path path = this.mob.getNavigation().getPath();
+            String pathEnd = path == null || path.getEndNode() == null
+                ? "none" : path.getEndNode().toString();
+            double distanceSqr = this.destination == null
+                ? -1.0D : this.mob.distanceToSqr(this.destination);
+            return "targetBlock=" + this.targetBlock
+                + ", destination=" + this.destination
+                + ", distanceSqr=" + distanceSqr
+                + ", goalRadiusSqr=" + this.goalRadiusSqr
+                + ", navigationDone=" + this.mob.getNavigation().isDone()
+                + ", navigationPathEnd=" + pathEnd
+                + ", reached=" + this.reached
+                + ", stayRemaining=" + this.stayRemaining
+                + ", travelTicks=" + this.travelTicks;
         }
 
         private boolean isAtTarget() {

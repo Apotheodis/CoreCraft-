@@ -414,7 +414,8 @@ public final class CoreCraftEntityAiGameTests {
 
         helper.runAfterDelay(100, () -> {
             helper.assertTrue(!owl.hasBedrockComponentGroup("cc:look_for_tree"),
-                "reaching the leaves block dispatches cc:on_tree and removes the search group (owl=" + owl.position() + ", target=" + canopy + ", distance=" + Math.sqrt(owl.distanceToSqr(canopy.getX() + 0.5D, canopy.getY() + 2.0D, canopy.getZ() + 0.5D)) + ", navigationDone=" + owl.getNavigation().isDone() + ")");
+                "reaching the leaves block dispatches cc:on_tree and removes the search group (owl=" + owl.position() + ", target=" + canopy + ", distance=" + Math.sqrt(owl.distanceToSqr(canopy.getX() + 0.5D, canopy.getY() + 2.0D, canopy.getZ() + 0.5D)) + ", navigationDone=" + owl.getNavigation().isDone()
+                    + ", goal=" + owl.getBedrockMoveToBlockDebugState() + ")");
             helper.assertTrue(!owl.hasBedrockGoal(CoreCraftEntity.BedrockMoveToBlockGoal.class),
                 "the on_tree event removes the active move_to_block goal");
             helper.succeed();
