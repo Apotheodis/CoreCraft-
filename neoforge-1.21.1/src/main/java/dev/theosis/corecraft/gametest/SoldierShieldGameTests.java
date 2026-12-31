@@ -84,6 +84,7 @@ public final class SoldierShieldGameTests {
     public static void archerShareablesDoNotAuthorizeShieldPickup(GameTestHelper helper) {
         var soldier = helper.spawn(EntityRegistry.ADVANCED_ARCTIC_SOLDIER.get(), new Vec3(1.5D, 1.0D, 1.5D));
         soldier.setNoAi(true);
+        soldier.setNoGravity(true);
         soldier.setItemSlot(EquipmentSlot.MAINHAND, Items.BOW.getDefaultInstance());
         soldier.setBedrockEquipmentRole(Items.BOW.getDefaultInstance());
         ItemEntity shieldDrop = spawnEquipmentDrop(helper, 2.5D, Items.SHIELD);
