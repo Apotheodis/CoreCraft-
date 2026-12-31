@@ -593,4 +593,45 @@ public final class CoreCraftEntityAiGameTests {
             helper.succeed();
         });
     }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    public static void moveToBlockTargetFiltersRejectWaterloggedBlocks(GameTestHelper helper) {
+        var dryBlock = net.minecraft.world.level.block.Blocks.OAK_STAIRS.defaultBlockState()
+            .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, false);
+        var waterloggedBlock = dryBlock.setValue(
+            net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, true);
+        var dryOnly = JsonParser.parseString(
+            "{\"test\":\"is_waterlogged\",\"subject\":\"block\",\"operator\":\"==\",\"value\":false}");
+        var dryResult = BedrockBlockFilterRuntime.evaluate(dryBlock, dryOnly);
+        var wetResult = BedrockBlockFilterRuntime.evaluate(waterloggedBlock, dryOnly);
+        helper.assertTrue(dryResult.supported() && dryResult.matches(),
+            "is_waterlogged=false accepts a dry waterloggable block");
+        helper.assertTrue(wetResult.supported() && !wetResult.matches(),
+            "is_waterlogged=false rejects a waterlogged block");
+
+        var grouped = JsonParser.parseString(
+            "{\"all_of\":[{\"test\":\"is_waterlogged\",\"subject\":\"block\",\"value\":false},"
+                + "{\"none_of\":[{\"test\":\"is_waterlogged\",\"subject\":\"block\",\"value\":true}]}]}");
+        var groupedResult = BedrockBlockFilterRuntime.evaluate(dryBlock, grouped);
+        helper.assertTrue(groupedResult.supported() && groupedResult.matches(),
+            "nested all_of and none_of filters are evaluated conjunctively");
+
+        var anyOf = JsonParser.parseString(
+            "{\"any_of\":[{\"test\":\"is_waterlogged\",\"subject\":\"block\",\"value\":true},"
+                + "{\"test\":\"is_waterlogged\",\"subject\":\"block\",\"operator\":\"=\",\"value\":false}]}");
+        var anyOfDry = BedrockBlockFilterRuntime.evaluate(dryBlock, anyOf);
+        var anyOfWet = BedrockBlockFilterRuntime.evaluate(waterloggedBlock, anyOf);
+        helper.assertTrue(anyOfDry.supported() && anyOfDry.matches()
+                && anyOfWet.supported() && anyOfWet.matches(),
+            "any_of accepts a candidate matching either nested predicate");
+
+        var unknown = JsonParser.parseString(
+            "{\"test\":\"is_something_not_supported\",\"subject\":\"block\",\"value\":true}");
+        var unknownResult = BedrockBlockFilterRuntime.evaluate(dryBlock, unknown);
+        helper.assertTrue(!unknownResult.supported() && !unknownResult.matches(),
+            "unsupported block predicates fail closed rather than selecting a target");
+        helper.succeed();
+    }
+
 }
