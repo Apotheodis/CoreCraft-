@@ -1,0 +1,60 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from ci_dedicated_server_smoke import (
+    collect_runtime_dependencies,
+    loaded_mod_files,
+    prepare_server_directory,
+    server_is_ready,
+)
+
+
+class DedicatedServerSmokeProfileTests(unittest.TestCase):
+    def test_profile_stages_required_content_stack_and_omits_optional_mods(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            libs = root / "libs"
+            libs.mkdir()
+            required = [
+                "azurelib-neo-test.jar",
+                "bettercombat-forge-test.jar",
+                "player-animation-lib-test.jar",
+                "cloth-config-test.jar",
+            ]
+            for name in required + ["fancytabsections-test.jar", "ftbquests-test.jar"]:
+                (libs / name).write_bytes(b"test")
+
+            runtime = collect_runtime_dependencies(libs)
+            self.assertEqual({path.name for path in runtime}, set(required))
+
+            run_dir = root / "run"
+            mods_dir = prepare_server_directory(run_dir, runtime)
+            self.assertEqual({path.name for path in mods_dir.glob("*.jar")}, set(required))
+            self.assertEqual((run_dir / "eula.txt").read_text(encoding="utf-8"), "eula=true\n")
+            properties = (run_dir / "server.properties").read_text(encoding="utf-8")
+            self.assertIn("online-mode=false", properties)
+            self.assertIn("spawn-protection=0", properties)
+
+    def test_dependency_resolution_fails_closed_for_missing_or_ambiguous_jars(self):
+        with tempfile.TemporaryDirectory() as temp:
+            libs = Path(temp)
+            (libs / "azurelib-one.jar").write_bytes(b"one")
+            (libs / "azurelib-two.jar").write_bytes(b"two")
+            with self.assertRaises(RuntimeError):
+                collect_runtime_dependencies(libs)
+
+    def test_loaded_mod_parser_and_ready_marker_cover_both_loader_log_formats(self):
+        log = "\n".join([
+            "[main/INFO]: Found mod file bettercombat-forge.jar of type MOD",
+            '[main/INFO]: Found mod file "player-animation-lib.jar" [locator: mods folder]',
+            '[Server thread/INFO]: Done (12.3s)! For help, type "help"',
+        ])
+        self.assertIn("bettercombat-forge.jar", loaded_mod_files(log))
+        self.assertIn("player-animation-lib.jar", loaded_mod_files(log))
+        self.assertTrue(server_is_ready(log))
+        self.assertFalse(server_is_ready("Loading server properties"))
+
+
+if __name__ == "__main__":
+    unittest.main()
