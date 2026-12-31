@@ -461,6 +461,14 @@ public final class CoreCraftEntityAiGameTests {
         ResourceLocation cassowaryId = ResourceLocation.tryParse("corecraft:cassowary");
         CoreCraftEntity cassowary = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(cassowaryId), new Vec3(28.5D, 1.0D, 28.5D));
+
+        net.minecraft.core.BlockPos homeFloor = cassowary.blockPosition();
+        for (int dx = -18; dx <= 13; dx++) {
+            for (int dz = -29; dz <= 1; dz++) {
+                helper.getLevel().setBlock(homeFloor.offset(dx, -1, dz),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+            }
+        }
         net.minecraft.core.BlockPos expectedHome = cassowary.blockPosition();
         helper.assertTrue(cassowary.hasBedrockComponent("minecraft:home"),
             "cassowary exposes its source home component");
