@@ -57,6 +57,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     private static final String BEDROCK_OWNER_TAG = "CoreCraftBedrockOwner";
     private static final String BEDROCK_TIMERS_TAG = "CoreCraftBedrockTimers";
     private static final String BEDROCK_ROOT_TIMERS_INITIALIZED_TAG = "CoreCraftBedrockRootTimersInitialized";
+    private static final String BEDROCK_HOME_POSITION_TAG = "CoreCraftBedrockHomePosition";
 
     private final Set<String> bedrockComponentGroups = new LinkedHashSet<>();
     private final CompoundTag bedrockProperties = new CompoundTag();
@@ -74,6 +75,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     private boolean bedrockGoalsDirty;
     private boolean bedrockAiTicking;
     private UUID bedrockOwnerUUID;
+    private net.minecraft.core.BlockPos bedrockHomePosition;
     private SimpleContainer bedrockInventory = new SimpleContainer(0);
 
     @Override
@@ -113,6 +115,11 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
     @Override
     public void tick() {
+        if (!this.level().isClientSide && this.bedrockHomePosition == null
+            && hasBedrockComponent("minecraft:home")) {
+            // Capture before vanilla AI can move the entity on its first server tick.
+            this.bedrockHomePosition = this.blockPosition();
+        }
         this.bedrockAiTicking = true;
         try {
             super.tick();
@@ -687,6 +694,11 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         }
         tag.put(BEDROCK_TIMERS_TAG, timers);
         tag.putBoolean(BEDROCK_ROOT_TIMERS_INITIALIZED_TAG, this.bedrockRootTimerInitialized);
+        if (this.bedrockHomePosition != null) {
+            tag.putLong(BEDROCK_HOME_POSITION_TAG, this.bedrockHomePosition.asLong());
+        } else {
+            tag.remove(BEDROCK_HOME_POSITION_TAG);
+        }
     }
 
     @Override
@@ -694,6 +706,8 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         super.readAdditionalSaveData(tag);
         this.bedrockOwnerUUID = tag.hasUUID(BEDROCK_OWNER_TAG)
             ? tag.getUUID(BEDROCK_OWNER_TAG) : null;
+        this.bedrockHomePosition = tag.contains(BEDROCK_HOME_POSITION_TAG, Tag.TAG_LONG)
+            ? net.minecraft.core.BlockPos.of(tag.getLong(BEDROCK_HOME_POSITION_TAG)) : null;
 
         this.bedrockComponentGroups.clear();
         this.bedrockTimerState.clear();
@@ -777,6 +791,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 case "minecraft:behavior.random_fly" -> 5;
                 case "minecraft:behavior.pickup_items" -> 5;
                 case "minecraft:behavior.follow_owner" -> 2;
+                case "minecraft:behavior.go_home" -> 4;
                 case "minecraft:behavior.look_at_player" -> 6;
                 case "minecraft:behavior.random_look_around" -> 7;
                 default -> 5;
@@ -924,6 +939,20 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                         && this.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.FlyingPathNavigation) {
                         addBedrockGoal(priority, new BedrockRandomFlyGoal(
                             this, xzDistance, yDistance, yOffset, avoidDamage, canLandOnTrees), false);
+                    }
+                }
+
+                case "minecraft:behavior.go_home" -> {
+                    if (!hasBedrockComponent("minecraft:home")) continue;
+                    double goalRadius = readGoalNumber(options, "goal_radius", 1.0D);
+                    int interval = readBedrockGoalInteger(options.get("interval"), 120, 1, 72000);
+                    double speed = readGoalNumber(options, "speed_multiplier", 1.0D);
+                    String onHomeEvent = readBedrockMoveToBlockEvent(options.get("on_home"));
+                    if (goalRadius > 0.0D && goalRadius <= 32.0D
+                        && interval > 0 && speed > 0.0D && speed <= 16.0D
+                        && onHomeEvent != null) {
+                        addBedrockGoal(priority, new BedrockGoHomeGoal(
+                            this, goalRadius, interval, speed, onHomeEvent), false);
                     }
                 }
                 case "minecraft:behavior.follow_owner" -> {
@@ -1891,6 +1920,92 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             this.targetBlock = null;
             this.destination = null;
             this.destinationPath = null;
+            this.started = false;
+            this.reached = false;
+        }
+    }
+
+    /** Returns to the spawn/home anchor supplied by the Bedrock home component. */
+    static final class BedrockGoHomeGoal extends Goal {
+        private final CoreCraftEntity mob;
+        private final double goalRadiusSqr;
+        private final int interval;
+        private final double speedMultiplier;
+        private final String onHomeEvent;
+        private net.minecraft.world.level.pathfinder.Path homePath;
+        private int nextAttemptTick;
+        private int travelTicks;
+        private boolean started;
+        private boolean reached;
+
+        BedrockGoHomeGoal(CoreCraftEntity mob, double goalRadius, int interval,
+                          double speedMultiplier, String onHomeEvent) {
+            this.mob = mob;
+            this.goalRadiusSqr = goalRadius * goalRadius;
+            this.interval = interval;
+            this.speedMultiplier = speedMultiplier;
+            this.onHomeEvent = onHomeEvent;
+            this.setFlags(EnumSet.of(Flag.MOVE));
+        }
+
+        private net.minecraft.core.BlockPos homePosition() {
+            if (this.mob.bedrockHomePosition == null
+                && this.mob.hasBedrockComponent("minecraft:home")) {
+                this.mob.bedrockHomePosition = this.mob.blockPosition();
+            }
+            return this.mob.bedrockHomePosition;
+        }
+
+        private boolean isAtHome() {
+            net.minecraft.core.BlockPos home = homePosition();
+            return home != null && this.mob.distanceToSqr(
+                home.getX() + 0.5D, home.getY(), home.getZ() + 0.5D) <= this.goalRadiusSqr;
+        }
+
+        @Override
+        public boolean canUse() {
+            net.minecraft.core.BlockPos home = homePosition();
+            if (home == null || this.mob.isPassenger() || this.mob.isLeashed()
+                || this.mob.tickCount < this.nextAttemptTick || isAtHome()) return false;
+            this.nextAttemptTick = this.mob.tickCount + this.interval;
+            net.minecraft.world.level.pathfinder.Path path =
+                this.mob.getNavigation().createPath(home, 0);
+            if (path == null || !path.canReach()) return false;
+            this.homePath = path;
+            return true;
+        }
+
+        @Override
+        public void start() {
+            this.started = this.homePath != null
+                && this.mob.getNavigation().moveTo(this.homePath, this.speedMultiplier);
+            this.homePath = null;
+            this.travelTicks = 0;
+            this.reached = false;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            if (!this.started || this.reached) return false;
+            if (isAtHome()) return true;
+            return this.travelTicks < 1200 && this.mob.getNavigation().isInProgress();
+        }
+
+        @Override
+        public void tick() {
+            this.travelTicks++;
+            if (!isAtHome() || this.reached) return;
+            this.mob.getNavigation().stop();
+            this.reached = true;
+            if (this.onHomeEvent != null && !this.onHomeEvent.isBlank()) {
+                this.mob.triggerBedrockEvent(this.onHomeEvent);
+            }
+        }
+
+        @Override
+        public void stop() {
+            this.mob.getNavigation().stop();
+            this.homePath = null;
             this.started = false;
             this.reached = false;
         }
