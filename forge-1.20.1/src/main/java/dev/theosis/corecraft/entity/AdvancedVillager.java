@@ -176,9 +176,9 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject,
         double speed = readGoalNumber(options, "speed_multiplier", 1.0D);
         int priority = readGoalInteger(options.get("priority"), 5, 0, 100);
         if ((entityTypes == null || !(entityTypes.isJsonArray() || entityTypes.isJsonObject()))
-            || maxDistance <= 0.0D || maxDistance > 32.0D
-            || goalRadius < 0.0D || goalRadius > maxDistance
-            || speed <= 0.0D || speed > 16.0D || priority < 0) return;
+            || !Double.isFinite(maxDistance) || maxDistance <= 0.0D || maxDistance > 32.0D
+            || !Double.isFinite(goalRadius) || goalRadius < 0.0D || goalRadius > maxDistance
+            || !Double.isFinite(speed) || speed <= 0.0D || speed > 16.0D || priority < 0) return;
 
         this.goalSelector.addGoal(priority, new BedrockShareItemsGoal(this, options));
     }
