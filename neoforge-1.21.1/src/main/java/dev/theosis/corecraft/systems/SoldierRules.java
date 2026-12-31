@@ -87,6 +87,29 @@ public final class SoldierRules {
         return path.equals("bow") || path.endsWith("_bow") || isSlingshotId(path);
     }
 
+    /** Identifies Bedrock's spear-specific swordsman branch independently from ordinary melee soldiers. */
+    public static boolean isSpearWeaponId(String itemId) {
+        if (itemId == null || itemId.isEmpty()) return false;
+        String path = itemId.toLowerCase(Locale.ROOT);
+        int colon = path.indexOf(':');
+        if (colon >= 0) path = path.substring(colon + 1);
+        return path.equals("spear") || path.endsWith("_spear");
+    }
+
+    /** Maps an equipped source weapon to the Bedrock component-group branch used for shareables. */
+    public static String equipmentRoleForWeapon(String itemId) {
+        if (itemId == null || itemId.isBlank() || itemId.equalsIgnoreCase("minecraft:air")) {
+            return "no_weapon";
+        }
+        if (isRangedWeaponId(itemId)) {
+            return "archer";
+        }
+        if (isSpearWeaponId(itemId)) {
+            return "swordsman_spear";
+        }
+        return isBuiltinWeapon(itemId) ? "swordsman" : "no_weapon";
+    }
+
     /** Core Craft's archer_slingshot group accepts the standard and end-stone slingshot variants. */
     public static boolean isSlingshotId(String itemId) {
         if (itemId == null || itemId.isEmpty()) return false;
