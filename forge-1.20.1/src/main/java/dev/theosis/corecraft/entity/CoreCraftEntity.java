@@ -956,14 +956,16 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                         ? readFiniteNumber(options.get("speed_multiplier")) : 1.0D;
                     java.util.List<String> onHomeEvents = readBedrockGoHomeEvents(options.get("on_home"));
                     java.util.List<String> onFailedEvents = readBedrockGoHomeEvents(options.get("on_failed"));
+                    java.util.EnumSet<Goal.Flag> controlFlags =
+                        readBedrockGoHomeControlFlags(options.get("control_flags"));
                     if (goalRadius != null && goalRadius > 0.0D && goalRadius <= 32.0D
                         && calculateNewPathRadius != null && calculateNewPathRadius >= 0.0D
                         && calculateNewPathRadius <= 32.0D && interval > 0
                         && speed != null && speed > 0.0D && speed <= 16.0D
-                        && onHomeEvents != null && onFailedEvents != null) {
+                        && onHomeEvents != null && onFailedEvents != null && controlFlags != null) {
                         addBedrockGoal(priority, new BedrockGoHomeGoal(
                             this, goalRadius, calculateNewPathRadius, interval, speed,
-                            onHomeEvents, onFailedEvents), false);
+                            onHomeEvents, onFailedEvents, controlFlags), false);
                     }
                 }
                 case "minecraft:behavior.follow_owner" -> {
@@ -1143,6 +1145,23 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         }
         String event = eventValue.getAsString();
         return event.isBlank() ? null : event;
+    }
+
+    private static java.util.EnumSet<Goal.Flag> readBedrockGoHomeControlFlags(JsonElement value) {
+        java.util.EnumSet<Goal.Flag> flags = java.util.EnumSet.of(Goal.Flag.MOVE);
+        if (value == null || value.isJsonNull()) return flags;
+        if (!value.isJsonArray()) return null;
+        flags.clear();
+        for (JsonElement entry : value.getAsJsonArray()) {
+            if (!entry.isJsonPrimitive() || !entry.getAsJsonPrimitive().isString()) return null;
+            switch (entry.getAsString()) {
+                case "move" -> flags.add(Goal.Flag.MOVE);
+                case "look" -> flags.add(Goal.Flag.LOOK);
+                case "jump" -> flags.add(Goal.Flag.JUMP);
+                default -> { return null; }
+            }
+        }
+        return flags;
     }
 
     private static java.util.List<String> readBedrockGoHomeEvents(JsonElement value) {
@@ -2161,7 +2180,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
         BedrockGoHomeGoal(CoreCraftEntity mob, double goalRadius, double calculateNewPathRadius,
                           int interval, double speedMultiplier, java.util.List<String> onHomeEvents,
-                          java.util.List<String> onFailedEvents) {
+                          java.util.List<String> onFailedEvents, java.util.EnumSet<Goal.Flag> controlFlags) {
             this.mob = mob;
             this.goalRadiusSqr = goalRadius * goalRadius;
             this.calculateNewPathRadiusSqr = calculateNewPathRadius * calculateNewPathRadius;
@@ -2169,7 +2188,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             this.speedMultiplier = speedMultiplier;
             this.onHomeEvents = onHomeEvents;
             this.onFailedEvents = onFailedEvents;
-            this.setFlags(EnumSet.of(Flag.MOVE));
+            this.setFlags(controlFlags);
         }
 
         private net.minecraft.core.BlockPos homePosition() {
