@@ -1083,7 +1083,8 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
     private boolean canShareBedrockItemsWith(CoreCraftEntity recipient) {
         if (recipient == null || recipient == this || !recipient.isAlive()
-            || this.bedrockInventory.isEmpty() || recipient.bedrockInventory.isEmpty()) return false;
+            || this.bedrockInventory.getContainerSize() <= 0
+            || recipient.bedrockInventory.getContainerSize() <= 0) return false;
         for (int slot = 0; slot < this.bedrockInventory.getContainerSize(); slot++) {
             ItemStack stack = this.bedrockInventory.getItem(slot);
             if (!stack.isEmpty() && getBedrockShareAmount(stack, recipient) > 0) return true;
