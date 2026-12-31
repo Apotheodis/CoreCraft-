@@ -1051,7 +1051,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         int count = 0;
         for (int slot = 0; slot < this.bedrockInventory.getContainerSize(); slot++) {
             ItemStack existing = this.bedrockInventory.getItem(slot);
-            if (!existing.isEmpty() && ItemStack.isSameItemSameTags(existing, stack)) {
+            if (!existing.isEmpty() && ItemStack.matches(existing.copyWithCount(1), stack.copyWithCount(1))) {
                 count += existing.getCount();
             }
         }
@@ -1096,7 +1096,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         int remaining = amount;
         for (int slot = 0; slot < this.bedrockInventory.getContainerSize() && remaining > 0; slot++) {
             ItemStack existing = this.bedrockInventory.getItem(slot);
-            if (existing.isEmpty() || !ItemStack.isSameItemSameTags(existing, template)) continue;
+            if (existing.isEmpty() || !ItemStack.matches(existing.copyWithCount(1), template.copyWithCount(1))) continue;
             int room = Math.max(0, Math.min(existing.getMaxStackSize(), this.bedrockInventory.getMaxStackSize())
                 - existing.getCount());
             int moved = Math.min(room, remaining);
