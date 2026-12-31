@@ -75,9 +75,9 @@ class WearableRuntimeAssetExportTests(unittest.TestCase):
 
             catalog = {
                 "items": [
-                    {"id": "sample_helmet", "bedrock_identifier": "cc:sample_helmet", "wearable_slot": "slot.armor.head", "wearable_protection": 3, "durability": 256},
-                    {"id": "sample_backpack", "bedrock_identifier": "cc:sample_backpack", "wearable_slot": "slot.weapon.offhand", "wearable_protection": 0, "durability": 0},
-                    {"id": "sample_antler", "bedrock_identifier": "cc:sample_antler", "wearable_slot": "slot.armor.head", "wearable_protection": 3, "durability": 364},
+                    {"id": "sample_helmet", "bedrock_identifier": "cc:sample_helmet", "wearable_slot": "slot.armor.head", "wearable_protection": 3, "durability": 256, "max_stack_size": 1, "wearable_dispensable": True, "wearable_hides_player_location": False},
+                    {"id": "sample_backpack", "bedrock_identifier": "cc:sample_backpack", "wearable_slot": "slot.weapon.offhand", "wearable_protection": 0, "durability": 0, "max_stack_size": 64, "wearable_dispensable": False, "wearable_hides_player_location": True},
+                    {"id": "sample_antler", "bedrock_identifier": "cc:sample_antler", "wearable_slot": "slot.armor.head", "wearable_protection": 3, "durability": 364, "max_stack_size": 1},
                 ],
             }
 
@@ -94,6 +94,12 @@ class WearableRuntimeAssetExportTests(unittest.TestCase):
             self.assertTrue(entries["sample_helmet"]["runtime_model_supported"])
             self.assertEqual(entries["sample_helmet"]["render_model_variant"], "default")
             self.assertEqual(entries["sample_helmet"]["durability"], 256)
+            self.assertEqual(entries["sample_helmet"]["max_stack_size"], 1)
+            self.assertTrue(entries["sample_helmet"]["dispensable"])
+            self.assertFalse(entries["sample_helmet"]["hides_player_location"])
+            self.assertEqual(entries["sample_backpack"]["max_stack_size"], 64)
+            self.assertFalse(entries["sample_backpack"]["dispensable"])
+            self.assertTrue(entries["sample_backpack"]["hides_player_location"])
 
             self.assertTrue(entries["sample_backpack"]["runtime_model_supported"])
             self.assertEqual(entries["sample_backpack"]["render_model_variant"], "armor")
