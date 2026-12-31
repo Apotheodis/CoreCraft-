@@ -1830,21 +1830,30 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             // a solid mud/leaf block). If its top-face node is unreachable, route to
             // the nearest reachable horizontal approach cell. Arrival remains measured
             // against the original target point and the bounded completed-path radius.
-            net.minecraft.core.BlockPos[] approaches = {
-                selected.north(), selected.south(), selected.east(), selected.west()
-            };
+            net.minecraft.core.BlockPos pathTarget =
+                net.minecraft.core.BlockPos.containing(this.destination);
             net.minecraft.world.level.pathfinder.Path bestPath = null;
             double bestDistance = Double.MAX_VALUE;
-            for (net.minecraft.core.BlockPos approach : approaches) {
-                net.minecraft.world.level.pathfinder.Path path =
-                    this.mob.getNavigation().createPath(approach, 0);
-                if (path == null || !path.canReach()) continue;
-                double distance = this.mob.distanceToSqr(
-                    approach.getX() + 0.5D, approach.getY(), approach.getZ() + 0.5D);
-                if (distance < bestDistance) {
-                    bestDistance = distance;
-                    bestPath = path;
+            // Path destinations are feet-space nodes. Search concentric horizontal
+            // rings because the target may be a solid patch with no free adjacent cell.
+            for (int radius = 1; radius <= 3; radius++) {
+                for (int dx = -radius; dx <= radius; dx++) {
+                    for (int dz = -radius; dz <= radius; dz++) {
+                        if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                        net.minecraft.core.BlockPos approach = pathTarget.offset(dx, 0, dz);
+                        if (!this.mob.level().hasChunkAt(approach)) continue;
+                        net.minecraft.world.level.pathfinder.Path path =
+                            this.mob.getNavigation().createPath(approach, 0);
+                        if (path == null || !path.canReach()) continue;
+                        double distance = this.mob.distanceToSqr(
+                            approach.getX() + 0.5D, approach.getY(), approach.getZ() + 0.5D);
+                        if (distance < bestDistance) {
+                            bestDistance = distance;
+                            bestPath = path;
+                        }
+                    }
                 }
+                if (bestPath != null) break;
             }
             this.destinationPath = bestPath;
             return this.destinationPath != null;
