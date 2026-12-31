@@ -258,7 +258,11 @@ public final class CoreCraftEntityAiGameTests {
             droppedPosition.z, new ItemStack(Items.IRON_SWORD));
         helper.assertTrue(seagull.distanceToSqr(dropped) <= 1.01D,
             "dropped item is positioned relative to the test structure and within pickup range");
-        helper.getLevel().addFreshEntity(dropped);
+        dropped.setNoPickUpDelay();
+        helper.assertTrue(helper.getLevel().addFreshEntity(dropped),
+            "the synthetic dropped item is inserted into the GameTest world");
+        helper.assertTrue(dropped.isAlive() && !dropped.hasPickUpDelay(),
+            "the synthetic item is eligible for immediate source-goal pickup");
         helper.runAfterDelay(30, () -> {
             helper.assertTrue(seagull.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.IRON_SWORD),
                 "group pickup goal equips an eligible dropped sword (mob=" + seagull.position()
