@@ -1,5 +1,7 @@
 package dev.theosis.corecraft.entity;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import dev.theosis.corecraft.config.CoreCraftConfig;
 import dev.theosis.corecraft.registry.EntityRegistry;
 import net.minecraft.core.BlockPos;
@@ -53,6 +55,11 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
     public static final double BASE_FOLLOW_RANGE = 24.0D;
     private static final String HOME_TAG = "CoreCraftHome";
     private static final String RALLY_OWNER_TAG = "CoreCraftRallyOwner";
+    private static final String BEDROCK_EQUIPMENT_ROLE_TAG = "CoreCraftBedrockEquipmentRole";
+    private static final String ROLE_NO_WEAPON = "no_weapon";
+    private static final String ROLE_ARCHER = "archer";
+    private static final String ROLE_SWORDSMAN = "swordsman";
+    private static final String ROLE_SWORDSMAN_SPEAR = "swordsman_spear";
     private static final int ARMOR_SCAN_INTERVAL = 20;
     private static final double ARMOR_SCAN_RADIUS = 6.0D;
     private static final EquipmentSlot[] ARMOR_SLOTS = {
@@ -63,6 +70,7 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
     private UUID rallyOwner;
     private int rallyTicks;
     private int armorScanCooldown;
+    private String bedrockEquipmentRole = "";
     private boolean shieldBlocking;
     private int shieldTimerTicks;
     private int shieldNextBlockTicks = -1;
@@ -73,6 +81,22 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
     /** Observable combat state used by runtime GameTests and debugging. */
     public final boolean isShieldBlocking() {
         return this.shieldBlocking;
+    }
+
+    /** Sets the source equipment role when a soldier is recruited or equips its first weapon. */
+    public final void setBedrockEquipmentRole(ItemStack weapon) {
+        if (weapon == null || weapon.isEmpty()) {
+            this.bedrockEquipmentRole = ROLE_NO_WEAPON;
+            return;
+        }
+        var itemId = BuiltInRegistries.ITEM.getKey(weapon.getItem());
+        this.bedrockEquipmentRole = SoldierRules.equipmentRoleForWeapon(itemId == null ? null : itemId.toString());
+    }
+
+    /** Current Bedrock equipment group, exposed for runtime tests and diagnostics. */
+    public final String getBedrockEquipmentRole() {
+        ensureBedrockEquipmentRole();
+        return this.bedrockEquipmentRole;
     }
 
     protected AbstractSoldier(EntityType<? extends PathfinderMob> type, Level level) {
@@ -228,7 +252,9 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
         }
         if (--armorScanCooldown <= 0) {
             armorScanCooldown = ARMOR_SCAN_INTERVAL;
-            scanForArmor();
+            if (!scanForBedrockEquipment()) {
+                scanForArmor();
+            }
         }
     }
 
@@ -361,7 +387,213 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
         setHome(owner.blockPosition());
     }
 
-    /** Picks up nearby dropped armor and equips it when it is strictly better than the worn piece. */
+    /**
+     * Applies the AdvancedSoldier source's active shareables list to dropped equipment.
+     * Unsupported tag/wildcard/crafting entries fail closed; one exact item is equipped
+     * per scan, and displaced equipment is returned to the world rather than discarded.
+     *
+     * @return true when this entity has a source equip_item profile (even if no supported
+     *         shareables are active), preventing the legacy armor heuristic from bypassing it.
+     */
+    private boolean scanForBedrockEquipment() {
+        var entityKey = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType());
+        if (entityKey == null) {
+            return false;
+        }
+        String entityId = entityKey.toString();
+        if (BedrockEntityEventRegistry.getRootComponent(entityId, "minecraft:behavior.equip_item") == null) {
+            return false;
+        }
+
+        ensureBedrockEquipmentRole();
+        JsonObject shareables = getEffectiveBedrockEquipmentShareables(entityId);
+        if (shareables == null) {
+            return true;
+        }
+        java.util.Map<String, Integer> preferences = readEquipmentPreferences(shareables);
+        if (preferences.isEmpty()) {
+            return true;
+        }
+
+        List<ItemEntity> drops = this.level().getEntitiesOfClass(ItemEntity.class,
+            this.getBoundingBox().inflate(ARMOR_SCAN_RADIUS, 2.0D, ARMOR_SCAN_RADIUS),
+            drop -> drop.isAlive() && !drop.hasPickUpDelay() && !drop.getItem().isEmpty());
+
+        ItemEntity bestDrop = null;
+        EquipmentSlot bestSlot = null;
+        int bestPriority = Integer.MAX_VALUE;
+        double bestDistance = Double.MAX_VALUE;
+        for (ItemEntity drop : drops) {
+            ItemStack candidate = drop.getItem();
+            var itemKey = BuiltInRegistries.ITEM.getKey(candidate.getItem());
+            if (itemKey == null) {
+                continue;
+            }
+            Integer priority = preferences.get(itemKey.toString());
+            if (priority == null) {
+                continue;
+            }
+            EquipmentSlot slot = equipmentSlotFor(candidate, itemKey.toString());
+            if (slot == null || !canReplaceWithSourcePreference(slot, candidate, priority, preferences)) {
+                continue;
+            }
+            double distance = this.distanceToSqr(drop);
+            if (priority < bestPriority || (priority == bestPriority && distance < bestDistance)) {
+                bestDrop = drop;
+                bestSlot = slot;
+                bestPriority = priority;
+                bestDistance = distance;
+            }
+        }
+
+        if (bestDrop == null || bestSlot == null) {
+            return true;
+        }
+
+        ItemStack sourceStack = bestDrop.getItem();
+        ItemStack equipped = sourceStack.copy();
+        equipped.setCount(1);
+        ItemStack previous = this.getItemBySlot(bestSlot).copy();
+        this.setItemSlot(bestSlot, equipped);
+        sourceStack.shrink(1);
+        if (sourceStack.isEmpty()) {
+            bestDrop.discard();
+        } else {
+            bestDrop.setItem(sourceStack);
+        }
+        if (!previous.isEmpty()) {
+            this.spawnAtLocation(previous, 0.5F);
+        }
+        if (bestSlot == EquipmentSlot.MAINHAND) {
+            setBedrockEquipmentRole(equipped);
+        }
+        this.playSound(net.minecraft.sounds.SoundEvents.ITEM_PICKUP, 0.4F, 1.2F);
+        return true;
+    }
+
+    private void ensureBedrockEquipmentRole() {
+        if (this.bedrockEquipmentRole != null && !this.bedrockEquipmentRole.isBlank()) {
+            return;
+        }
+        ItemStack held = this.getMainHandItem();
+        if (held.isEmpty()) {
+            this.bedrockEquipmentRole = ROLE_NO_WEAPON;
+            return;
+        }
+        var itemKey = BuiltInRegistries.ITEM.getKey(held.getItem());
+        String inferred = SoldierRules.equipmentRoleForWeapon(itemKey == null ? null : itemKey.toString());
+        this.bedrockEquipmentRole = ROLE_NO_WEAPON.equals(inferred) ? ROLE_NO_WEAPON : inferred;
+    }
+
+    private JsonObject getEffectiveBedrockEquipmentShareables(String entityId) {
+        JsonElement root = BedrockEntityEventRegistry.getRootComponent(entityId, "minecraft:shareables");
+        JsonObject effective = root != null && root.isJsonObject()
+            ? root.getAsJsonObject().deepCopy() : null;
+        for (String groupId : bedrockEquipmentGroups()) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
+            if (group == null || !group.isJsonObject()) {
+                continue;
+            }
+            JsonElement shareables = group.getAsJsonObject().get("minecraft:shareables");
+            if (shareables != null && shareables.isJsonObject()) {
+                effective = shareables.getAsJsonObject().deepCopy();
+            }
+        }
+        return effective;
+    }
+
+    private List<String> bedrockEquipmentGroups() {
+        return switch (this.bedrockEquipmentRole) {
+            case ROLE_ARCHER -> List.of("can_pickup_armor");
+            case ROLE_SWORDSMAN -> List.of("can_pickup_armor", "swordsman_pickup");
+            case ROLE_SWORDSMAN_SPEAR -> List.of("can_pickup_armor");
+            default -> List.of("no_weapon");
+        };
+    }
+
+    private static java.util.Map<String, Integer> readEquipmentPreferences(JsonObject shareables) {
+        if (shareables.has("all_items") && shareables.get("all_items").isJsonPrimitive()
+            && shareables.getAsJsonPrimitive("all_items").getAsBoolean()) {
+            return java.util.Map.of();
+        }
+        JsonElement entries = shareables.get("items");
+        if (entries == null || !entries.isJsonArray()) {
+            return java.util.Map.of();
+        }
+        java.util.Map<String, Integer> preferences = new java.util.LinkedHashMap<>();
+        for (JsonElement entry : entries.getAsJsonArray()) {
+            if (!entry.isJsonObject()) {
+                continue;
+            }
+            JsonObject definition = entry.getAsJsonObject();
+            if (definition.has("tags") || definition.has("craft_into")) {
+                continue;
+            }
+            JsonElement item = definition.get("item");
+            JsonElement maxAmount = definition.get("max_amount");
+            JsonElement priority = definition.get("priority");
+            if (item == null || !item.isJsonPrimitive() || !item.getAsJsonPrimitive().isString()
+                || maxAmount == null || !maxAmount.isJsonPrimitive()
+                || priority == null || !priority.isJsonPrimitive()) {
+                continue;
+            }
+            int maximum;
+            int rank;
+            try {
+                maximum = maxAmount.getAsInt();
+                rank = priority.getAsInt();
+            } catch (NumberFormatException exception) {
+                continue;
+            }
+            // This adapter equips into a single equipment slot; inventory storage and
+            // multi-count shareables remain unsupported rather than being approximated.
+            if (maximum != 1 || rank < 0) {
+                continue;
+            }
+            String itemId = item.getAsString();
+            if (!itemId.contains(":")) {
+                itemId = "minecraft:" + itemId;
+            }
+            if (net.minecraft.resources.ResourceLocation.tryParse(itemId) != null) {
+                preferences.putIfAbsent(itemId, rank);
+            }
+        }
+        return preferences;
+    }
+
+    private static EquipmentSlot equipmentSlotFor(ItemStack stack, String itemId) {
+        if (stack.getItem() instanceof ArmorItem armor) {
+            return isArmorSlot(armor.getEquipmentSlot()) ? armor.getEquipmentSlot() : null;
+        }
+        if (stack.getItem() instanceof ShieldItem) {
+            return EquipmentSlot.OFFHAND;
+        }
+        return SoldierRules.isBuiltinWeapon(itemId) ? EquipmentSlot.MAINHAND : null;
+    }
+
+    private ItemStack getItemBySlotForEquipment(EquipmentSlot slot) {
+        return this.getItemBySlot(slot);
+    }
+
+    private boolean canReplaceWithSourcePreference(EquipmentSlot slot, ItemStack candidate, int candidatePriority,
+                                                    java.util.Map<String, Integer> preferences) {
+        ItemStack current = getItemBySlotForEquipment(slot);
+        if (current.isEmpty()) {
+            return true;
+        }
+        var currentKey = BuiltInRegistries.ITEM.getKey(current.getItem());
+        if (currentKey == null) {
+            return false;
+        }
+        Integer currentPriority = preferences.get(currentKey.toString());
+        if (currentPriority == null || currentKey.toString().equals(
+            BuiltInRegistries.ITEM.getKey(candidate.getItem()).toString())) {
+            return false;
+        }
+        return candidatePriority < currentPriority;
+    }
+
+    /** Picks up nearby dropped armor for soldier types without a Bedrock equip_item profile. */
     private void scanForArmor() {
         List<ItemEntity> drops = this.level().getEntitiesOfClass(ItemEntity.class,
             this.getBoundingBox().inflate(ARMOR_SCAN_RADIUS, 2.0D, ARMOR_SCAN_RADIUS),
@@ -424,6 +656,9 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
         if (home != null) {
             tag.putLong(HOME_TAG, home.asLong());
         }
+        if (bedrockEquipmentRole != null && !bedrockEquipmentRole.isBlank()) {
+            tag.putString(BEDROCK_EQUIPMENT_ROLE_TAG, bedrockEquipmentRole);
+        }
         if (rallyOwner != null && rallyTicks > 0) {
             tag.putUUID(RALLY_OWNER_TAG, rallyOwner);
             tag.putInt("CoreCraftRallyTicks", rallyTicks);
@@ -444,6 +679,13 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
         if (tag.contains(HOME_TAG)) {
             this.home = BlockPos.of(tag.getLong(HOME_TAG));
             applyRestriction();
+        }
+        this.bedrockEquipmentRole = tag.getString(BEDROCK_EQUIPMENT_ROLE_TAG);
+        if (!ROLE_NO_WEAPON.equals(this.bedrockEquipmentRole)
+            && !ROLE_ARCHER.equals(this.bedrockEquipmentRole)
+            && !ROLE_SWORDSMAN.equals(this.bedrockEquipmentRole)
+            && !ROLE_SWORDSMAN_SPEAR.equals(this.bedrockEquipmentRole)) {
+            this.bedrockEquipmentRole = "";
         }
         if (tag.hasUUID(RALLY_OWNER_TAG)) {
             this.rallyOwner = tag.getUUID(RALLY_OWNER_TAG);
