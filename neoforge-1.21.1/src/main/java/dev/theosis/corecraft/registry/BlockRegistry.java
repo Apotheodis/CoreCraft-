@@ -12,7 +12,6 @@ import dev.theosis.corecraft.systems.WeaponRules;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
@@ -121,7 +120,7 @@ public class BlockRegistry {
         return new ArmorMaterial(
             defense,
             15,
-            Holder.direct(SoundEvents.ARMOR_EQUIP_IRON),
+            SoundEvents.ARMOR_EQUIP_IRON,
             () -> Ingredient.EMPTY,
             List.of(new ArmorMaterial.Layer(ResourceLocation.fromNamespaceAndPath("corecraft", entry.id()))),
             0.0F,
