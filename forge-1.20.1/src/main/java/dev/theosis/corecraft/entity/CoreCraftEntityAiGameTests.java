@@ -513,4 +513,35 @@ public final class CoreCraftEntityAiGameTests {
         });
     }
 
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 180)
+    public static void goHomeReturnsToSpawnAndDispatchesSourceEvent(GameTestHelper helper) {
+        ResourceLocation cassowaryId = ResourceLocation.tryParse("corecraft:cassowary");
+        CoreCraftEntity cassowary = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(cassowaryId), new Vec3(28.5D, 1.0D, 28.5D));
+        net.minecraft.core.BlockPos expectedHome = cassowary.blockPosition();
+        helper.assertTrue(cassowary.hasBedrockComponent("minecraft:home"),
+            "cassowary exposes its source home component");
+        helper.runAfterDelay(3, () -> {
+            cassowary.moveTo(helper.absoluteVec(new Vec3(40.5D, 1.0D, 28.5D)).x,
+                helper.absoluteVec(new Vec3(12.5D, 1.0D, 1.5D)).y,
+                helper.absoluteVec(new Vec3(12.5D, 1.0D, 1.5D)).z, 0.0F, 0.0F);
+            helper.assertTrue(cassowary.addBedrockComponentGroup("cc:pregnant"),
+                "pregnancy activates the source go_home behavior");
+            helper.assertTrue(cassowary.hasBedrockGoal(CoreCraftEntity.BedrockGoHomeGoal.class),
+                "source go_home registers when its component group is active");
+            helper.runAfterDelay(100, () -> {
+                helper.assertTrue(cassowary.hasBedrockComponentGroup("cc:wants_to_lay_egg"),
+                    "arriving home dispatches cc:reach_home and enables egg laying");
+                helper.assertTrue(!cassowary.hasBedrockComponentGroup("cc:pregnant"),
+                    "cc:reach_home removes the pregnancy group");
+                helper.assertTrue(cassowary.distanceToSqr(
+                        expectedHome.getX() + 0.5D, expectedHome.getY(), expectedHome.getZ() + 0.5D) <= 16.0D,
+                    "cassowary returns within its source goal_radius of the saved home");
+                helper.succeed();
+            });
+        });
+    }
+
 }
