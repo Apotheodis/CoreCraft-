@@ -427,7 +427,7 @@ def export_wearable_assets(
             "runtime_model_supported": False,
             "render_controllers": description.get("render_controllers", []),
             "render_controller_refs": sorted(set(
-                value for value in _string_values(description.get("render_controllers", []))
+                value for value in import_repository_sources._string_values(description.get("render_controllers", []))
                 if value.startswith("controller.")
             )),
             "scripts": description.get("scripts", {}),
@@ -542,14 +542,7 @@ def export_wearable_assets(
         if item["wearable_slot"].startswith("slot.armor.") and record["render_texture_variant"] is not None:
             selected_texture = texture_variants.get(record["render_texture_variant"])
             if selected_texture is not None:
-                with selected_texture["source"].open("rb") as texture_file:
-                    header = texture_file.read(24)
-                if (
-                    len(header) >= 24 and header[:8] == b"\\x89PNG\\r\\n\\x1a\\n"
-                    and header[12:16] == b"IHDR"
-                    and int.from_bytes(header[16:20], "big") == 64
-                    and int.from_bytes(header[20:24], "big") == 32
-                ):
+                if png_dimensions(selected_texture["source"]) == (64, 32):
                     material_name = item["id"]
                     for layer in (1, 2):
                         layer_path = output / f"assets/corecraft/textures/models/armor/{material_name}_layer_{layer}.png"
