@@ -1814,7 +1814,32 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             // here so the goal never treats the end of a truncated path as arrival.
             this.destinationPath = this.mob.getNavigation().createPath(
                 net.minecraft.core.BlockPos.containing(this.destination), 0);
-            return this.destinationPath != null && this.destinationPath.canReach();
+            if (this.destinationPath != null && this.destinationPath.canReach()) {
+                return true;
+            }
+
+            // A target block is not necessarily a walkable destination (for example,
+            // a solid mud/leaf block). If its top-face node is unreachable, route to
+            // the nearest reachable horizontal approach cell. Arrival remains measured
+            // against the original target point and the bounded completed-path radius.
+            net.minecraft.core.BlockPos[] approaches = {
+                selected.north(), selected.south(), selected.east(), selected.west()
+            };
+            net.minecraft.world.level.pathfinder.Path bestPath = null;
+            double bestDistance = Double.MAX_VALUE;
+            for (net.minecraft.core.BlockPos approach : approaches) {
+                net.minecraft.world.level.pathfinder.Path path =
+                    this.mob.getNavigation().createPath(approach, 0);
+                if (path == null || !path.canReach()) continue;
+                double distance = this.mob.distanceToSqr(
+                    approach.getX() + 0.5D, approach.getY(), approach.getZ() + 0.5D);
+                if (distance < bestDistance) {
+                    bestDistance = distance;
+                    bestPath = path;
+                }
+            }
+            this.destinationPath = bestPath;
+            return this.destinationPath != null;
         }
 
         private net.minecraft.core.BlockPos findRandomTargetBlock(net.minecraft.core.BlockPos origin) {
