@@ -488,16 +488,34 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
     private JsonObject getEffectiveBedrockEquipmentShareables(String entityId) {
         JsonElement root = BedrockEntityEventRegistry.getRootComponent(entityId, "minecraft:shareables");
         JsonObject effective = root != null && root.isJsonObject()
-            ? root.getAsJsonObject().deepCopy() : null;
+            ? root.getAsJsonObject().deepCopy() : new JsonObject();
+        com.google.gson.JsonArray mergedItems = new com.google.gson.JsonArray();
+        JsonElement rootItems = effective.get("items");
+        if (rootItems != null && rootItems.isJsonArray()) {
+            rootItems.getAsJsonArray().forEach(item -> mergedItems.add(item.deepCopy()));
+        }
         for (String groupId : bedrockEquipmentGroups()) {
             JsonElement group = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
             if (group == null || !group.isJsonObject()) {
                 continue;
             }
             JsonElement shareables = group.getAsJsonObject().get("minecraft:shareables");
-            if (shareables != null && shareables.isJsonObject()) {
-                effective = shareables.getAsJsonObject().deepCopy();
+            if (shareables == null || !shareables.isJsonObject()) {
+                continue;
             }
+            JsonObject groupShareables = shareables.getAsJsonObject();
+            for (var entry : groupShareables.entrySet()) {
+                if ("items".equals(entry.getKey())) {
+                    if (entry.getValue().isJsonArray()) {
+                        entry.getValue().getAsJsonArray().forEach(item -> mergedItems.add(item.deepCopy()));
+                    }
+                } else {
+                    effective.add(entry.getKey(), entry.getValue().deepCopy());
+                }
+            }
+        }
+        if (mergedItems.size() > 0) {
+            effective.add("items", mergedItems);
         }
         return effective;
     }
