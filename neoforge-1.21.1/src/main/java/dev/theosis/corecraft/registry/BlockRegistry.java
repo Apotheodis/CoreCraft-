@@ -12,12 +12,22 @@ import dev.theosis.corecraft.systems.WeaponRules;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.DeferredHolder;
 
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -27,6 +37,9 @@ import java.util.Set;
 public class BlockRegistry {
     public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(Registries.BLOCK, "corecraft");
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(Registries.ITEM, "corecraft");
+    public static final DeferredRegister<ArmorMaterial> ARMOR_MATERIALS =
+        DeferredRegister.create(Registries.ARMOR_MATERIAL, "corecraft");
+    private static final Map<String, DeferredHolder<ArmorMaterial, ArmorMaterial>> ARMOR_MATERIALS_BY_ID = new HashMap<>();
 
     public static final DeferredHolder<Block, Block> ACACIA_CANDLE_STAND = BLOCKS.register("acacia_candle_stand", () -> new Block(Block.Properties.of()));
     public static final DeferredHolder<Item, Item> ACACIA_CANDLE_STAND_ITEM = ITEMS.register("acacia_candle_stand", () -> new BlockItem(ACACIA_CANDLE_STAND.get(), new Item.Properties()));
@@ -43,6 +56,7 @@ public class BlockRegistry {
     public static int importedBlocks;
     public static int importedItems;
     public static int importedWeapons;
+    public static int importedArmorItems;
 
     static {
         ContentCatalog catalog = ContentCatalog.bundled();
@@ -60,7 +74,14 @@ public class BlockRegistry {
             if (entry.blockItem() || HAND_ITEMS.contains(entry.id())) {
                 continue;
             }
-            if (entry.id().endsWith("_boat")) {
+            ArmorItem.Type armorType = armorType(entry);
+            if (armorType != null) {
+                DeferredHolder<ArmorMaterial, ArmorMaterial> material = ARMOR_MATERIALS.register(
+                    entry.id(), () -> createArmorMaterial(entry, armorType));
+                ARMOR_MATERIALS_BY_ID.put(entry.id(), material);
+                ITEMS.register(entry.id(), () -> new ArmorItem(material, armorType, itemProperties(entry)));
+                importedArmorItems++;
+            } else if (entry.id().endsWith("_boat")) {
                 ITEMS.register(entry.id(), () -> createBoatItem(entry));
             } else if (entry.id().equals("banana")) {
                 ITEMS.register(entry.id(), () -> new ThrowableBananaItem(itemProperties(entry)));
@@ -79,6 +100,33 @@ public class BlockRegistry {
             }
             importedItems++;
         }
+    }
+
+    private static ArmorItem.Type armorType(ContentCatalog.Entry entry) {
+        if (!entry.isArmorWearable()) return null;
+        return switch (entry.wearableSlot()) {
+            case "slot.armor.head" -> ArmorItem.Type.HELMET;
+            case "slot.armor.chest" -> ArmorItem.Type.CHESTPLATE;
+            case "slot.armor.legs" -> ArmorItem.Type.LEGGINGS;
+            case "slot.armor.feet" -> ArmorItem.Type.BOOTS;
+            default -> null;
+        };
+    }
+
+    private static ArmorMaterial createArmorMaterial(ContentCatalog.Entry entry, ArmorItem.Type type) {
+        Map<ArmorItem.Type, Integer> defense = new EnumMap<>(ArmorItem.Type.class);
+        for (ArmorItem.Type armorType : ArmorItem.Type.values()) {
+            defense.put(armorType, armorType == type ? Math.max(0, entry.wearableProtection()) : 0);
+        }
+        return new ArmorMaterial(
+            defense,
+            15,
+            Holder.direct(SoundEvents.ARMOR_EQUIP_IRON),
+            () -> Ingredient.EMPTY,
+            List.of(new ArmorMaterial.Layer(ResourceLocation.fromNamespaceAndPath("corecraft", entry.id()))),
+            0.0F,
+            0.0F
+        );
     }
 
     private static CoreCraftBoatItem createBoatItem(ContentCatalog.Entry entry) {
@@ -127,7 +175,7 @@ public class BlockRegistry {
 
     public static void logSummary() {
         ContentCatalog c = ContentCatalog.bundled();
-        CoreCraftMod.LOGGER.info("Core Craft content: {} imported blocks (+{} hand-registered), {} imported standalone items ({} secondary-attack weapons), {} cataloged entities, {} of {} Bedrock recipes converted",
-            importedBlocks, HAND_BLOCKS.size(), importedItems, importedWeapons, c.entities(), c.recipesConverted(), c.recipes());
+        CoreCraftMod.LOGGER.info("Core Craft content: {} imported blocks (+{} hand-registered), {} imported standalone items ({} weapons, {} armor wearables), {} cataloged entities, {} of {} Bedrock recipes converted",
+            importedBlocks, HAND_BLOCKS.size(), importedItems, importedWeapons, importedArmorItems, c.entities(), c.recipesConverted(), c.recipes());
     }
 }
