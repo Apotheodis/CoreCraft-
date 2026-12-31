@@ -19,6 +19,7 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
+import java.util.HashSet;
 import java.util.Set;
 
 /**
@@ -48,24 +49,34 @@ public class BlockRegistry {
 
     static {
         ContentCatalog catalog = ContentCatalog.bundled();
+        Set<String> wearableArmorBlockItems = new HashSet<>();
+        for (ContentCatalog.Entry item : catalog.items()) {
+            if (item.blockItem() && item.isArmorWearable()) wearableArmorBlockItems.add(item.id());
+        }
         for (ContentCatalog.Entry entry : catalog.blocks()) {
             if (HAND_BLOCKS.contains(entry.id())) {
                 continue;
             }
             RegistryObject<Block> block = BLOCKS.register(entry.id(), () -> new Block(blockProperties(entry)));
-            if (!HAND_ITEMS.contains(entry.id())) {
+            if (!HAND_ITEMS.contains(entry.id()) && !wearableArmorBlockItems.contains(entry.id())) {
                 ITEMS.register(entry.id(), () -> new BlockItem(block.get(), new Item.Properties()));
             }
             importedBlocks++;
         }
         for (ContentCatalog.Entry entry : catalog.items()) {
-            if (entry.blockItem() || HAND_ITEMS.contains(entry.id())) {
+            if ((entry.blockItem() && !entry.isArmorWearable()) || HAND_ITEMS.contains(entry.id())) {
                 continue;
             }
             ArmorItem.Type armorType = armorType(entry);
             if (armorType != null) {
-                ITEMS.register(entry.id(), () -> new ArmorItem(
-                    new CoreCraftArmorMaterial(entry, armorType), armorType, itemProperties(entry)));
+                if (entry.blockItem()) {
+                    ITEMS.register(entry.id(), () -> new CoreCraftWearableBlockArmorItem(
+                        new CoreCraftArmorMaterial(entry, armorType), armorType, itemProperties(entry),
+                        ForgeRegistries.BLOCKS.getValue(new net.minecraft.resources.ResourceLocation("corecraft", entry.id()))));
+                } else {
+                    ITEMS.register(entry.id(), () -> new ArmorItem(
+                        new CoreCraftArmorMaterial(entry, armorType), armorType, itemProperties(entry)));
+                }
                 importedArmorItems++;
             } else if (entry.id().endsWith("_boat")) {
                 ITEMS.register(entry.id(), () -> createBoatItem(entry));
