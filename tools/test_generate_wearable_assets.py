@@ -45,15 +45,15 @@ class WearableRuntimeAssetExportTests(unittest.TestCase):
                     "minecraft:geometry": [{"description": {"identifier": identifier}, "bones": bones}],
                 })
 
-            textures = {
-                "textures/armor/helmet": "helmet.png",
-                "textures/backpack/icon": "backpack_icon.png",
-                "textures/backpack/worn": "backpack_worn.png",
-                "textures/armor/antler_base": "antler_base.png",
-                "textures/armor/antler_detail": "antler_detail.png",
-            }
-            for reference, filename in textures.items():
-                write_png_header(resources / "textures" / filename)
+            textures = (
+                "textures/armor/helmet",
+                "textures/backpack/icon",
+                "textures/backpack/worn",
+                "textures/armor/antler_base",
+                "textures/armor/antler_detail",
+            )
+            for reference in textures:
+                write_png_header(resources / (reference + ".png"))
 
             attachables = {
                 "cc:sample_helmet": {
