@@ -1057,6 +1057,14 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         return this.bedrockGoalTypes.stream().anyMatch(goalClass::isAssignableFrom);
     }
 
+    final String getBedrockRandomFlyDebugState() {
+        if (this.bedrockGoalsDirty && !this.bedrockAiTicking) rebuildBedrockGoals();
+        for (net.minecraft.world.entity.ai.goal.Goal goal : this.bedrockGoals) {
+            if (goal instanceof BedrockRandomFlyGoal randomFly) return randomFly.debugState();
+        }
+        return "random-fly-goal-not-registered";
+    }
+
     @Override
     public SimpleContainer getInventory() {
         return this.bedrockInventory;
@@ -1343,6 +1351,18 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private int cooldown;
         private int flightTicks;
         private boolean started;
+        private int canUseCalls;
+        private int candidateAttempts;
+        private int nullCandidates;
+        private int unsafeCandidates;
+        private int unreachableCandidates;
+        private int acceptedCandidates;
+        private int tickCalls;
+        private int lastPathNodeCount;
+        private boolean lastStartSucceeded;
+        private String lastRejectReason = "not-attempted";
+        private Vec3 lastCandidate;
+        private Vec3 lastAcceptedDestination;
 
         BedrockRandomFlyGoal(CoreCraftEntity mob, int xzDistance, int yDistance,
                              double yOffset, boolean avoidDamageBlocks, boolean canLandOnTrees) {
@@ -1357,27 +1377,42 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
         @Override
         public boolean canUse() {
+            this.canUseCalls++;
             if (!(this.mob.getNavigation()
-                    instanceof net.minecraft.world.entity.ai.navigation.FlyingPathNavigation)
-                || this.mob.isPassenger() || this.mob.isLeashed()) {
+                    instanceof net.minecraft.world.entity.ai.navigation.FlyingPathNavigation)) {
+                this.lastRejectReason = "navigation-not-flying";
+                return false;
+            }
+            if (this.mob.isPassenger() || this.mob.isLeashed()) {
+                this.lastRejectReason = "passenger-or-leashed";
                 return false;
             }
             if (this.cooldown > 0) {
                 this.cooldown--;
+                this.lastRejectReason = "cooldown";
                 return false;
             }
 
+            this.lastRejectReason = "no-valid-destination";
             for (int attempt = 0; attempt < 16; attempt++) {
+                this.candidateAttempts++;
                 Vec3 candidate = net.minecraft.world.entity.ai.util.DefaultRandomPos.getPos(
                     this.mob, this.xzDistance, this.yDistance);
-                if (candidate == null) continue;
+                if (candidate == null) {
+                    this.nullCandidates++;
+                    continue;
+                }
                 candidate = candidate.add(0.0D, this.yOffset, 0.0D);
+                this.lastCandidate = candidate;
 
                 if (this.canLandOnTrees) {
                     Vec3 treeLanding = findNearbyTreeLanding(candidate);
                     if (treeLanding != null) candidate = treeLanding;
                 }
-                if (!isSafeDestination(candidate)) continue;
+                if (!isSafeDestination(candidate)) {
+                    this.unsafeCandidates++;
+                    continue;
+                }
 
                 // DefaultRandomPos returns a plausible vector, not proof that the active
                 // flying node evaluator can reach it. Keep only candidates with a complete
@@ -1385,10 +1420,17 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 net.minecraft.world.level.pathfinder.Path candidatePath =
                     this.mob.getNavigation().createPath(
                         net.minecraft.core.BlockPos.containing(candidate), 0);
-                if (candidatePath == null || !candidatePath.canReach()) continue;
+                if (candidatePath == null || !candidatePath.canReach()) {
+                    this.unreachableCandidates++;
+                    continue;
+                }
 
                 this.destination = candidate;
+                this.lastAcceptedDestination = candidate;
                 this.destinationPath = candidatePath;
+                this.lastPathNodeCount = candidatePath.getNodeCount();
+                this.acceptedCandidates++;
+                this.lastRejectReason = "destination-accepted";
                 return true;
             }
             this.cooldown = 20;
@@ -1455,6 +1497,8 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             this.flightTicks = 0;
             this.started = this.destination != null && this.destinationPath != null
                 && this.mob.getNavigation().moveTo(this.destinationPath, 1.0D);
+            this.lastStartSucceeded = this.started;
+            if (!this.started) this.lastRejectReason = "navigation-rejected-path";
             this.destinationPath = null;
         }
 
@@ -1468,6 +1512,35 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         @Override
         public void tick() {
             this.flightTicks++;
+            this.tickCalls++;
+        }
+
+        String debugState() {
+            net.minecraft.world.level.pathfinder.Path path = this.mob.getNavigation().getPath();
+            String pathEnd = path == null || path.getEndNode() == null
+                ? "none" : path.getEndNode().toString();
+            return "mob=" + this.mob.position()
+                + ", destination=" + this.destination
+                + ", lastAcceptedDestination=" + this.lastAcceptedDestination
+                + ", lastCandidate=" + this.lastCandidate
+                + ", destinationDistanceSqr=" + (this.lastAcceptedDestination == null ? -1.0D
+                    : this.mob.distanceToSqr(this.lastAcceptedDestination))
+                + ", navigationDone=" + this.mob.getNavigation().isDone()
+                + ", navigationInProgress=" + this.mob.getNavigation().isInProgress()
+                + ", pathEnd=" + pathEnd
+                + ", pathNodes=" + this.lastPathNodeCount
+                + ", started=" + this.started
+                + ", lastStartSucceeded=" + this.lastStartSucceeded
+                + ", canUseCalls=" + this.canUseCalls
+                + ", candidateAttempts=" + this.candidateAttempts
+                + ", nullCandidates=" + this.nullCandidates
+                + ", unsafeCandidates=" + this.unsafeCandidates
+                + ", unreachableCandidates=" + this.unreachableCandidates
+                + ", acceptedCandidates=" + this.acceptedCandidates
+                + ", tickCalls=" + this.tickCalls
+                + ", flightTicks=" + this.flightTicks
+                + ", cooldown=" + this.cooldown
+                + ", lastRejectReason=" + this.lastRejectReason;
         }
 
         @Override
