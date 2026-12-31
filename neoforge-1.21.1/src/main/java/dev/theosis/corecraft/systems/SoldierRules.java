@@ -87,6 +87,21 @@ public final class SoldierRules {
         return path.equals("bow") || path.endsWith("_bow") || isSlingshotId(path);
     }
 
+    /**
+     * Maps an exact Bedrock item identifier to the Java namespace used by this port.
+     * The Core Craft pack uses namespace "cc", while registered Java items use "corecraft".
+     */
+    public static String javaItemIdForBedrockItem(String itemId) {
+        if (itemId == null || itemId.isBlank()) return null;
+        String normalized = itemId.toLowerCase(Locale.ROOT);
+        int colon = normalized.indexOf(':');
+        if (colon < 0) return "minecraft:" + normalized;
+        String namespace = normalized.substring(0, colon);
+        String path = normalized.substring(colon + 1);
+        if (namespace.equals("cc")) return "corecraft:" + path;
+        return normalized;
+    }
+
     /** Identifies Bedrock's spear-specific swordsman branch independently from ordinary melee soldiers. */
     public static boolean isSpearWeaponId(String itemId) {
         if (itemId == null || itemId.isEmpty()) return false;
