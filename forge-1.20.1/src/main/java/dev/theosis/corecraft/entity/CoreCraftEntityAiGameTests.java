@@ -252,7 +252,10 @@ public final class CoreCraftEntityAiGameTests {
         helper.getLevel().addFreshEntity(dropped);
         helper.runAfterDelay(30, () -> {
             helper.assertTrue(seagull.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.IRON_SWORD),
-                "group pickup goal equips an eligible dropped sword");
+                "group pickup goal equips an eligible dropped sword (mob=" + seagull.position()
+                    + ", item=" + dropped.position() + ", mainHand="
+                    + seagull.getItemBySlot(EquipmentSlot.MAINHAND)
+                    + ", goal=" + seagull.getBedrockPickupDebugState() + ")");
             helper.assertTrue(!seagull.canPickUpLoot(),
                 "equipment pickup uses vanilla slot selection without enabling global loot pickup");
             helper.assertTrue(seagull.removeBedrockComponentGroup("cc:find_item"),
@@ -319,7 +322,8 @@ public final class CoreCraftEntityAiGameTests {
             helper.assertTrue(finalDistanceSqr < initialDistanceSqr,
                 "the cassowary navigates toward its assigned owner (initial=" + Math.sqrt(initialDistanceSqr) + ", final=" + Math.sqrt(finalDistanceSqr) + ", owner=" + owner.position() + ", cassowary=" + cassowary.position() + ")");
             helper.assertTrue(finalDistanceSqr <= 25.0D,
-                "ground following reaches the configured stop-distance region (actual distance: " + Math.sqrt(finalDistanceSqr) + ")");
+                "ground following reaches the configured stop-distance region (actual distance: "
+                    + Math.sqrt(finalDistanceSqr) + ", state=" + cassowary.getBedrockFollowOwnerDebugState() + ")");
 
             double owlFinalDistanceSqr = owl.distanceToSqr(owner);
             helper.assertTrue(owlFinalDistanceSqr < owlInitialDistanceSqr,

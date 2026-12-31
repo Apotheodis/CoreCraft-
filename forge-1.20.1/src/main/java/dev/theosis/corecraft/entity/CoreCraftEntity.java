@@ -1040,6 +1040,20 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         return this.bedrockGoalTypes.stream().anyMatch(goalClass::isAssignableFrom);
     }
 
+    final String getBedrockFollowOwnerDebugState() {
+        for (net.minecraft.world.entity.ai.goal.Goal goal : this.bedrockGoals) {
+            if (goal instanceof BedrockFollowOwnerGoal followOwner) return followOwner.debugState();
+        }
+        return "follow-owner-goal-not-registered";
+    }
+
+    final String getBedrockPickupDebugState() {
+        for (net.minecraft.world.entity.ai.goal.Goal goal : this.bedrockGoals) {
+            if (goal instanceof BedrockPickupItemsGoal pickupItems) return pickupItems.debugState();
+        }
+        return "pickup-items-goal-not-registered";
+    }
+
     @Override
     public SimpleContainer getInventory() {
         return this.bedrockInventory;
@@ -1325,6 +1339,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private final double stopDistanceSqr;
         private final double speedMultiplier;
         private Player owner;
+        private Vec3 lastRequestedOwnerPosition;
         private int repathDelay;
 
         BedrockFollowOwnerGoal(CoreCraftEntity mob, double startDistance,
@@ -1361,6 +1376,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         @Override
         public void start() {
             this.repathDelay = 0;
+            this.lastRequestedOwnerPosition = null;
         }
 
         @Override
@@ -1371,14 +1387,41 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 this.owner, 10.0F, (float) this.mob.getMaxHeadXRot());
             if (this.repathDelay-- <= 0) {
                 this.repathDelay = 10;
-                this.mob.getNavigation().moveTo(this.owner, this.speedMultiplier);
+                Vec3 ownerPosition = this.owner.position();
+                boolean ownerMoved = this.lastRequestedOwnerPosition == null
+                    || this.lastRequestedOwnerPosition.distanceToSqr(ownerPosition) > 1.0D;
+                // Keep an active path instead of rebuilding it every ten ticks for a
+                // stationary owner. Repath when the route ends or the owner has moved
+                // far enough that the old destination is stale.
+                if (this.mob.getNavigation().isDone() || ownerMoved) {
+                    if (this.mob.getNavigation().moveTo(this.owner, this.speedMultiplier)) {
+                        this.lastRequestedOwnerPosition = ownerPosition;
+                    }
+                }
             }
         }
 
         @Override
         public void stop() {
             this.owner = null;
+            this.lastRequestedOwnerPosition = null;
             this.mob.getNavigation().stop();
+        }
+
+        String debugState() {
+            net.minecraft.world.level.pathfinder.Path path = this.mob.getNavigation().getPath();
+            String pathEnd = path == null || path.getEndNode() == null
+                ? "none" : path.getEndNode().toString();
+            return "owner=" + (this.owner == null ? "none" : this.owner.position())
+                + ", mob=" + this.mob.position()
+                + ", distance=" + (this.owner == null ? -1.0D : this.mob.distanceTo(this.owner))
+                + ", startDistanceSqr=" + this.startDistanceSqr
+                + ", stopDistanceSqr=" + this.stopDistanceSqr
+                + ", speedMultiplier=" + this.speedMultiplier
+                + ", navigationDone=" + this.mob.getNavigation().isDone()
+                + ", pathEnd=" + pathEnd
+                + ", repathDelay=" + this.repathDelay
+                + ", requestedOwner=" + this.lastRequestedOwnerPosition;
         }
     }
 
@@ -1390,6 +1433,11 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private final double goalRadius;
         private final double speedMultiplier;
         private ItemEntity target;
+        private Vec3 lastTargetPosition;
+        private ItemEntity lastAttemptedItem;
+        private boolean lastPickupAttempted;
+        private Boolean lastPickupSucceeded;
+        private int tickCalls;
         private int repathDelay;
 
         BedrockPickupItemsGoal(CoreCraftEntity owner, JsonObject options) {
@@ -1418,6 +1466,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                     this.target = candidate;
                 }
             }
+            if (this.target != null) this.lastTargetPosition = this.target.position();
             return this.target != null;
         }
 
@@ -1432,17 +1481,24 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         @Override
         public void start() {
             this.repathDelay = 0;
-            if (this.target != null) this.owner.getNavigation().moveTo(this.target, this.speedMultiplier);
+            if (this.target != null) {
+                this.lastTargetPosition = this.target.position();
+                this.owner.getNavigation().moveTo(this.target, this.speedMultiplier);
+            }
         }
 
         @Override
         public void tick() {
+            this.tickCalls++;
             if (this.target == null) return;
             if (this.owner.distanceToSqr(this.target) <= this.goalRadius * this.goalRadius) {
                 ItemEntity pickup = this.target;
+                this.lastTargetPosition = pickup.position();
+                this.lastAttemptedItem = pickup;
                 this.target = null;
                 this.owner.getNavigation().stop();
-                this.owner.pickUpBedrockItem(pickup, this.options);
+                this.lastPickupAttempted = true;
+                this.lastPickupSucceeded = this.owner.pickUpBedrockItem(pickup, this.options);
                 return;
             }
             if (this.repathDelay-- <= 0) {
@@ -1455,6 +1511,25 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         public void stop() {
             this.target = null;
             this.owner.getNavigation().stop();
+        }
+
+        String debugState() {
+            ItemEntity observed = this.target != null ? this.target : this.lastAttemptedItem;
+            double distance = observed == null ? -1.0D : this.owner.distanceTo(observed);
+            String mainHand = this.owner.getItemBySlot(
+                net.minecraft.world.entity.EquipmentSlot.MAINHAND).toString();
+            return "target=" + this.target
+                + ", lastTargetPosition=" + this.lastTargetPosition
+                + ", observedItemAlive=" + (observed != null && observed.isAlive())
+                + ", distance=" + distance
+                + ", goalRadius=" + this.goalRadius
+                + ", speedMultiplier=" + this.speedMultiplier
+                + ", eligible=" + (this.target != null
+                    && this.owner.isBedrockPickupItemEligible(this.target, this.options))
+                + ", pickupAttempted=" + this.lastPickupAttempted
+                + ", pickupSucceeded=" + this.lastPickupSucceeded
+                + ", tickCalls=" + this.tickCalls
+                + ", mainHand=" + mainHand;
         }
     }
 
