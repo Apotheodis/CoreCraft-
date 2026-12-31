@@ -99,6 +99,31 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
         return this.bedrockEquipmentRole;
     }
 
+    /** On-demand equipment diagnostics for deterministic GameTests and support reports. */
+    public final String getBedrockEquipmentDebugState() {
+        ensureBedrockEquipmentRole();
+        var entityKey = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType());
+        String entityId = entityKey == null ? "unknown" : entityKey.toString();
+        java.util.Map<String, Integer> preferences =
+            readEquipmentPreferences(getEffectiveBedrockEquipmentShareables(entityId));
+        List<String> nearby = this.level().getEntitiesOfClass(ItemEntity.class,
+            this.getBoundingBox().inflate(ARMOR_SCAN_RADIUS, 2.0D, ARMOR_SCAN_RADIUS),
+            drop -> drop.isAlive() && !drop.getItem().isEmpty()).stream()
+            .map(drop -> {
+                var key = BuiltInRegistries.ITEM.getKey(drop.getItem().getItem());
+                String id = key == null ? "unknown" : key.toString();
+                return id + " x" + drop.getItem().getCount()
+                    + " priority=" + preferences.get(id)
+                    + " slot=" + equipmentSlotFor(drop.getItem(), id)
+                    + " pickupDelay=" + drop.hasPickUpDelay();
+            }).toList();
+        return "role=" + this.bedrockEquipmentRole
+            + ", preferences=" + preferences
+            + ", head=" + this.getItemBySlot(EquipmentSlot.HEAD)
+            + ", offhand=" + this.getOffhandItem()
+            + ", nearby=" + nearby;
+    }
+
     protected AbstractSoldier(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
     }
@@ -530,7 +555,7 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
     }
 
     private static java.util.Map<String, Integer> readEquipmentPreferences(JsonObject shareables) {
-        // Ignore the catch-all all_items bucket. If multiple active groups define an item, keep its best (lowest) source priority.
+        // Ignore the catch-all all_items bucket. Preserve first-match order: Bedrock shareables entries shadow later duplicates.
         JsonElement entries = shareables.get("items");
         if (entries == null || !entries.isJsonArray()) {
             return java.util.Map.of();
@@ -571,7 +596,7 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
             }
             String itemId = SoldierRules.javaItemIdForBedrockItem(item.getAsString());
             if (itemId != null && net.minecraft.resources.ResourceLocation.tryParse(itemId) != null) {
-                preferences.merge(itemId, rank, Math::min);
+                preferences.putIfAbsent(itemId, rank);
             }
         }
         return preferences;
