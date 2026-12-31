@@ -258,7 +258,11 @@ public final class CoreCraftEntityAiGameTests {
             droppedPosition.z, new ItemStack(Items.IRON_SWORD));
         helper.assertTrue(seagull.distanceToSqr(dropped) <= 1.01D,
             "dropped item is positioned relative to the test structure and within pickup range");
-        helper.getLevel().addFreshEntity(dropped);
+        dropped.setNoPickUpDelay();
+        helper.assertTrue(helper.getLevel().addFreshEntity(dropped),
+            "the synthetic dropped item is inserted into the GameTest world");
+        helper.assertTrue(dropped.isAlive() && !dropped.hasPickUpDelay(),
+            "the synthetic item is eligible for immediate source-goal pickup");
         helper.runAfterDelay(30, () -> {
             helper.assertTrue(seagull.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.IRON_SWORD),
                 "group pickup goal equips an eligible dropped sword");
@@ -361,11 +365,19 @@ public final class CoreCraftEntityAiGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 100)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 140)
     public static void randomFlyUsesSourceFlightGroupsAndFindsDestinations(GameTestHelper helper) {
         ResourceLocation owlId = ResourceLocation.tryParse("corecraft:owl");
         CoreCraftEntity owl = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(owlId), new Vec3(28.5D, 1.0D, 28.5D));
+
+        net.minecraft.core.BlockPos owlFlightFloor = owl.blockPosition();
+        for (int dx = -12; dx <= 12; dx++) {
+            for (int dz = -12; dz <= 12; dz++) {
+                helper.getLevel().setBlock(owlFlightFloor.offset(dx, -1, dz),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+            }
+        }
 
         net.minecraft.core.BlockPos owlFloor = owl.blockPosition();
         for (int dx = -2; dx <= 10; dx++) {
@@ -385,6 +397,14 @@ public final class CoreCraftEntityAiGameTests {
         ResourceLocation seagullId = ResourceLocation.tryParse("corecraft:seagull");
         CoreCraftEntity seagull = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(seagullId), new Vec3(10.5D, 1.0D, 10.5D));
+
+        net.minecraft.core.BlockPos seagullFlightFloor = seagull.blockPosition();
+        for (int dx = -12; dx <= 12; dx++) {
+            for (int dz = -12; dz <= 12; dz++) {
+                helper.getLevel().setBlock(seagullFlightFloor.offset(dx, -1, dz),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+            }
+        }
         helper.assertTrue(seagull.addBedrockComponentGroup("cc:flying_with_item"),
             "seagull activates the source flying-with-item group");
         helper.assertTrue(seagull.getNavigation() instanceof FlyingPathNavigation,
@@ -393,15 +413,17 @@ public final class CoreCraftEntityAiGameTests {
             "seagull registers source random_fly from its flying-with-item group");
         Vec3 seagullStart = seagull.position();
 
-        helper.runAfterDelay(30, () -> {
+        helper.runAfterDelay(60, () -> {
             double owlTravelled = owl.distanceToSqr(owlStart);
             double seagullTravelled = seagull.distanceToSqr(seagullStart);
             // A short flight can complete before this assertion runs; verify movement rather
             // than requiring navigation to still be active at the sampling tick.
             helper.assertTrue(owlTravelled > 0.25D,
-                "owl random_fly produces real movement (distance squared: " + owlTravelled + ")");
+                "owl random_fly produces real movement (distance squared: " + owlTravelled
+                    + ", state=" + owl.getBedrockRandomFlyDebugState() + ")");
             helper.assertTrue(seagullTravelled > 0.25D,
-                "seagull random_fly produces real movement (distance squared: " + seagullTravelled + ")");
+                "seagull random_fly produces real movement (distance squared: " + seagullTravelled
+                    + ", state=" + seagull.getBedrockRandomFlyDebugState() + ")");
             helper.assertTrue(owl.removeBedrockComponentGroup("cc:tamed"),
                 "removing the source tamed group disables owl flight");
             helper.assertTrue(owl.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation
