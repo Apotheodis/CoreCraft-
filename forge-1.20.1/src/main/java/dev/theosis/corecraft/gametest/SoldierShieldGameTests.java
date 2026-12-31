@@ -52,19 +52,26 @@ public final class SoldierShieldGameTests {
                 "an unlisted pickaxe must not be equipped or consumed");
 
             ItemEntity shieldDrop = spawnEquipmentDrop(helper, 2.5D, new net.minecraft.world.item.ItemStack(Items.SHIELD, 2));
-            ItemEntity diamondHelmetDrop = spawnEquipmentDrop(helper, 3.0D, Items.DIAMOND_HELMET);
+            ItemEntity diamondHelmetDrop = spawnEquipmentDrop(helper, 4.0D, Items.DIAMOND_HELMET);
             ItemEntity netheriteHelmetDrop = spawnEquipmentDrop(helper, 3.5D, Items.NETHERITE_HELMET);
+            net.minecraft.world.item.Item mooseHelmet =
+                net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                    net.minecraft.resources.ResourceLocation.tryParse("corecraft:moose_antler_helmet"));
+            helper.assertTrue(mooseHelmet != Items.AIR, "Core Craft antler helmet must be registered");
+            ItemEntity mooseHelmetDrop = spawnEquipmentDrop(helper, 3.0D, mooseHelmet);
             helper.runAfterDelay(45, () -> {
                 helper.assertTrue(soldier.getOffhandItem().is(Items.SHIELD),
                     "swordsman shareables must authorize an offhand shield");
                 helper.assertTrue(shieldDrop.isAlive() && shieldDrop.getItem().getCount() == 1,
                     "max_amount=1 must leave the extra shield in the dropped stack");
-                helper.assertTrue(soldier.getItemBySlot(EquipmentSlot.HEAD).is(Items.NETHERITE_HELMET),
-                    "lower source priority number must win between competing helmets");
+                helper.assertTrue(soldier.getItemBySlot(EquipmentSlot.HEAD).is(mooseHelmet),
+                    "custom cc: equipment must map to the corecraft Java item and honor its higher priority");
+                helper.assertTrue(mooseHelmetDrop.isRemoved(),
+                    "the selected custom helmet item entity must be consumed exactly once");
                 helper.assertTrue(diamondHelmetDrop.isAlive() && diamondHelmetDrop.getItem().is(Items.DIAMOND_HELMET),
-                    "a lower-ranked helmet must not replace the preferred helmet");
-                helper.assertTrue(netheriteHelmetDrop.isRemoved(),
-                    "the selected helmet item entity must be consumed exactly once");
+                    "a lower-ranked vanilla helmet must not replace the preferred custom helmet");
+                helper.assertTrue(netheriteHelmetDrop.isAlive() && netheriteHelmetDrop.getItem().is(Items.NETHERITE_HELMET),
+                    "a lower-ranked vanilla helmet must remain dropped when a preferred custom helmet is available");
                 helper.succeed();
             });
         });
