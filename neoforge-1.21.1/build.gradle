@@ -107,7 +107,18 @@ repositories {
     }
 }
 
+repositories {
+    maven { url = "https://maven.coolerpromc.com/releases/" }
+}
+
+configurations {
+    localRuntime
+    runtimeClasspath.extendsFrom localRuntime
+}
+
 dependencies {
+    // Dev-only interactive test client; never included in the published mod JAR/POM.
+    localRuntime("com.coolerpromc.mctest:mctest-neoforge-1.21.1:1.21.1.1") { transitive = false }
     compileOnly "maven.modrinth:7zlUOZvb:2XdshL4n"
     compileOnly files("libs/fancytabsections-7.0-NEOFORGE-1.21.1.jar")
 }
