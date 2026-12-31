@@ -178,6 +178,10 @@ public final class SelfTest {
 
     private static void soldierChecks() {
         List<String> none = List.of();
+        check(SoldierRules.javaItemIdForBedrockItem("cc:deer_antler_helmet").equals("corecraft:deer_antler_helmet"),
+            "soldier equip: Core Craft Bedrock item namespace maps to Java registry namespace");
+        check(SoldierRules.javaItemIdForBedrockItem("minecraft:iron_sword").equals("minecraft:iron_sword"),
+            "soldier equip: vanilla item namespace remains unchanged");
         check(SoldierRules.equipmentRoleForWeapon(null).equals("no_weapon"), "soldier equip: empty hand starts in no_weapon group");
         check(SoldierRules.equipmentRoleForWeapon("minecraft:bow").equals("archer"), "soldier equip: bow selects archer shareables");
         check(SoldierRules.equipmentRoleForWeapon("cc:slingshot").equals("archer"), "soldier equip: Core Craft slingshot selects archer shareables");
