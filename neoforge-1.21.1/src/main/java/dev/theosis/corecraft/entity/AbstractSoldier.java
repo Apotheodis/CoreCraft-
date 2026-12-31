@@ -512,10 +512,7 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
     }
 
     private static java.util.Map<String, Integer> readEquipmentPreferences(JsonObject shareables) {
-        if (shareables.has("all_items") && shareables.get("all_items").isJsonPrimitive()
-            && shareables.getAsJsonPrimitive("all_items").getAsBoolean()) {
-            return java.util.Map.of();
-        }
+        // Ignore the catch-all all_items bucket, but keep exact item entries active.
         JsonElement entries = shareables.get("items");
         if (entries == null || !entries.isJsonArray()) {
             return java.util.Map.of();
@@ -527,6 +524,10 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
             }
             JsonObject definition = entry.getAsJsonObject();
             if (definition.has("tags") || definition.has("craft_into")) {
+                continue;
+            }
+            JsonElement pickupOnly = definition.get("pickup_only");
+            if (pickupOnly != null && pickupOnly.isJsonPrimitive() && pickupOnly.getAsBoolean()) {
                 continue;
             }
             JsonElement item = definition.get("item");
@@ -565,7 +566,8 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
         if (stack.getItem() instanceof ShieldItem) {
             return EquipmentSlot.OFFHAND;
         }
-        return SoldierRules.isBuiltinWeapon(itemId) ? EquipmentSlot.MAINHAND : null;
+        return SoldierRules.isBuiltinWeapon(itemId) || SoldierRules.isSlingshotId(itemId)
+            ? EquipmentSlot.MAINHAND : null;
     }
 
     private ItemStack getItemBySlotForEquipment(EquipmentSlot slot) {
