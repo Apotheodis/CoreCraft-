@@ -65,7 +65,8 @@ public final class SoldierShieldGameTests {
                 helper.assertTrue(shieldDrop.isAlive() && shieldDrop.getItem().getCount() == 1,
                     "max_amount=1 must leave the extra shield in the dropped stack");
                 helper.assertTrue(soldier.getItemBySlot(EquipmentSlot.HEAD).is(mooseHelmet),
-                    "custom cc: equipment must map to the corecraft Java item and honor its higher priority");
+                    "custom cc: equipment must map to the corecraft Java item and honor its higher priority ("
+                        + soldier.getBedrockEquipmentDebugState() + ")");
                 helper.assertTrue(mooseHelmetDrop.isRemoved(),
                     "the selected custom helmet item entity must be consumed exactly once");
                 helper.assertTrue(diamondHelmetDrop.isAlive() && diamondHelmetDrop.getItem().is(Items.DIAMOND_HELMET),
