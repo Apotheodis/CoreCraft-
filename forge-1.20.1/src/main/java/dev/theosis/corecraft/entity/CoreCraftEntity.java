@@ -1419,16 +1419,34 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 return false;
             }
 
+            /*
+             * DefaultRandomPos uses the mob's walk-target scoring to choose a vector.
+             * That scoring can reject every candidate for flying entities even when
+             * the flying navigator can path through the surrounding air. Sample bounded
+             * positions directly, then let the active FlyingPathNavigation be the
+             * authority on reachability.
+             */
+            this.destination = null;
+            this.destinationPath = null;
             this.lastRejectReason = "no-valid-destination";
-            for (int attempt = 0; attempt < 16; attempt++) {
+            net.minecraft.world.entity.ai.navigation.PathNavigation navigation =
+                this.mob.getNavigation();
+            net.minecraft.util.RandomSource random = this.mob.getRandom();
+            net.minecraft.core.BlockPos origin = this.mob.blockPosition();
+
+            for (int attempt = 0; attempt < 24; attempt++) {
                 this.candidateAttempts++;
-                Vec3 candidate = net.minecraft.world.entity.ai.util.DefaultRandomPos.getPos(
-                    this.mob, this.xzDistance, this.yDistance);
-                if (candidate == null) {
-                    this.nullCandidates++;
-                    continue;
-                }
-                candidate = candidate.add(0.0D, this.yOffset, 0.0D);
+                int dx = random.nextInt(this.xzDistance * 2 + 1) - this.xzDistance;
+                int dz = random.nextInt(this.xzDistance * 2 + 1) - this.xzDistance;
+                int dy = random.nextInt(this.yDistance * 2 + 1) - this.yDistance;
+                if (dx == 0 && dy == 0 && dz == 0) continue;
+
+                net.minecraft.core.BlockPos targetBlock = origin.offset(dx, dy, dz);
+                Vec3 candidate = new Vec3(
+                    targetBlock.getX() + 0.5D,
+                    targetBlock.getY() + this.yOffset,
+                    targetBlock.getZ() + 0.5D
+                );
                 this.lastCandidate = candidate;
 
                 if (this.canLandOnTrees) {
@@ -1439,12 +1457,10 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                     this.unsafeCandidates++;
                     continue;
                 }
+                if (this.mob.distanceToSqr(candidate) < 4.0D) continue;
 
-                // DefaultRandomPos returns a plausible vector, not proof that the active
-                // flying node evaluator can reach it. Keep only candidates with a complete
-                // path so start() cannot silently accept an un-navigable flight target.
                 net.minecraft.world.level.pathfinder.Path candidatePath =
-                    this.mob.getNavigation().createPath(
+                    navigation.createPath(
                         net.minecraft.core.BlockPos.containing(candidate), 0);
                 if (candidatePath == null || !candidatePath.canReach()) {
                     this.unreachableCandidates++;
@@ -1459,7 +1475,8 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 this.lastRejectReason = "destination-accepted";
                 return true;
             }
-            this.cooldown = 20;
+
+            this.cooldown = 10;
             return false;
         }
 
