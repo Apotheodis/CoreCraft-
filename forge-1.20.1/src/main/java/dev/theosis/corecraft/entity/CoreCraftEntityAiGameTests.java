@@ -224,8 +224,8 @@ public final class CoreCraftEntityAiGameTests {
                 net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
         }
 
-        // Allow the world to process skylight updates before enabling the AI goal.
-        helper.runAfterDelay(2, () -> {
+        // Let the queued skylight/heightmap updates from the shelter blocks settle before testing visibility.
+        helper.runAfterDelay(20, () -> {
             net.minecraft.core.BlockPos coveredStand = helper.absolutePos(
                 new net.minecraft.core.BlockPos(34, 2, 28));
             net.minecraft.core.BlockPos coveredFloor = coveredStand.below(2);
