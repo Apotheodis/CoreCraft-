@@ -266,6 +266,13 @@ public final class CoreCraftEntityAiGameTests {
                 && soldier.hasBedrockComponentGroup("minecraft:celebrate"),
             "both named source events activate the source celebrate component group");
 
+        var invalidGroupEvent = villager.triggerBedrockEvent(
+            "{\\"add\\":{\\"component_groups\\":\\"corecraft:not_a_source_group\\"}}");
+        helper.assertTrue(invalidGroupEvent.appliedOperations() == 0
+                && invalidGroupEvent.unsupportedOperations() == 1
+                && !villager.hasBedrockComponentGroup("corecraft:not_a_source_group"),
+            "events cannot persist misspelled or cross-entity component groups");
+
         soldier.setBedrockProperty("corecraft:celebration_test",
             net.minecraft.nbt.StringTag.valueOf("active"));
         net.minecraft.nbt.CompoundTag savedSoldierState = new net.minecraft.nbt.CompoundTag();
