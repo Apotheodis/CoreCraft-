@@ -106,6 +106,14 @@ group through the event executor and verify both a dedicated advanced villager
 and soldier leave a roofed test room. This is an explicit, bounded adapter rather
 than a claim of exact Bedrock-native path-search parity.
 
+The dedicated villager and soldier adapters also validate the actual navigation
+path endpoint, not only the requested outdoor candidate. A candidate is accepted
+only when the path endpoint is within two blocks of it and independently passes
+the loaded-chunk, sky-visibility, collision, fluid, and solid-floor checks. The
+selected endpoint and rejected-endpoint diagnostics are exposed to GameTests.
+This prevents a reachable path that terminates at a different, covered node from
+being reported as a successful outdoor destination.
+
 ## Validation
 
 The Python CI test suite verifies that both loader manifests are byte-identical,
