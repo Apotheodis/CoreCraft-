@@ -1190,6 +1190,12 @@ public final class BedrockEntityEventRuntime {
             return;
         }
         String groupId = group.getAsString();
+        JsonElement sourceGroup = BedrockEntityEventRegistry.getComponentGroup(
+            entity.getBedrockEntityId(), groupId);
+        if (sourceGroup == null || !sourceGroup.isJsonObject()) {
+            counter.unsupported++;
+            return;
+        }
         if (add) entity.addBedrockComponentGroup(groupId);
         else entity.removeBedrockComponentGroup(groupId);
         counter.applied++;
