@@ -52,5 +52,43 @@ class GenericBedrockAiTests(unittest.TestCase):
             self.assertIn("AvoidEntityGoal.class", source)
 
 
+class OptionalIntegrationBoundaryTests(unittest.TestCase):
+    def test_optional_api_references_are_isolated_to_compat_bridges(self):
+        for loader in LOADERS:
+            source_root = ROOT / loader / "src/main/java"
+            java_sources = {
+                path.relative_to(source_root): path.read_text(encoding="utf-8")
+                for path in source_root.rglob("*.java")
+            }
+            fancy_references = [
+                path for path, source in java_sources.items()
+                if "net.mcexpanded.fancytabsections" in source
+            ]
+            ftb_references = [
+                path for path, source in java_sources.items()
+                if "dev.ftb.mods.ftbquests" in source
+            ]
+            self.assertEqual(
+                fancy_references,
+                [Path("dev/theosis/corecraft/compat/FancyTabIntegration.java")],
+                "Fancy Tab Sections API references must stay in its optional bridge",
+            )
+            self.assertEqual(
+                ftb_references,
+                [Path("dev/theosis/corecraft/compat/FtbQuestsBridge.java")],
+                "FTB Quests API class names must stay in its reflective bridge",
+            )
+
+            core = java_sources[Path("dev/theosis/corecraft/CoreCraftMod.java")]
+            fancy_bridge = java_sources[Path("dev/theosis/corecraft/compat/FancyTabIntegration.java")]
+            ftb_bridge = java_sources[Path("dev/theosis/corecraft/compat/FtbQuestsBridge.java")]
+            self.assertIn('isLoaded("fancytabsections")', core)
+            self.assertIn("catch (LinkageError | RuntimeException", core)
+            self.assertIn("FancyTabSections.addSection", fancy_bridge)
+            self.assertIn("Class.forName(name, false", ftb_bridge)
+            self.assertIn("ClassNotFoundException | LinkageError", ftb_bridge)
+            self.assertNotIn("import dev.ftb.mods.ftbquests", ftb_bridge)
+
+
 if __name__ == "__main__":
     unittest.main()
