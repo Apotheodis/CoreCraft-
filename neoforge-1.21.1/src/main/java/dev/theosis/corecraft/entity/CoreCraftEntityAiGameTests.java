@@ -210,8 +210,21 @@ public final class CoreCraftEntityAiGameTests {
         CoreCraftEntity npc = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(26.5D, 1.0D, 28.5D));
         npc.setNoAi(true);
+        // Anchor the outdoor spawn to a known floor and clear its absolute world-space
+        // sky column. The 64x8x64 empty GameTest template is translated at runtime;
+        // keeping this fixture explicit avoids relying on unrelated template height data.
+        net.minecraft.core.BlockPos outdoorStart = npc.blockPosition();
+        helper.getLevel().setBlock(outdoorStart.below(),
+            net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+        for (int y = outdoorStart.getY(); y < helper.getLevel().getMaxBuildHeight(); y++) {
+            helper.getLevel().setBlock(new net.minecraft.core.BlockPos(
+                outdoorStart.getX(), y, outdoorStart.getZ()),
+                net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+        }
         helper.assertTrue(npc.level().canSeeSky(npc.blockPosition()),
-            "the NPC starts outdoors before its source goal is allowed to tick; position=" + npc.position());
+            "the NPC starts outdoors before its source goal is allowed to tick; position="
+                + npc.position() + ", startBlock=" + helper.getLevel().getBlockState(outdoorStart)
+                + ", above=" + helper.getLevel().getBlockState(outdoorStart.above()));
         npc.setNoAi(false);
         helper.assertTrue(npc.hasBedrockGoal(CoreCraftEntity.BedrockMoveIndoorsGoal.class),
             "the source move_indoors component registers its goal");
