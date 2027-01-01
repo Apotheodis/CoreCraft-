@@ -92,10 +92,11 @@ public final class CoreCraftEntityAiGameTests {
                 helper.assertTrue(soldierEnd != null && !soldier.level().canSeeSky(soldierEnd),
                     "soldier selected path endpoint is covered; endpoint=" + soldierEnd);
                 helper.succeed();
+            });
         });
     }
 
-    @PrefixGameTestTemplate(false)
+@PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 180)
     public static void nearestAttackableTargetUsesSourceFamilyFilters(GameTestHelper helper) {
         ResourceLocation bearId = ResourceLocation.tryParse("corecraft:bear");
@@ -151,11 +152,10 @@ public final class CoreCraftEntityAiGameTests {
             helper.assertTrue(npc.distanceTo(zombie) > initialDistance + 0.05D,
                 "the source avoid_mob_type goal moves the NPC away from the zombie (initial=" + initialDistance + ", final=" + npc.distanceTo(zombie) + ", position=" + npc.position() + ")");
             helper.succeed();
-            });
         });
     }
 
-    @PrefixGameTestTemplate(false)
+@PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 100)
     public static void hurtByTargetHonorsSourceEntityFilters(GameTestHelper helper) {
         ResourceLocation deerId = ResourceLocation.tryParse("corecraft:deer");
