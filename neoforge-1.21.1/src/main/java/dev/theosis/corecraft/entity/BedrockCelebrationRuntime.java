@@ -27,6 +27,7 @@ final class BedrockCelebrationRuntime {
     static final String FIREWORK_ADDED_TAG = "CoreCraftCelebrateFireworkAdded";
     static final String LAST_STATUS_TAG = "CoreCraftCelebrateLastStatus";
     static final String LAST_FIREWORK_POSITION_TAG = "CoreCraftCelebrateLastFireworkPosition";
+    static final String LAST_FIREWORK_UUID_TAG = "CoreCraftCelebrateLastFireworkUuid";
 
     private static final String CELEBRATE_GROUP = "minecraft:celebrate";
     private static final String BEHAVIOR = "minecraft:behavior.celebrate_survive";
@@ -152,6 +153,8 @@ final class BedrockCelebrationRuntime {
         if (entity instanceof BedrockEntityEventSubject subject) {
             subject.getBedrockRuntimeData().putString(
                 LAST_FIREWORK_POSITION_TAG, x + "," + y + "," + z);
+            subject.getBedrockRuntimeData().putString(
+                LAST_FIREWORK_UUID_TAG, firework.getUUID().toString());
         }
         return added;
     }
