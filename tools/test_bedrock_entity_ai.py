@@ -29,6 +29,25 @@ class GenericBedrockAiTests(unittest.TestCase):
         self.assertIn("matchesBedrockTargetTypes", source)
         self.assertIn("FilteredHurtByTargetGoal", source)
 
+    def test_move_indoors_adapter_is_identical_and_registered_from_source(self):
+        relative = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
+        sources = [(ROOT / loader / relative).read_text(encoding="utf-8") for loader in LOADERS]
+        self.assertEqual(sources[0], sources[1])
+        source = sources[0]
+        self.assertIn('"minecraft:behavior.move_indoors"', source)
+        self.assertIn("BedrockMoveIndoorsGoal", source)
+        self.assertIn("isSafeIndoorPosition", source)
+        self.assertIn("INDOOR_SEARCH_HORIZONTAL_RADIUS", source)
+        self.assertIn("timeout_cooldown", source)
+
+    def test_move_indoors_gametest_covers_navigation_and_arrival_on_both_loaders(self):
+        relative = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntityAiGameTests.java")
+        for loader in LOADERS:
+            source = (ROOT / loader / relative).read_text(encoding="utf-8")
+            self.assertIn("moveIndoorsFindsAndReachesNearbyCoveredPosition", source)
+            self.assertIn("the NPC starts outdoors", source)
+            self.assertIn("the NPC reaches a covered position using a reachable path", source)
+
     def test_target_filters_support_vanilla_family_aliases(self):
         relative = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
         sources = [(ROOT / loader / relative).read_text(encoding="utf-8") for loader in LOADERS]
