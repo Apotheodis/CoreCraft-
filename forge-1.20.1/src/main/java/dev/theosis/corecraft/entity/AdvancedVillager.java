@@ -233,9 +233,25 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject,
     }
 
 
+    private JsonObject getActiveBedrockMoveOutdoorsOptions() {
+        String entityId = getBedrockEntityId();
+        JsonElement behavior = BedrockEntityEventRegistry.getRootComponent(
+            entityId, "minecraft:behavior.move_outdoors");
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
+            if (group == null || !group.isJsonObject()) continue;
+            JsonElement groupBehavior = group.getAsJsonObject().get("minecraft:behavior.move_outdoors");
+            if (groupBehavior != null) behavior = groupBehavior;
+        }
+        return behavior != null && behavior.isJsonObject() ? behavior.getAsJsonObject() : null;
+    }
+
     @Override
     protected void registerGoals() {
         super.registerGoals();
+
+        this.goalSelector.addGoal(2,
+            new BedrockMoveOutdoorsGoal(this, this::getActiveBedrockMoveOutdoorsOptions));
 
         String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
         JsonElement behavior = BedrockEntityEventRegistry.getRootComponent(
