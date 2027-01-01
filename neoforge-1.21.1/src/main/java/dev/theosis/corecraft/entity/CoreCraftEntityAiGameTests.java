@@ -670,12 +670,14 @@ public final class CoreCraftEntityAiGameTests {
     public static void goHomeReturnsToSpawnAndDispatchesSourceEvent(GameTestHelper helper) {
         ResourceLocation cassowaryId = ResourceLocation.tryParse("corecraft:cassowary");
         CoreCraftEntity cassowary = (CoreCraftEntity) helper.spawn(
-            BuiltInRegistries.ENTITY_TYPE.get(cassowaryId), new Vec3(28.5D, 1.0D, 28.5D));
+            BuiltInRegistries.ENTITY_TYPE.get(cassowaryId),
+            new Vec3(28.5D, 1.0D, 28.5D));
         net.minecraft.core.BlockPos expectedHome = cassowary.blockPosition();
-        net.minecraft.core.BlockPos floorOrigin = cassowary.blockPosition();
         for (int dx = -1; dx <= 14; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
-                helper.getLevel().setBlock(floorOrigin.offset(dx, -1, dz),
+                net.minecraft.core.BlockPos floorPosition = helper.absolutePos(
+                    new net.minecraft.core.BlockPos(28 + dx, 0, 28 + dz));
+                helper.getLevel().setBlock(floorPosition,
                     net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
             }
         }
@@ -689,7 +691,10 @@ public final class CoreCraftEntityAiGameTests {
             net.minecraft.nbt.CompoundTag savedHome = new net.minecraft.nbt.CompoundTag();
             cassowary.addAdditionalSaveData(savedHome);
             helper.assertTrue(savedHome.contains("CoreCraftBedrockHomePosition", net.minecraft.nbt.Tag.TAG_LONG),
-                "go_home must persist its captured home anchor");
+                "go_home must persist its captured home anchor (tickCount=" + cassowary.tickCount
+                    + ", clientSide=" + cassowary.level().isClientSide
+                    + ", hasHome=" + cassowary.hasBedrockComponent("minecraft:home")
+                    + ", position=" + cassowary.blockPosition() + ")");
             helper.assertTrue(savedHome.getLong("CoreCraftBedrockHomePosition") == expectedHome.asLong(),
                 "go_home must persist the original home block position");
             Vec3 away = helper.absoluteVec(new Vec3(40.5D, 1.0D, 28.5D));
