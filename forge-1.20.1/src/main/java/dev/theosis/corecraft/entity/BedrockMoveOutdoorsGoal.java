@@ -1,0 +1,216 @@
+package dev.theosis.corecraft.entity;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.AABB;
+
+/**
+ * Bounded Java adapter for Bedrock move_outdoors. The source supplies a speed
+ * multiplier and timeout cooldown but no search geometry. Search limits are
+ * local implementation safeguards, not inferred Bedrock settings.
+ */
+final class BedrockMoveOutdoorsGoal extends Goal {
+    private static final int SEARCH_HORIZONTAL_RADIUS = 8;
+    private static final int SEARCH_VERTICAL_RADIUS = 3;
+    private static final int MAX_PATH_CANDIDATES = 12;
+    private static final int MAX_TRAVEL_TICKS = 600;
+
+    private final Mob mob;
+    private final Supplier<JsonObject> sourceOptions;
+    private BlockPos destination;
+    private Path destinationPath;
+    private int cooldownTicks;
+    private int timeoutCooldownTicks = 160;
+    private int travelTicks;
+    private double speedMultiplier = 0.8D;
+    private boolean completed;
+    private boolean failed;
+    private String lastFailureReason = "not-active";
+
+    BedrockMoveOutdoorsGoal(Mob mob, Supplier<JsonObject> sourceOptions) {
+        this.mob = mob;
+        this.sourceOptions = sourceOptions;
+        this.setFlags(java.util.EnumSet.of(Flag.MOVE));
+    }
+
+    private boolean readSourceOptions() {
+        JsonObject options = this.sourceOptions.get();
+        if (options == null) return false;
+        double speed = readNumber(options, "speed_multiplier", 0.8D);
+        double timeoutSeconds = readNumber(options, "timeout_cooldown", 8.0D);
+        if (!Double.isFinite(speed) || speed <= 0.0D || speed > 16.0D
+            || !Double.isFinite(timeoutSeconds) || timeoutSeconds < 0.0D || timeoutSeconds > 120.0D) {
+            this.lastFailureReason = "invalid-source-options";
+            return false;
+        }
+        this.speedMultiplier = speed;
+        this.timeoutCooldownTicks = (int) Math.ceil(timeoutSeconds * 20.0D);
+        return true;
+    }
+
+    private static double readNumber(JsonObject options, String key, double fallback) {
+        JsonElement value = options.get(key);
+        if (value == null) return fallback;
+        if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) return Double.NaN;
+        try {
+            return value.getAsDouble();
+        } catch (RuntimeException exception) {
+            return Double.NaN;
+        }
+    }
+
+    private boolean isSafeOutdoorPosition(BlockPos position) {
+        if (!this.mob.level().hasChunkAt(position)
+            || !this.mob.level().hasChunkAt(position.below())
+            || !this.mob.level().getFluidState(position).isEmpty()
+            || !this.mob.level().canSeeSky(position)) {
+            return false;
+        }
+        BlockState floor = this.mob.level().getBlockState(position.below());
+        if (!floor.isFaceSturdy(this.mob.level(), position.below(), Direction.UP)) return false;
+        double halfWidth = this.mob.getBbWidth() * 0.5D;
+        AABB bounds = new AABB(
+            position.getX() + 0.5D - halfWidth, position.getY(), position.getZ() + 0.5D - halfWidth,
+            position.getX() + 0.5D + halfWidth, position.getY() + this.mob.getBbHeight(), position.getZ() + 0.5D + halfWidth
+        );
+        return this.mob.level().noCollision(this.mob, bounds);
+    }
+
+    private boolean findOutdoorDestination() {
+        BlockPos origin = this.mob.blockPosition();
+        List<BlockPos> candidates = new ArrayList<>();
+        for (int dy = -SEARCH_VERTICAL_RADIUS; dy <= SEARCH_VERTICAL_RADIUS; dy++) {
+            for (int dx = -SEARCH_HORIZONTAL_RADIUS; dx <= SEARCH_HORIZONTAL_RADIUS; dx++) {
+                for (int dz = -SEARCH_HORIZONTAL_RADIUS; dz <= SEARCH_HORIZONTAL_RADIUS; dz++) {
+                    BlockPos candidate = origin.offset(dx, dy, dz);
+                    if (!candidate.equals(origin) && isSafeOutdoorPosition(candidate)) {
+                        candidates.add(candidate.immutable());
+                    }
+                }
+            }
+        }
+        candidates.sort(Comparator.comparingDouble(position -> this.mob.distanceToSqr(
+            position.getX() + 0.5D, position.getY(), position.getZ() + 0.5D)));
+        int attempts = 0;
+        for (BlockPos candidate : candidates) {
+            if (attempts++ >= MAX_PATH_CANDIDATES) break;
+            Path path = this.mob.getNavigation().createPath(candidate, 0);
+            if (path == null || !path.canReach()) continue;
+            this.destination = candidate;
+            this.destinationPath = path;
+            this.lastFailureReason = "reachable-outdoor-position";
+            return true;
+        }
+        this.destination = null;
+        this.destinationPath = null;
+        this.lastFailureReason = candidates.isEmpty()
+            ? "no-loaded-safe-outdoor-position" : "no-reachable-outdoor-position";
+        return false;
+    }
+
+    private boolean isAtOutdoorDestination() {
+        if (this.destination == null) return false;
+        BlockPos current = this.mob.blockPosition();
+        return this.mob.distanceToSqr(
+            this.destination.getX() + 0.5D, this.destination.getY(), this.destination.getZ() + 0.5D
+        ) <= 2.25D && this.mob.level().canSeeSky(current);
+    }
+
+    @Override
+    public boolean canUse() {
+        if (this.mob.isPassenger() || this.mob.isLeashed()
+            || !this.mob.level().hasChunkAt(this.mob.blockPosition())
+            || this.mob.level().canSeeSky(this.mob.blockPosition())) {
+            return false;
+        }
+        if (this.cooldownTicks > 0) {
+            this.cooldownTicks--;
+            return false;
+        }
+        if (!readSourceOptions()) return false;
+        if (!findOutdoorDestination()) {
+            this.cooldownTicks = this.timeoutCooldownTicks;
+            return false;
+        }
+        return true;
+    }
+
+    @Override
+    public void start() {
+        this.completed = false;
+        this.failed = false;
+        this.travelTicks = 0;
+        Path path = this.destinationPath;
+        this.destinationPath = null;
+        if (path == null || !this.mob.getNavigation().moveTo(path, this.speedMultiplier)) {
+            this.failed = true;
+            this.cooldownTicks = this.timeoutCooldownTicks;
+            this.lastFailureReason = "navigation-rejected-path";
+        } else {
+            this.lastFailureReason = "navigating-to-outdoor-position";
+        }
+    }
+
+    @Override
+    public boolean canContinueToUse() {
+        if (this.completed || this.failed || this.sourceOptions.get() == null) return false;
+        if (isAtOutdoorDestination()) {
+            this.completed = true;
+            this.lastFailureReason = "reached-outdoor-position";
+            return false;
+        }
+        if (this.mob.getNavigation().isDone()) {
+            this.failed = true;
+            this.cooldownTicks = this.timeoutCooldownTicks;
+            this.lastFailureReason = "navigation-ended-under-cover";
+            return false;
+        }
+        if (++this.travelTicks >= MAX_TRAVEL_TICKS) {
+            this.failed = true;
+            this.cooldownTicks = this.timeoutCooldownTicks;
+            this.lastFailureReason = "travel-timeout";
+            return false;
+        }
+        return true;
+    }
+
+    @Override
+    public void tick() {
+        if (isAtOutdoorDestination()) {
+            this.completed = true;
+            this.mob.getNavigation().stop();
+            this.lastFailureReason = "reached-outdoor-position";
+        }
+    }
+
+    @Override
+    public void stop() {
+        this.mob.getNavigation().stop();
+        if (!this.completed && !this.failed) {
+            this.cooldownTicks = this.timeoutCooldownTicks;
+            this.lastFailureReason = "goal-interrupted";
+        }
+        this.destination = null;
+        this.destinationPath = null;
+        this.travelTicks = 0;
+    }
+
+    String getDebugState() {
+        return "destination=" + this.destination
+            + ", cooldownTicks=" + this.cooldownTicks
+            + ", travelTicks=" + this.travelTicks
+            + ", completed=" + this.completed
+            + ", failed=" + this.failed
+            + ", lastFailureReason=" + this.lastFailureReason;
+    }
+}
