@@ -250,14 +250,25 @@ public final class CoreCraftEntityAiGameTests {
                 && !soldier.level().canSeeSky(soldier.blockPosition()),
             "both entities start inside roofed rooms");
 
-        var villagerEvent = BedrockEntityEventRuntime.execute(villager, JsonParser.parseString(
-            "{\"add\":{\"component_groups\":\"minecraft:celebrate\"}}"));
-        var soldierEvent = BedrockEntityEventRuntime.execute(soldier, JsonParser.parseString(
-            "{\"add\":{\"component_groups\":\"minecraft:celebrate\"}}"));
+        var villagerEvent = villager.triggerBedrockEvent("minecraft:start_celebrating");
+        var soldierEvent = soldier.triggerBedrockEvent("minecraft:start_celebrating");
         helper.assertTrue(villagerEvent.appliedOperations() == 1 && villagerEvent.unsupportedOperations() == 0,
             "the source celebrate group activates on the advanced villager");
         helper.assertTrue(soldierEvent.appliedOperations() == 1 && soldierEvent.unsupportedOperations() == 0,
             "the source celebrate group activates on the advanced soldier");
+        helper.assertTrue(villager.hasBedrockComponentGroup("minecraft:celebrate")
+                && soldier.hasBedrockComponentGroup("minecraft:celebrate"),
+            "both named source events activate the source celebrate component group");
+
+        soldier.setBedrockProperty("corecraft:celebration_test",
+            net.minecraft.nbt.StringTag.valueOf("active"));
+        net.minecraft.nbt.CompoundTag savedSoldierState = new net.minecraft.nbt.CompoundTag();
+        soldier.addAdditionalSaveData(savedSoldierState);
+        soldier.readAdditionalSaveData(savedSoldierState.copy());
+        helper.assertTrue(soldier.hasBedrockComponentGroup("minecraft:celebrate")
+                && net.minecraft.nbt.StringTag.valueOf("active").equals(
+                    soldier.getBedrockProperty("corecraft:celebration_test")),
+            "soldier celebration groups and typed properties survive an NBT round trip");
 
         helper.runAfterDelay(180, () -> {
             helper.assertTrue(villager.level().canSeeSky(villager.blockPosition()),
@@ -266,6 +277,14 @@ public final class CoreCraftEntityAiGameTests {
             helper.assertTrue(soldier.level().canSeeSky(soldier.blockPosition()),
                 "advanced soldier exits to a reachable outdoor position; position="
                     + soldier.position() + ", navigationDone=" + soldier.getNavigation().isDone() + ", goal=" + soldier.getBedrockMoveOutdoorsDebugState());
+            var villagerStop = villager.triggerBedrockEvent("minecraft:stop_celebrating");
+            var soldierStop = soldier.triggerBedrockEvent("minecraft:stop_celebrating");
+            helper.assertTrue(villagerStop.appliedOperations() == 1 && villagerStop.unsupportedOperations() == 0
+                    && soldierStop.appliedOperations() == 1 && soldierStop.unsupportedOperations() == 0,
+                "the named stop_celebrating source event executes for both dedicated entity types");
+            helper.assertTrue(!villager.hasBedrockComponentGroup("minecraft:celebrate")
+                    && !soldier.hasBedrockComponentGroup("minecraft:celebrate"),
+                "stop_celebrating removes the live group and disables the outdoor behavior");
             helper.succeed();
         });
     }
