@@ -810,4 +810,84 @@ public final class CoreCraftEntityAiGameTests {
     }
 
 
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft_bedrock_celebrate", timeoutTicks = 45)
+    public static void advancedVillagerCelebrateSurviveFiresAndEndsItsSourceEvent(GameTestHelper helper) {
+        ResourceLocation villagerId = ResourceLocation.tryParse("corecraft:advanced_arctic_villager");
+        AdvancedVillager villager = (AdvancedVillager) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(villagerId), new Vec3(28.5D, 1.0D, 28.5D));
+
+        var start = villager.triggerBedrockEvent("minecraft:start_celebrating");
+        helper.assertTrue(start.appliedOperations() == 1 && start.unsupportedOperations() == 0,
+            "advanced villager executes its source start_celebrating event");
+        helper.assertTrue(villager.hasBedrockComponentGroup("minecraft:celebrate"),
+            "start_celebrating activates the source celebrate group");
+
+        // Shorten only the test timer; the runtime reads the source duration/range from
+        // the generated event plan and the production duration remains 30 seconds.
+        villager.getBedrockRuntimeData().putInt(BedrockCelebrationRuntime.REMAINING_TICKS_TAG, 12);
+        villager.getBedrockRuntimeData().putInt(BedrockCelebrationRuntime.FIREWORK_COOLDOWN_TAG, 1);
+        helper.runAfterDelay(4, () -> {
+            var fireworks = helper.getLevel().getEntitiesOfClass(
+                net.minecraft.world.entity.projectile.FireworkRocketEntity.class,
+                villager.getBoundingBox().inflate(12.0D));
+            helper.assertTrue(!fireworks.isEmpty(),
+                "celebrate_survive launches a visible firework rocket on its source interval");
+
+            CompoundTag saved = new CompoundTag();
+            villager.addAdditionalSaveData(saved);
+            helper.assertTrue(saved.contains("CoreCraftBedrockRuntime", net.minecraft.nbt.Tag.TAG_COMPOUND)
+                    && saved.getCompound("CoreCraftBedrockRuntime")
+                        .contains(BedrockCelebrationRuntime.REMAINING_TICKS_TAG, net.minecraft.nbt.Tag.TAG_INT),
+                "celebration countdown is included in dedicated villager save data");
+
+            villager.getBedrockRuntimeData().putInt(BedrockCelebrationRuntime.REMAINING_TICKS_TAG, 1);
+            helper.runAfterDelay(3, () -> {
+                helper.assertTrue(!villager.hasBedrockComponentGroup("minecraft:celebrate"),
+                    "celebrate_survive dispatches minecraft:stop_celebrating when its duration expires");
+                helper.succeed();
+            });
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft_bedrock_celebrate", timeoutTicks = 45)
+    public static void advancedSoldierCelebrateSurviveFiresAndEndsItsSourceEvent(GameTestHelper helper) {
+        ResourceLocation soldierId = ResourceLocation.tryParse("corecraft:advanced_arctic_soldier");
+        AbstractSoldier soldier = (AbstractSoldier) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(soldierId), new Vec3(28.5D, 1.0D, 28.5D));
+
+        var start = soldier.triggerBedrockEvent("minecraft:start_celebrating");
+        helper.assertTrue(start.appliedOperations() == 1 && start.unsupportedOperations() == 0,
+            "advanced soldier executes its source start_celebrating event");
+        helper.assertTrue(soldier.hasBedrockComponentGroup("minecraft:celebrate"),
+            "start_celebrating activates the soldier's source celebrate group");
+
+        soldier.getBedrockRuntimeData().putInt(BedrockCelebrationRuntime.REMAINING_TICKS_TAG, 12);
+        soldier.getBedrockRuntimeData().putInt(BedrockCelebrationRuntime.FIREWORK_COOLDOWN_TAG, 1);
+        helper.runAfterDelay(4, () -> {
+            var fireworks = helper.getLevel().getEntitiesOfClass(
+                net.minecraft.world.entity.projectile.FireworkRocketEntity.class,
+                soldier.getBoundingBox().inflate(12.0D));
+            helper.assertTrue(!fireworks.isEmpty(),
+                "soldier celebrate_survive launches a firework rocket on its source interval");
+
+            CompoundTag saved = new CompoundTag();
+            soldier.addAdditionalSaveData(saved);
+            helper.assertTrue(saved.contains("CoreCraftBedrockRuntime", net.minecraft.nbt.Tag.TAG_COMPOUND)
+                    && saved.getCompound("CoreCraftBedrockRuntime")
+                        .contains(BedrockCelebrationRuntime.REMAINING_TICKS_TAG, net.minecraft.nbt.Tag.TAG_INT),
+                "celebration countdown is included in dedicated soldier save data");
+
+            soldier.getBedrockRuntimeData().putInt(BedrockCelebrationRuntime.REMAINING_TICKS_TAG, 1);
+            helper.runAfterDelay(3, () -> {
+                helper.assertTrue(!soldier.hasBedrockComponentGroup("minecraft:celebrate"),
+                    "soldier celebrate_survive dispatches minecraft:stop_celebrating when its duration expires");
+                helper.succeed();
+            });
+        });
+    }
+
+
 }
