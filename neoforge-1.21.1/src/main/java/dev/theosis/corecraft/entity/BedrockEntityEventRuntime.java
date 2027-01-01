@@ -176,7 +176,7 @@ public final class BedrockEntityEventRuntime {
             counter.unsupported++;
             return;
         }
-        FilterResult result = evaluateFilters(entity, other, filters);
+        FilterResult result = evaluateFilters(entity.getBedrockEntity(), other, filters);
         if (!result.supported()) {
             counter.unsupported++;
             return;
@@ -905,12 +905,12 @@ public final class BedrockEntityEventRuntime {
             return;
         }
 
-        var entityKey = BuiltInRegistries.ENTITY_TYPE.getKey(triggerEntity.getType());
-        if (entityKey == null) {
+        String entityId = triggerEntity.getBedrockEntityId();
+        if (entityId == null || entityId.isBlank()) {
             counter.unsupported++;
             return;
         }
-        JsonElement nestedAction = BedrockEntityEventRegistry.getEventAction(entityKey.toString(), eventName);
+        JsonElement nestedAction = BedrockEntityEventRegistry.getEventAction(entityId, eventName);
         if (nestedAction == null) {
             counter.unsupported++;
             return;
@@ -919,7 +919,7 @@ public final class BedrockEntityEventRuntime {
         // The event runs on its recipient. Inside that event, the original caller
         // is the counterpart ("other"), preserving the interaction context.
         counter.applied++;
-        executeNode(triggerEntity, nestedAction, counter, triggerDepth + 1, entity);
+        executeNode(triggerEntity, nestedAction, counter, triggerDepth + 1, entity.getBedrockEntity());
     }
 
     private static BedrockEntityEventSubject resolveTriggerRecipient(BedrockEntityEventSubject entity, Entity other,
