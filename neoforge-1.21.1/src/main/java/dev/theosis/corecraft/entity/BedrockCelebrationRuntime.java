@@ -50,7 +50,7 @@ final class BedrockCelebrationRuntime {
         if (state.getBoolean(COMPLETED_TAG)) return;
         if (!state.contains(REMAINING_TICKS_TAG)) {
             state.putInt(REMAINING_TICKS_TAG, durationTicks);
-            state.putInt(FIREWORK_COOLDOWN_TAG, sampleIntervalTicks(entity.getRandom(), interval));
+            state.putInt(FIREWORK_COOLDOWN_TAG, sampleIntervalTicks(RandomSource.create(), interval));
         }
 
         int remainingTicks = state.getInt(REMAINING_TICKS_TAG);
@@ -62,7 +62,7 @@ final class BedrockCelebrationRuntime {
         int fireworkCooldown = state.getInt(FIREWORK_COOLDOWN_TAG);
         if (fireworkCooldown <= 0) {
             launchFirework(entity);
-            fireworkCooldown = sampleIntervalTicks(entity.getRandom(), interval);
+            fireworkCooldown = sampleIntervalTicks(RandomSource.create(), interval);
         } else {
             fireworkCooldown--;
         }
@@ -108,7 +108,7 @@ final class BedrockCelebrationRuntime {
     }
 
     private static void launchFirework(Entity entity) {
-        RandomSource random = entity.getRandom();
+        RandomSource random = RandomSource.create();
         double x = entity.getX() + (random.nextDouble() - 0.5D) * 2.0D;
         double y = entity.getY() + Math.max(0.5D, entity.getBbHeight() * 0.5D);
         double z = entity.getZ() + (random.nextDouble() - 0.5D) * 2.0D;
