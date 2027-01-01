@@ -15,9 +15,11 @@ import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 
 /**
- * Bounded Java adapter for Bedrock move_outdoors. The source supplies a speed
- * multiplier and timeout cooldown but no search geometry. Search limits are
- * local implementation safeguards, not inferred Bedrock settings.
+ * Bounded Java adapter for Bedrock move_outdoors. Source-defined values override
+ * documented defaults where supplied; omitted search fields use Bedrock's
+ * documented defaults. Hard validation caps are Java safety limits, and the
+ * nearest-first candidate ordering is a deterministic adapter rather than a
+ * claim of identical Bedrock random-position selection.
  */
 final class BedrockMoveOutdoorsGoal extends Goal {
     private static final int DEFAULT_SEARCH_HORIZONTAL_RANGE = 15;
