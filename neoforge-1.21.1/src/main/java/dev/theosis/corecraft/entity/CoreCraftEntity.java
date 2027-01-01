@@ -2256,6 +2256,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             this.mob = mob;
             this.speedMultiplier = speedMultiplier;
             this.timeoutCooldownTicks = Math.max(0, timeoutCooldownTicks);
+            // Reserve Java movement control so another pathing goal cannot overwrite this route.
             this.setFlags(java.util.EnumSet.of(Goal.Flag.MOVE));
         }
 
