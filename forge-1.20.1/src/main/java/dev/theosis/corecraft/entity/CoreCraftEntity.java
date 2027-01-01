@@ -76,6 +76,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     private boolean bedrockAiTicking;
     private UUID bedrockOwnerUUID;
     private net.minecraft.core.BlockPos bedrockHomePosition;
+    private double bedrockGoHomeReachedDistanceSqr = Double.NaN;
     private SimpleContainer bedrockInventory = new SimpleContainer(0);
 
     @Override
@@ -1242,10 +1243,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
 
     final double getBedrockGoHomeReachedDistanceSqr() {
-        for (net.minecraft.world.entity.ai.goal.Goal goal : this.bedrockGoals) {
-            if (goal instanceof BedrockGoHomeGoal goHome) return goHome.lastReachedDistanceSqr;
-        }
-        return Double.NaN;
+        return this.bedrockGoHomeReachedDistanceSqr;
     }
 
     final String getBedrockGoHomeDebugState() {
@@ -2314,6 +2312,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             this.failed = false;
             this.travelTicks = 0;
             this.lastReachedDistanceSqr = Double.NaN;
+            this.mob.bedrockGoHomeReachedDistanceSqr = Double.NaN;
             this.nextRepathTick = this.mob.tickCount + 10;
             net.minecraft.world.level.pathfinder.Path path = this.homePath;
             this.homePath = null;
@@ -2337,6 +2336,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 net.minecraft.core.BlockPos home = homePosition();
                 this.lastReachedDistanceSqr = home == null ? Double.NaN : this.mob.distanceToSqr(
                     home.getX() + 0.5D, home.getY(), home.getZ() + 0.5D);
+                this.mob.bedrockGoHomeReachedDistanceSqr = this.lastReachedDistanceSqr;
                 this.mob.getNavigation().stop();
                 this.reached = true;
                 this.lastPathFailureReason = "reached-home";
