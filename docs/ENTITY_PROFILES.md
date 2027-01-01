@@ -88,12 +88,14 @@ The audited source options use priority 2, speed multiplier 0.8, and an
 component group is active.
 
 The Java adapter is shared by generic mobs and the dedicated AdvancedVillager /
-AbstractSoldier runtimes. It searches only nearby loaded chunks for a dry,
-collision-free stand position with solid floor support and sky visibility, then
-requires a complete navigation path. Horizontal/vertical search bounds and the
-path-attempt cap are Java-side safety limits; the source component does not define
-those search dimensions. Removing the celebrate group disables an active goal on
-the next goal-selector check.
+AbstractSoldier runtimes. Because the source component omits its search fields, the
+adapter follows the documented Bedrock defaults: goal radius 2, search count 10,
+search height 5, and search range 15. It searches only loaded chunks for a dry,
+collision-free stand position with solid floor support and sky visibility, and
+requires a complete reachable path. Candidate positions are evaluated nearest-first
+for deterministic tests; this is a deliberate deterministic adaptation of Bedrock's
+random-position attempts. Unsupported or unsafe values fail closed. Removing the
+celebrate group disables an active goal on the next goal-selector check.
 
 Forge 1.20.1 and NeoForge 1.21.1 GameTests activate the real Bedrock component
 group through the event executor and verify both a dedicated advanced villager
