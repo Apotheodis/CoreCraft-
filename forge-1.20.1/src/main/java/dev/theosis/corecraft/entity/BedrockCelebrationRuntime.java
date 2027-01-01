@@ -3,6 +3,7 @@ package dev.theosis.corecraft.entity;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.item.ItemStack;
@@ -113,8 +114,26 @@ final class BedrockCelebrationRuntime {
         double y = entity.getY() + Math.max(0.5D, entity.getBbHeight() * 0.5D);
         double z = entity.getZ() + (random.nextDouble() - 0.5D) * 2.0D;
         FireworkRocketEntity firework = new FireworkRocketEntity(
-            entity.level(), x, y, z, new ItemStack(Items.FIREWORK_ROCKET));
+            entity.level(), x, y, z, createFireworkStack());
         entity.level().addFreshEntity(firework);
+    }
+
+    /** Creates a real multicolor burst on the 1.20.1 item-NBT format. */
+    private static ItemStack createFireworkStack() {
+        ItemStack rocket = new ItemStack(Items.FIREWORK_ROCKET);
+        CompoundTag fireworks = new CompoundTag();
+        fireworks.putByte("Flight", (byte) 2);
+        ListTag explosions = new ListTag();
+        CompoundTag burst = new CompoundTag();
+        burst.putByte("Type", (byte) 1);
+        burst.putIntArray("Colors", new int[] {0xE63946, 0xF1C40F, 0x2EC4B6, 0x4895EF});
+        burst.putIntArray("FadeColors", new int[] {0xFFFFFF});
+        burst.putBoolean("Trail", true);
+        burst.putBoolean("Flicker", true);
+        explosions.add(burst);
+        fireworks.put("Explosions", explosions);
+        rocket.getOrCreateTagElement("Fireworks").merge(fireworks);
+        return rocket;
     }
 
     private static void finishCelebration(BedrockEntityEventSubject subject,
