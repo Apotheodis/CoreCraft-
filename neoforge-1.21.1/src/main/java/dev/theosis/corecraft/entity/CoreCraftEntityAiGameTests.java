@@ -520,7 +520,37 @@ public final class CoreCraftEntityAiGameTests {
         ResourceLocation owlId = ResourceLocation.tryParse("corecraft:owl");
         CoreCraftEntity owl = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(owlId), new Vec3(28.5D, 1.0D, 28.5D));
-        net.minecraft.core.BlockPos canopy = owl.blockPosition().offset(7, 2, 0);
+        net.minecraft.core.BlockPos origin = owl.blockPosition();
+        // GameTests share generated world space outside the template. Remove nearby
+        // natural foliage so this test has deterministic target blocks.
+        for (int dx = -12; dx <= 12; dx++) {
+            for (int dy = -8; dy <= 8; dy++) {
+                for (int dz = -12; dz <= 12; dz++) {
+                    net.minecraft.core.BlockPos check = origin.offset(dx, dy, dz);
+                    if (helper.getLevel().hasChunkAt(check)
+                        && helper.getLevel().getBlockState(check).is(net.minecraft.tags.BlockTags.LEAVES)) {
+                        helper.getLevel().setBlock(check,
+                            net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+                    }
+                }
+            }
+        }
+
+        // A closer but fully enclosed leaves block must not prevent the owl from
+        // choosing the farther reachable canopy.
+        net.minecraft.core.BlockPos obstructedTarget = origin.offset(-3, 0, 4);
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dy = -3; dy <= 3; dy++) {
+                for (int dz = -3; dz <= 3; dz++) {
+                    helper.getLevel().setBlock(obstructedTarget.offset(dx, dy, dz),
+                        net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+                }
+            }
+        }
+        helper.getLevel().setBlock(obstructedTarget,
+            net.minecraft.world.level.block.Blocks.OAK_LEAVES.defaultBlockState(), 3);
+
+        net.minecraft.core.BlockPos canopy = origin.offset(7, 2, 0);
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 helper.getLevel().setBlock(canopy.offset(dx, 0, dz),

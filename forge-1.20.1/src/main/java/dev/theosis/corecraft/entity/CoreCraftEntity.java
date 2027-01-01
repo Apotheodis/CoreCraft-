@@ -1818,94 +1818,164 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             this.approachPathUnreachableCount = 0;
             this.approachPathDiagnostics.clear();
             this.lastPathFailureReason = "searching";
+            this.targetBlock = null;
+            this.destination = null;
+            this.destinationPath = null;
+
             net.minecraft.core.BlockPos origin = this.mob.blockPosition();
-            net.minecraft.core.BlockPos selected = this.randomSelection
-                ? findRandomTargetBlock(origin) : findNearestTargetBlock(origin);
-            if (selected == null) {
+            List<net.minecraft.core.BlockPos> candidates;
+            if (this.randomSelection) {
+                net.minecraft.core.BlockPos selected = findRandomTargetBlock(origin);
+                candidates = selected == null ? List.of() : List.of(selected);
+            } else {
+                candidates = findNearestTargetBlocks(origin, 8);
+            }
+            if (candidates.isEmpty()) {
                 this.lastPathFailureReason = "no-target-block";
                 return false;
             }
 
-            this.targetBlock = selected;
-            // Navigate to the target block's top-face center, then apply Bedrock's
-            // target_offset as a real additive vector (including fractional offsets).
-            this.destination = new Vec3(
-                selected.getX() + 0.5D + this.offsetX,
-                selected.getY() + 1.0D + this.offsetY,
-                selected.getZ() + 0.5D + this.offsetZ);
-            // A non-null path may still be partial. Reject unreachable destinations
-            // here so the goal never treats the end of a truncated path as arrival.
-            this.destinationPath = this.mob.getNavigation().createPath(
-                net.minecraft.core.BlockPos.containing(this.destination), 0);
-            if (this.destinationPath != null && this.destinationPath.canReach()) {
-                this.lastPathFailureReason = "direct-path";
-                return true;
-            }
-            this.lastPathFailureReason = this.destinationPath == null
-                ? "direct-path-null" : "direct-path-unreachable";
+            // A nearby matching block is not necessarily a reachable target. Try the
+            // nearest distinct target clusters in order instead of abandoning the
+            // behavior when the first tree/canopy is enclosed or otherwise obstructed.
+            for (net.minecraft.core.BlockPos selected : candidates) {
+                this.targetBlock = selected;
+                this.destination = new Vec3(
+                    selected.getX() + 0.5D + this.offsetX,
+                    selected.getY() + 1.0D + this.offsetY,
+                    selected.getZ() + 0.5D + this.offsetZ);
+                this.destinationPath = this.mob.getNavigation().createPath(
+                    net.minecraft.core.BlockPos.containing(this.destination), 0);
+                if (this.destinationPath != null && this.destinationPath.canReach()) {
+                    this.lastPathFailureReason = "direct-path";
+                    return true;
+                }
+                this.lastPathFailureReason = this.destinationPath == null
+                    ? "direct-path-null" : "direct-path-unreachable";
 
-            // A target block is not necessarily a walkable destination (for example,
-            // a solid mud/leaf block). If its top-face node is unreachable, route to
-            // the nearest reachable horizontal approach cell. Arrival remains measured
-            // against the original target point and the bounded completed-path radius.
-            net.minecraft.core.BlockPos pathTarget =
-                net.minecraft.core.BlockPos.containing(this.destination);
-            net.minecraft.world.level.pathfinder.Path bestPath = null;
-            double bestDistance = Double.MAX_VALUE;
-            // Path destinations are feet-space nodes. The previous fallback used
-            // the target block's own Y coordinate, which asks ground navigation to
-            // path into the solid target block instead of the air cell above it.
-            // Search concentric horizontal rings because a target can be part of a
-            // multi-block patch (e.g. a 3x3 mud bath) with no free adjacent surface.
-            for (int radius = 1; radius <= 2; radius++) {
-                for (int dy = -1; dy <= 1; dy++) {
-                    for (int dx = -radius; dx <= radius; dx++) {
-                        for (int dz = -radius; dz <= radius; dz++) {
-                            if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
-                            net.minecraft.core.BlockPos approach = pathTarget.offset(dx, dy, dz);
-                            double targetDistance = this.destination.distanceToSqr(
-                                approach.getX() + 0.5D, approach.getY(), approach.getZ() + 0.5D);
-                            // isAtTarget() allows a bounded completed-path fallback of 2.25 blocks.
-                            // Never choose an approach cell outside that arrival envelope.
-                            if (targetDistance > 5.0625D || !this.mob.level().hasChunkAt(approach)) continue;
-                            this.approachCandidatesChecked++;
-                            net.minecraft.world.level.pathfinder.Path path =
-                                this.mob.getNavigation().createPath(approach, 0);
-                            if (path == null) {
-                                this.approachPathNullCount++;
-                            } else if (!path.canReach()) {
-                                this.approachPathUnreachableCount++;
+                // A target block is not necessarily a walkable destination. Route to
+                // the nearest reachable approach cell, but keep arrival measured against
+                // the original Bedrock target and its bounded completion radius.
+                net.minecraft.core.BlockPos pathTarget =
+                    net.minecraft.core.BlockPos.containing(this.destination);
+                net.minecraft.world.level.pathfinder.Path bestPath = null;
+                double bestDistance = Double.MAX_VALUE;
+                for (int radius = 1; radius <= 2; radius++) {
+                    for (int dy = -1; dy <= 1; dy++) {
+                        for (int dx = -radius; dx <= radius; dx++) {
+                            for (int dz = -radius; dz <= radius; dz++) {
+                                if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                                net.minecraft.core.BlockPos approach = pathTarget.offset(dx, dy, dz);
+                                double targetDistance = this.destination.distanceToSqr(
+                                    approach.getX() + 0.5D, approach.getY(), approach.getZ() + 0.5D);
+                                if (targetDistance > 5.0625D || !this.mob.level().hasChunkAt(approach)) continue;
+                                this.approachCandidatesChecked++;
+                                net.minecraft.world.level.pathfinder.Path path =
+                                    this.mob.getNavigation().createPath(approach, 0);
+                                if (path == null) {
+                                    this.approachPathNullCount++;
+                                } else if (!path.canReach()) {
+                                    this.approachPathUnreachableCount++;
+                                }
+                                if (this.approachPathDiagnostics.size() < 10) {
+                                    String pathState = path == null ? "null"
+                                        : path.canReach() ? "reachable"
+                                        : "partial(end=" + path.getEndNode() + ")";
+                                    String at = String.valueOf(BuiltInRegistries.BLOCK.getKey(
+                                        this.mob.level().getBlockState(approach).getBlock()));
+                                    String below = String.valueOf(BuiltInRegistries.BLOCK.getKey(
+                                        this.mob.level().getBlockState(approach.below()).getBlock()));
+                                    String above = String.valueOf(BuiltInRegistries.BLOCK.getKey(
+                                        this.mob.level().getBlockState(approach.above()).getBlock()));
+                                    this.approachPathDiagnostics.add(approach + "{at=" + at
+                                        + ",below=" + below + ",above=" + above + ",path=" + pathState + "}");
+                                }
+                                if (path == null || !path.canReach()) continue;
+                                this.reachableApproachCandidates++;
+                                double distance = this.mob.distanceToSqr(
+                                    approach.getX() + 0.5D, approach.getY(), approach.getZ() + 0.5D);
+                                if (distance < bestDistance) {
+                                    bestDistance = distance;
+                                    bestPath = path;
+                                }
                             }
-                            if (this.approachPathDiagnostics.size() < 10) {
-                                String pathState = path == null ? "null"
-                                    : path.canReach() ? "reachable"
-                                    : "partial(end=" + path.getEndNode() + ")";
-                                String at = String.valueOf(BuiltInRegistries.BLOCK.getKey(
-                                    this.mob.level().getBlockState(approach).getBlock()));
-                                String below = String.valueOf(BuiltInRegistries.BLOCK.getKey(
-                                    this.mob.level().getBlockState(approach.below()).getBlock()));
-                                String above = String.valueOf(BuiltInRegistries.BLOCK.getKey(
-                                    this.mob.level().getBlockState(approach.above()).getBlock()));
-                                this.approachPathDiagnostics.add(approach + "{at=" + at
-                                    + ",below=" + below + ",above=" + above + ",path=" + pathState + "}");
-                            }
-                            if (path == null || !path.canReach()) continue;
-                            this.reachableApproachCandidates++;
+                        }
+                    }
+                    if (bestPath != null) break;
+                }
+                if (bestPath != null) {
+                    this.destinationPath = bestPath;
+                    this.lastPathFailureReason = "approach-path-found";
+                    return true;
+                }
+            }
+
+            this.destinationPath = null;
+            this.lastPathFailureReason = "no-reachable-target";
+            return false;
+        }
+
+        private List<net.minecraft.core.BlockPos> findNearestTargetBlocks(
+            net.minecraft.core.BlockPos origin, int maxCandidates) {
+            record ScoredTarget(net.minecraft.core.BlockPos position, double distanceSquared) {}
+            java.util.ArrayList<ScoredTarget> nearest = new java.util.ArrayList<>();
+            net.minecraft.core.BlockPos.MutableBlockPos cursor =
+                new net.minecraft.core.BlockPos.MutableBlockPos();
+            for (int radius = 0; radius <= this.searchRange; radius++) {
+                for (int dx = -radius; dx <= radius; dx++) {
+                    for (int dz = -radius; dz <= radius; dz++) {
+                        if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                        for (int dy = -this.searchHeight; dy <= this.searchHeight; dy++) {
+                            cursor.setWithOffset(origin, dx, dy, dz);
+                            if (!this.mob.level().hasChunkAt(cursor)
+                                || !matchesTarget(this.mob.level().getBlockState(cursor))) continue;
+
                             double distance = this.mob.distanceToSqr(
-                                approach.getX() + 0.5D, approach.getY(), approach.getZ() + 0.5D);
-                            if (distance < bestDistance) {
-                                bestDistance = distance;
-                                bestPath = path;
+                                cursor.getX() + 0.5D, cursor.getY() + 0.5D, cursor.getZ() + 0.5D);
+                            int clusterIndex = -1;
+                            for (int i = 0; i < nearest.size(); i++) {
+                                ScoredTarget existing = nearest.get(i);
+                                double clusterDx = cursor.getX() - existing.position().getX();
+                                double clusterDz = cursor.getZ() - existing.position().getZ();
+                                // Treat adjacent leaves as one canopy candidate so a
+                                // 3x3 patch cannot consume every retry slot.
+                                if (clusterDx * clusterDx + clusterDz * clusterDz < 16.0D) {
+                                    clusterIndex = i;
+                                    break;
+                                }
+                            }
+                            ScoredTarget candidate = new ScoredTarget(cursor.immutable(), distance);
+                            if (clusterIndex >= 0) {
+                                if (distance < nearest.get(clusterIndex).distanceSquared()) {
+                                    nearest.set(clusterIndex, candidate);
+                                }
+                            } else {
+                                nearest.add(candidate);
+                            }
+                            nearest.sort(java.util.Comparator.comparingDouble(ScoredTarget::distanceSquared));
+                            if (nearest.size() > maxCandidates) {
+                                nearest.remove(nearest.size() - 1);
                             }
                         }
                     }
                 }
-                if (bestPath != null) break;
+                if (nearest.size() == maxCandidates) {
+                    int nextRadius = radius + 1;
+                    double minXDistance = Math.min(
+                        Math.abs(origin.getX() + nextRadius + 0.5D - this.mob.getX()),
+                        Math.abs(origin.getX() - nextRadius + 0.5D - this.mob.getX()));
+                    double minZDistance = Math.min(
+                        Math.abs(origin.getZ() + nextRadius + 0.5D - this.mob.getZ()),
+                        Math.abs(origin.getZ() - nextRadius + 0.5D - this.mob.getZ()));
+                    double nextRingLowerBound = Math.min(minXDistance, minZDistance);
+                    double farthestCandidateDistance =
+                        nearest.get(nearest.size() - 1).distanceSquared();
+                    if (farthestCandidateDistance <= nextRingLowerBound * nextRingLowerBound) {
+                        break;
+                    }
+                }
             }
-            this.destinationPath = bestPath;
-            this.lastPathFailureReason = bestPath == null
-                ? "no-reachable-approach" : "approach-path-found";
-            return this.destinationPath != null;
+            return nearest.stream().map(ScoredTarget::position).toList();
         }
 
         private net.minecraft.core.BlockPos findRandomTargetBlock(net.minecraft.core.BlockPos origin) {
@@ -1923,51 +1993,6 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                         if (this.mob.getRandom().nextInt(matchCount) == 0) {
                             selected = cursor.immutable();
                         }
-                    }
-                }
-            }
-            return selected;
-        }
-
-        private net.minecraft.core.BlockPos findNearestTargetBlock(net.minecraft.core.BlockPos origin) {
-            net.minecraft.core.BlockPos.MutableBlockPos cursor =
-                new net.minecraft.core.BlockPos.MutableBlockPos();
-            net.minecraft.core.BlockPos selected = null;
-            double selectedDistance = Double.MAX_VALUE;
-
-            // Search outward in horizontal rings. Once the best candidate is no
-            // farther than the next ring's minimum possible distance, no unvisited
-            // block can beat it. This avoids a full 300k-block scan for nearby trees.
-            for (int radius = 0; radius <= this.searchRange; radius++) {
-                for (int dx = -radius; dx <= radius; dx++) {
-                    for (int dz = -radius; dz <= radius; dz++) {
-                        if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
-                        for (int dy = -this.searchHeight; dy <= this.searchHeight; dy++) {
-                            cursor.setWithOffset(origin, dx, dy, dz);
-                            if (!this.mob.level().hasChunkAt(cursor)
-                                || !matchesTarget(this.mob.level().getBlockState(cursor))) continue;
-                            double distance = this.mob.distanceToSqr(
-                                cursor.getX() + 0.5D, cursor.getY() + 0.5D, cursor.getZ() + 0.5D);
-                            if (distance < selectedDistance) {
-                                selectedDistance = distance;
-                                selected = cursor.immutable();
-                            }
-                        }
-                    }
-                }
-                if (selected != null) {
-                    int nextRadius = radius + 1;
-                    double minXDistance = Math.min(
-                        Math.abs(origin.getX() + nextRadius + 0.5D - this.mob.getX()),
-                        Math.abs(origin.getX() - nextRadius + 0.5D - this.mob.getX()));
-                    double minZDistance = Math.min(
-                        Math.abs(origin.getZ() + nextRadius + 0.5D - this.mob.getZ()),
-                        Math.abs(origin.getZ() - nextRadius + 0.5D - this.mob.getZ()));
-                    // Every block in a future ring is at least this far away on either
-                    // its X or Z boundary. Ignore its other axes for a safe lower bound.
-                    double nextRingLowerBound = Math.min(minXDistance, minZDistance);
-                    if (selectedDistance <= nextRingLowerBound * nextRingLowerBound) {
-                        break;
                     }
                 }
             }
