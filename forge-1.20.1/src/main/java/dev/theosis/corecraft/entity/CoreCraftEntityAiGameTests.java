@@ -92,6 +92,7 @@ public final class CoreCraftEntityAiGameTests {
                 helper.assertTrue(soldierEnd != null && !soldier.level().canSeeSky(soldierEnd),
                     "soldier selected path endpoint is covered; endpoint=" + soldierEnd);
                 helper.succeed();
+            });
         });
     }
 
