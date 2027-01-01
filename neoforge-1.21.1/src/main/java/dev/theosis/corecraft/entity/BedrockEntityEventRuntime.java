@@ -67,19 +67,19 @@ public final class BedrockEntityEventRuntime {
         private int unsupported;
     }
 
-    public static ExecutionResult execute(CoreCraftEntity entity, JsonElement action) {
+    public static ExecutionResult execute(BedrockEntityEventSubject entity, JsonElement action) {
         return execute(entity, null, action);
     }
 
     /** Executes an event with the interaction's actual "other" entity, when available. */
-    public static ExecutionResult execute(CoreCraftEntity entity, Entity other, JsonElement action) {
+    public static ExecutionResult execute(BedrockEntityEventSubject entity, Entity other, JsonElement action) {
         if (entity == null || action == null || action.isJsonNull()) return new ExecutionResult(0, 1);
         Counter counter = new Counter();
         executeNode(entity, action, counter, 0, other);
         return new ExecutionResult(counter.applied, counter.unsupported);
     }
 
-    private static void executeNode(CoreCraftEntity entity, JsonElement node, Counter counter, int triggerDepth, Entity other) {
+    private static void executeNode(BedrockEntityEventSubject entity, JsonElement node, Counter counter, int triggerDepth, Entity other) {
         if (node.isJsonArray()) {
             for (JsonElement child : node.getAsJsonArray()) executeNode(entity, child, counter, triggerDepth, other);
             return;
@@ -170,7 +170,7 @@ public final class BedrockEntityEventRuntime {
         return children != null && containsFilterGuard(children);
     }
 
-    private static void executeConditional(CoreCraftEntity entity, JsonElement filters,
+    private static void executeConditional(BedrockEntityEventSubject entity, JsonElement filters,
                                             JsonElement action, Counter counter, int triggerDepth, Entity other) {
         if (filters == null || action == null) {
             counter.unsupported++;
@@ -260,7 +260,7 @@ public final class BedrockEntityEventRuntime {
             default -> null;
         };
         if (filterSubject == null) return new FilterResult(false, false);
-        CoreCraftEntity subjectCore = filterSubject instanceof CoreCraftEntity core ? core : null;
+        BedrockEntityEventSubject subjectCore = filterSubject instanceof BedrockEntityEventSubject core ? core : null;
         BedrockVariantSubject subjectVariant = filterSubject instanceof BedrockVariantSubject variant ? variant : null;
         Mob subjectMob = filterSubject instanceof Mob mob ? mob : null;
         LivingEntity subjectLiving = filterSubject instanceof LivingEntity living ? living : null;
@@ -713,7 +713,7 @@ public final class BedrockEntityEventRuntime {
         };
     }
 
-    private static void executeOperation(CoreCraftEntity entity, String operation,
+    private static void executeOperation(BedrockEntityEventSubject entity, String operation,
                                           JsonElement payload, Counter counter, int triggerDepth, Entity other) {
         switch (operation) {
             case "sequence" -> executeNode(entity, payload, counter, triggerDepth, other);
@@ -737,7 +737,7 @@ public final class BedrockEntityEventRuntime {
      * weight defaults to 1.0. Zero-weight branches are never selected.
      * Supports both raw Bedrock arrays and the compiled lossless plan IR.
      */
-    private static void executeRandomize(CoreCraftEntity entity, JsonElement payload,
+    private static void executeRandomize(BedrockEntityEventSubject entity, JsonElement payload,
                                          Counter counter, int triggerDepth, Entity other) {
         JsonArray branchArray;
         boolean compiledBranches = false;
@@ -818,7 +818,7 @@ public final class BedrockEntityEventRuntime {
             return;
         }
 
-        double selection = entity.getRandom().nextDouble() * totalWeight;
+        double selection = entity.getBedrockEntity().getRandom().nextDouble() * totalWeight;
         WeightedAction selected = null;
         for (WeightedAction choice : choices) {
             double scaledWeight = choice.weight() / maxWeight;
@@ -853,7 +853,7 @@ public final class BedrockEntityEventRuntime {
      * current target. Recipients must be CoreCraft entities with a source event
      * plan; unresolved and unsupported targets are never redirected to self.
      */
-    private static void applyTrigger(CoreCraftEntity entity, JsonElement payload,
+    private static void applyTrigger(BedrockEntityEventSubject entity, JsonElement payload,
                                      Counter counter, int triggerDepth, Entity other) {
         if (triggerDepth >= MAX_TRIGGER_DEPTH) {
             counter.unsupported++;
@@ -899,7 +899,7 @@ public final class BedrockEntityEventRuntime {
             return;
         }
 
-        CoreCraftEntity triggerEntity = resolveTriggerRecipient(entity, other, targetName);
+        BedrockEntityEventSubject triggerEntity = resolveTriggerRecipient(entity, other, targetName);
         if (triggerEntity == null) {
             counter.unsupported++;
             return;
@@ -922,12 +922,12 @@ public final class BedrockEntityEventRuntime {
         executeNode(triggerEntity, nestedAction, counter, triggerDepth + 1, entity);
     }
 
-    private static CoreCraftEntity resolveTriggerRecipient(CoreCraftEntity entity, Entity other,
+    private static BedrockEntityEventSubject resolveTriggerRecipient(BedrockEntityEventSubject entity, Entity other,
                                                              String targetName) {
         return switch (targetName) {
             case "self" -> entity;
-            case "other" -> other instanceof CoreCraftEntity otherCore ? otherCore : null;
-            case "target" -> entity.getTarget() instanceof CoreCraftEntity currentTarget
+            case "other" -> other instanceof BedrockEntityEventSubject otherSubject ? otherSubject : null;
+            case "target" -> entity.getBedrockEntity() instanceof Mob mob && mob.getTarget() instanceof BedrockEntityEventSubject currentTarget
                 ? currentTarget : null;
             default -> null;
         };
@@ -938,7 +938,7 @@ public final class BedrockEntityEventRuntime {
      * persistent vanilla entity tags. Arbitrary commands, selectors and
      * script events remain unsupported and are never evaluated as commands.
      */
-    private static void applyQueuedCommands(CoreCraftEntity entity, JsonElement payload,
+    private static void applyQueuedCommands(BedrockEntityEventSubject entity, JsonElement payload,
                                             Counter counter) {
         if (payload == null || !payload.isJsonObject()) {
             counter.unsupported++;
@@ -967,22 +967,22 @@ public final class BedrockEntityEventRuntime {
         counter.unsupported++;
     }
 
-    private static void applyQueuedCommand(CoreCraftEntity entity, String command,
+    private static void applyQueuedCommand(BedrockEntityEventSubject entity, String command,
                                            Counter counter) {
         Matcher matcher = SELF_TAG_COMMAND.matcher(command == null ? "" : command.trim());
         if (matcher.matches()) {
             String operation = matcher.group(1);
             String tag = matcher.group(2);
-            if ("add".equals(operation)) entity.addTag(tag);
-            else entity.removeTag(tag);
+            if ("add".equals(operation)) entity.getBedrockEntity().addTag(tag);
+            else entity.getBedrockEntity().removeTag(tag);
             counter.applied++;
             return;
         }
-        if (applyReplaceItemMainhandCommand(entity, command)) {
+        if (applyReplaceItemMainhandCommand(entity.getBedrockEntity(), command)) {
             counter.applied++;
             return;
         }
-        if (applyPlaySoundCommand(entity, command)) {
+        if (applyPlaySoundCommand(entity.getBedrockEntity(), command)) {
             counter.applied++;
             return;
         }
@@ -994,13 +994,14 @@ public final class BedrockEntityEventRuntime {
      * intentionally rejects selectors, other slots, slot indices and counts
      * until their semantics have dedicated cross-loader tests.
      */
-    private static boolean applyReplaceItemMainhandCommand(CoreCraftEntity entity, String command) {
+    private static boolean applyReplaceItemMainhandCommand(Entity entity, String command) {
         Matcher matcher = REPLACE_MAINHAND_COMMAND.matcher(command == null ? "" : command.trim());
         if (!matcher.matches()) return false;
 
         String itemName = matcher.group(1);
+        if (!(entity instanceof LivingEntity living)) return false;
         if ("air".equals(itemName) || "minecraft:air".equals(itemName)) {
-            entity.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+            living.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
             return true;
         }
 
@@ -1012,7 +1013,7 @@ public final class BedrockEntityEventRuntime {
 
         Item item = BuiltInRegistries.ITEM.get(itemId);
         if (item == null || item == net.minecraft.world.item.Items.AIR) return false;
-        entity.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(item));
+        living.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(item));
         return true;
     }
 
@@ -1021,7 +1022,7 @@ public final class BedrockEntityEventRuntime {
      * relative coordinates. Selectors, absolute coordinates and extra options
      * are rejected rather than being interpreted as arbitrary command syntax.
      */
-    private static boolean applyPlaySoundCommand(CoreCraftEntity entity, String command) {
+    private static boolean applyPlaySoundCommand(Entity entity, String command) {
         if (command == null || command.isBlank()) return false;
         String[] parts = command.trim().split("\\s+");
         if (parts.length < 2 || !"playsound".equals(parts[0])) return false;
@@ -1165,7 +1166,7 @@ public final class BedrockEntityEventRuntime {
         }
     }
 
-    private static void applyGroups(CoreCraftEntity entity, JsonElement payload,
+    private static void applyGroups(BedrockEntityEventSubject entity, JsonElement payload,
                                     boolean add, Counter counter) {
         if (!payload.isJsonObject()) {
             counter.unsupported++;
@@ -1181,7 +1182,7 @@ public final class BedrockEntityEventRuntime {
         } else applyGroup(entity, groups, add, counter);
     }
 
-    private static void applyGroup(CoreCraftEntity entity, JsonElement group,
+    private static void applyGroup(BedrockEntityEventSubject entity, JsonElement group,
                                    boolean add, Counter counter) {
         if (!group.isJsonPrimitive() || !group.getAsJsonPrimitive().isString()) {
             counter.unsupported++;
@@ -1193,7 +1194,7 @@ public final class BedrockEntityEventRuntime {
         counter.applied++;
     }
 
-    private static void applyProperties(CoreCraftEntity entity, JsonElement payload, Counter counter) {
+    private static void applyProperties(BedrockEntityEventSubject entity, JsonElement payload, Counter counter) {
         if (!payload.isJsonObject()) {
             counter.unsupported++;
             return;
