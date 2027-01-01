@@ -1,0 +1,144 @@
+package dev.theosis.corecraft.entity;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.FireworkRocketEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.util.RandomSource;
+
+/**
+ * Executes the source-backed celebrate_survive component for dedicated entities
+ * that expose the Bedrock event subject contract.
+ */
+final class BedrockCelebrationRuntime {
+    static final String REMAINING_TICKS_TAG = "CoreCraftCelebrateRemainingTicks";
+    static final String FIREWORK_COOLDOWN_TAG = "CoreCraftCelebrateFireworkCooldown";
+    static final String COMPLETED_TAG = "CoreCraftCelebrateCompleted";
+
+    private static final String CELEBRATE_GROUP = "minecraft:celebrate";
+    private static final String BEHAVIOR = "minecraft:behavior.celebrate_survive";
+    private static final int TICKS_PER_SECOND = 20;
+    private static final int MAX_DURATION_TICKS = 72_000;
+
+    private BedrockCelebrationRuntime() {}
+
+    static void tick(BedrockEntityEventSubject subject) {
+        if (subject == null) return;
+        Entity entity = subject.getBedrockEntity();
+        if (entity == null || entity.level().isClientSide) return;
+
+        CompoundTag state = subject.getBedrockRuntimeData();
+        if (!subject.hasBedrockComponentGroup(CELEBRATE_GROUP)) {
+            clearState(state);
+            return;
+        }
+
+        JsonElement group = BedrockEntityEventRegistry.getComponentGroup(
+            subject.getBedrockEntityId(), CELEBRATE_GROUP);
+        if (group == null || !group.isJsonObject()) return;
+        JsonElement behaviorValue = group.getAsJsonObject().get(BEHAVIOR);
+        if (behaviorValue == null || !behaviorValue.isJsonObject()) return;
+
+        JsonObject behavior = behaviorValue.getAsJsonObject();
+        Integer durationTicks = readDurationTicks(behavior.get("duration"));
+        Interval interval = readFireworkInterval(behavior.get("fireworks_interval"));
+        if (durationTicks == null || interval == null) return;
+
+        if (state.getBoolean(COMPLETED_TAG)) return;
+        if (!state.contains(REMAINING_TICKS_TAG)) {
+            state.putInt(REMAINING_TICKS_TAG, durationTicks);
+            state.putInt(FIREWORK_COOLDOWN_TAG, sampleIntervalTicks(entity.getRandom(), interval));
+        }
+
+        int remainingTicks = state.getInt(REMAINING_TICKS_TAG);
+        if (remainingTicks <= 0) {
+            finishCelebration(subject, behavior, state);
+            return;
+        }
+
+        int fireworkCooldown = state.getInt(FIREWORK_COOLDOWN_TAG);
+        if (fireworkCooldown <= 0) {
+            launchFirework(entity);
+            fireworkCooldown = sampleIntervalTicks(entity.getRandom(), interval);
+        } else {
+            fireworkCooldown--;
+        }
+
+        remainingTicks--;
+        state.putInt(REMAINING_TICKS_TAG, remainingTicks);
+        state.putInt(FIREWORK_COOLDOWN_TAG, fireworkCooldown);
+        if (remainingTicks <= 0) finishCelebration(subject, behavior, state);
+    }
+
+    private record Interval(int minTicks, int maxTicks) {}
+
+    private static Integer readDurationTicks(JsonElement value) {
+        if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) return null;
+        double seconds = value.getAsDouble();
+        if (!Double.isFinite(seconds) || seconds <= 0.0D || seconds > MAX_DURATION_TICKS / 20.0D) return null;
+        return Math.max(1, Math.min(MAX_DURATION_TICKS, (int) Math.ceil(seconds * TICKS_PER_SECOND)));
+    }
+
+    private static Interval readFireworkInterval(JsonElement value) {
+        if (value == null || !value.isJsonObject()) return null;
+        JsonObject range = value.getAsJsonObject();
+        JsonElement minValue = range.get("range_min");
+        JsonElement maxValue = range.get("range_max");
+        if (minValue == null || maxValue == null
+            || !minValue.isJsonPrimitive() || !minValue.getAsJsonPrimitive().isNumber()
+            || !maxValue.isJsonPrimitive() || !maxValue.getAsJsonPrimitive().isNumber()) return null;
+
+        double minSeconds = minValue.getAsDouble();
+        double maxSeconds = maxValue.getAsDouble();
+        if (!Double.isFinite(minSeconds) || !Double.isFinite(maxSeconds)
+            || minSeconds < 0.0D || maxSeconds < minSeconds || maxSeconds > 60.0D) return null;
+
+        int minTicks = (int) Math.ceil(minSeconds * TICKS_PER_SECOND);
+        int maxTicks = (int) Math.floor(maxSeconds * TICKS_PER_SECOND);
+        if (maxTicks < minTicks) maxTicks = minTicks;
+        return new Interval(minTicks, maxTicks);
+    }
+
+    private static int sampleIntervalTicks(RandomSource random, Interval interval) {
+        int range = interval.maxTicks() - interval.minTicks();
+        return interval.minTicks() + (range <= 0 ? 0 : random.nextInt(range + 1));
+    }
+
+    private static void launchFirework(Entity entity) {
+        RandomSource random = entity.getRandom();
+        double x = entity.getX() + (random.nextDouble() - 0.5D) * 2.0D;
+        double y = entity.getY() + Math.max(0.5D, entity.getBbHeight() * 0.5D);
+        double z = entity.getZ() + (random.nextDouble() - 0.5D) * 2.0D;
+        FireworkRocketEntity firework = new FireworkRocketEntity(
+            entity.level(), x, y, z, new ItemStack(Items.FIREWORK_ROCKET));
+        entity.level().addFreshEntity(firework);
+    }
+
+    private static void finishCelebration(BedrockEntityEventSubject subject,
+                                          JsonObject behavior, CompoundTag state) {
+        if (state.getBoolean(COMPLETED_TAG)) return;
+        state.putBoolean(COMPLETED_TAG, true);
+        JsonElement endEvent = behavior.get("on_celebration_end_event");
+        if (endEvent == null || !endEvent.isJsonObject()) return;
+
+        JsonObject event = endEvent.getAsJsonObject();
+        JsonElement eventName = event.get("event");
+        JsonElement target = event.get("target");
+        if (eventName == null || !eventName.isJsonPrimitive()
+            || !eventName.getAsJsonPrimitive().isString()
+            || (target != null && (!target.isJsonPrimitive()
+                || !target.getAsJsonPrimitive().isString()
+                || !"self".equals(target.getAsString())))) {
+            return;
+        }
+        subject.triggerBedrockEvent(eventName.getAsString());
+    }
+
+    private static void clearState(CompoundTag state) {
+        state.remove(REMAINING_TICKS_TAG);
+        state.remove(FIREWORK_COOLDOWN_TAG);
+        state.remove(COMPLETED_TAG);
+    }
+}
