@@ -401,7 +401,7 @@ class BedrockEntityStateTests(unittest.TestCase):
             self.assertIn('case "self" -> entity', runtime)
             self.assertIn('case "other" -> other instanceof BedrockEntityEventSubject otherSubject ? otherSubject : null', runtime)
             self.assertIn('case "target" -> entity.getBedrockEntity() instanceof Mob mob && mob.getTarget() instanceof BedrockEntityEventSubject currentTarget', runtime)
-            self.assertIn('executeNode(triggerEntity, nestedAction, counter, triggerDepth + 1, entity)', runtime)
+            self.assertIn('executeNode(triggerEntity, nestedAction, counter, triggerDepth + 1, entity.getBedrockEntity())', runtime)
             self.assertIn('bedrockTriggerDispatchesToOtherAndCurrentTarget', tests)
             self.assertIn('bedrockTriggerRejectsUnmappedRecipientsAndKeepsStringSelfShorthand', tests)
             self.assertIn('trigger target other dispatches cc:block', tests)
