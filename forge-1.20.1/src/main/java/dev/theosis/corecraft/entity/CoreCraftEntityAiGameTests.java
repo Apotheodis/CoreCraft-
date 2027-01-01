@@ -5,6 +5,7 @@ import com.mojang.authlib.GameProfile;
 import java.util.UUID;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntTag;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
@@ -185,7 +186,7 @@ public final class CoreCraftEntityAiGameTests {
         helper.assertTrue(villagerId != null && BuiltInRegistries.ENTITY_TYPE.containsKey(villagerId),
             "advanced arctic villager has a dedicated registered Java entity type");
         var spawned = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(villagerId),
-            new Vec3(4.5D, 1.0D, 4.5D));
+            new Vec3(24.5D, 1.0D, 24.5D));
         helper.assertTrue(spawned instanceof AdvancedVillager,
             "the source advanced villager is not routed through the generic mob runtime");
         AdvancedVillager villager = (AdvancedVillager) spawned;
@@ -205,12 +206,12 @@ public final class CoreCraftEntityAiGameTests {
         CompoundTag saved = new CompoundTag();
         villager.addAdditionalSaveData(saved);
         AdvancedVillager restored = (AdvancedVillager) helper.spawn(
-            BuiltInRegistries.ENTITY_TYPE.get(villagerId), new Vec3(7.5D, 1.0D, 7.5D));
+            BuiltInRegistries.ENTITY_TYPE.get(villagerId), new Vec3(28.5D, 1.0D, 28.5D));
         restored.readAdditionalSaveData(saved);
         var restoredProperty = restored.getBedrockProperty("cc:event_test");
         helper.assertTrue(restored.hasBedrockComponentGroup("minecraft:celebrate"),
             "source component-group membership survives entity save/load");
-        helper.assertTrue(restoredProperty != null && restoredProperty.getAsInt() == 7,
+        helper.assertTrue(restoredProperty instanceof IntTag intTag && intTag.getAsInt() == 7,
             "source event properties survive entity save/load");
 
         var removeResult = BedrockEntityEventRuntime.execute(restored, JsonParser.parseString(
