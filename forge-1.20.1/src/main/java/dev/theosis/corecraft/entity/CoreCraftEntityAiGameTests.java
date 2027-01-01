@@ -38,6 +38,64 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 public final class CoreCraftEntityAiGameTests {
     private CoreCraftEntityAiGameTests() {}
 
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft_move_indoors", timeoutTicks = 240)
+    public static void advancedVillagersAndSoldiersMoveIndoorsWithSourcePriority(GameTestHelper helper) {
+        buildRoofedMoveOutdoorsRoom(helper, 32);
+        buildRoofedMoveOutdoorsRoom(helper, 48);
+        for (int x = 24; x <= 60; x++) {
+            for (int z = 24; z <= 33; z++) {
+                helper.setBlock(new net.minecraft.core.BlockPos(x, 0, z),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+        }
+
+        ResourceLocation villagerId = ResourceLocation.tryParse("corecraft:advanced_arctic_villager");
+        ResourceLocation soldierId = ResourceLocation.tryParse("corecraft:advanced_arctic_soldier");
+        helper.assertTrue(villagerId != null && BuiltInRegistries.ENTITY_TYPE.containsKey(villagerId),
+            "advanced arctic villager is registered");
+        helper.assertTrue(soldierId != null && BuiltInRegistries.ENTITY_TYPE.containsKey(soldierId),
+            "advanced arctic soldier is registered");
+
+        AdvancedVillager villager = (AdvancedVillager) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(villagerId), new Vec3(26.5D, 1.0D, 28.5D));
+        AbstractSoldier soldier = (AbstractSoldier) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(soldierId), new Vec3(42.5D, 1.0D, 28.5D));
+        villager.setNoAi(true);
+        soldier.setNoAi(true);
+
+        helper.runAfterDelay(20, () -> {
+            helper.assertTrue(villager.level().canSeeSky(villager.blockPosition())
+                    && soldier.level().canSeeSky(soldier.blockPosition()),
+                "both dedicated mobs begin outdoors before their source goals are enabled");
+            helper.assertTrue(villager.hasActiveBedrockMoveIndoorsBehavior(),
+                "advanced villager has a source-backed move_indoors behavior");
+            helper.assertTrue(soldier.hasActiveBedrockMoveIndoorsBehavior(),
+                "advanced soldier has a source-backed move_indoors behavior");
+            villager.setNoAi(false);
+            soldier.setNoAi(false);
+
+            helper.runAfterDelay(180, () -> {
+                net.minecraft.core.BlockPos villagerEnd =
+                    villager.getBedrockMoveIndoorsLastSelectedDestination();
+                net.minecraft.core.BlockPos soldierEnd =
+                    soldier.getBedrockMoveIndoorsLastSelectedDestination();
+                helper.assertTrue(!villager.level().canSeeSky(villager.blockPosition()),
+                    "advanced villager reaches a covered position; goal="
+                        + villager.getBedrockMoveIndoorsDebugState() + ", position=" + villager.position());
+                helper.assertTrue(!soldier.level().canSeeSky(soldier.blockPosition()),
+                    "advanced soldier reaches a covered position; goal="
+                        + soldier.getBedrockMoveIndoorsDebugState() + ", position=" + soldier.position());
+                helper.assertTrue(villagerEnd != null && !villager.level().canSeeSky(villagerEnd),
+                    "villager selected path endpoint is covered; endpoint=" + villagerEnd);
+                helper.assertTrue(soldierEnd != null && !soldier.level().canSeeSky(soldierEnd),
+                    "soldier selected path endpoint is covered; endpoint=" + soldierEnd);
+                helper.succeed();
+            });
+        });
+    }
+
     @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 180)
     public static void nearestAttackableTargetUsesSourceFamilyFilters(GameTestHelper helper) {
