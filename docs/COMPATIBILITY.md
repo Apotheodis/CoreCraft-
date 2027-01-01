@@ -54,13 +54,13 @@ These are test-pack pins, not declared Core Craft dependencies. Recheck their re
 
 ## Automated optional-integration boundary checks
 
-The importer/AI Python test suite also guards the optional-integration boundary in
-both loader source trees. Fancy Tab Sections API references must remain confined
-to `FancyTabIntegration`, and FTB Quests class names must remain confined to the
-reflective `FtbQuestsBridge`. The loader entrypoints must gate Fancy Tab Sections
-by mod ID and catch linkage/runtime failures so the vanilla creative tab and
-standalone progression remain available. These are source-level regression
-checks; they do not replace mixed-mod runtime testing.
+The compatibility-contract Python test suite also guards the optional-integration
+boundary in both loader source trees. Fancy Tab Sections API references must remain
+confined to its integration bridge and section implementation, and FTB Quests class
+names must remain confined to the reflective `FtbQuestsBridge`. The loader entrypoints
+must gate Fancy Tab Sections by mod ID and catch linkage/runtime failures so the
+vanilla creative tab and standalone progression remain available. These are
+source-level regression checks; they do not replace mixed-mod runtime testing.
 
 ## Required compatibility test profiles
 
