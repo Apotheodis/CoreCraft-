@@ -244,6 +244,25 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
     }
 
 
+    private int getBedrockMoveIndoorsPriority() {
+        JsonObject options = getActiveBedrockMoveIndoorsOptions();
+        if (options == null || !options.has("priority")) return 2;
+        JsonElement priority = options.get("priority");
+        if (priority == null || !priority.isJsonPrimitive()
+            || !priority.getAsJsonPrimitive().isNumber()) return 2;
+        try {
+            int value = priority.getAsInt();
+            return value >= 0 && value <= 100 ? value : 2;
+        } catch (RuntimeException ignored) {
+            return 2;
+        }
+    }
+
+    final boolean hasActiveBedrockMoveIndoorsBehavior() {
+        return getActiveBedrockMoveIndoorsOptions() != null;
+    }
+
+
     /** Observable combat state used by runtime GameTests and debugging. */
     public final boolean isShieldBlocking() {
         return this.shieldBlocking;
@@ -345,7 +364,7 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(2,
             new BedrockMoveOutdoorsGoal(this, this::getActiveBedrockMoveOutdoorsOptions));
-        this.goalSelector.addGoal(2,
+        this.goalSelector.addGoal(getBedrockMoveIndoorsPriority(),
             new BedrockDedicatedMoveIndoorsGoal(this, this::getActiveBedrockMoveIndoorsOptions));
         // Bedrock archer groups use a 30-block attack radius and a minimum range of 8 blocks.
         this.goalSelector.addGoal(1, new RangedAttackGoal(this, 1.0D, 30, 30.0F) {
