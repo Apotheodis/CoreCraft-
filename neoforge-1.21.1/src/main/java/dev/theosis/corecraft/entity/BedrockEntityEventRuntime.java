@@ -28,6 +28,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.Animal;
@@ -818,7 +819,7 @@ public final class BedrockEntityEventRuntime {
             return;
         }
 
-        double selection = entity.getBedrockEntity().getRandom().nextDouble() * totalWeight;
+        double selection = RandomSource.create().nextDouble() * totalWeight;
         WeightedAction selected = null;
         for (WeightedAction choice : choices) {
             double scaledWeight = choice.weight() / maxWeight;
@@ -1069,7 +1070,7 @@ public final class BedrockEntityEventRuntime {
         if (!(entity.level() instanceof ServerLevel serverLevel)) return false;
 
         var soundHolder = BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound);
-        long seed = entity.getRandom().nextLong();
+        long seed = RandomSource.create().nextLong();
         double maximumAudibleDistance = 16.0D * volume;
         double maximumAudibleDistanceSqr = maximumAudibleDistance * maximumAudibleDistance;
         for (ServerPlayer player : serverLevel.getServer().getPlayerList().getPlayers()) {
