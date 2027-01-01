@@ -139,10 +139,12 @@ final class BedrockCelebrationRuntime {
     private static boolean launchFirework(Entity entity) {
         RandomSource random = RandomSource.create();
         double x = entity.getX() + (random.nextDouble() - 0.5D) * 2.0D;
-        double y = entity.getY() + Math.max(0.5D, entity.getBbHeight() * 0.5D);
+        // Spawn above the celebrating entity and assign it as the owner so
+        // the rocket cannot immediately collide with the mob that launched it.
+        double y = entity.getY() + entity.getBbHeight() + 0.35D;
         double z = entity.getZ() + (random.nextDouble() - 0.5D) * 2.0D;
         FireworkRocketEntity firework = new FireworkRocketEntity(
-            entity.level(), x, y, z, createFireworkStack());
+            entity.level(), entity, x, y, z, createFireworkStack());
         boolean added = entity.level().addFreshEntity(firework);
         // Persist position/result so a failed runtime GameTest explains whether the
         // source behavior ran and whether the current server accepted the projectile.
