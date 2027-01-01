@@ -337,9 +337,11 @@ public final class CoreCraftEntityAiGameTests {
         }
         ResourceLocation npcId = ResourceLocation.tryParse("corecraft:adventure_1_1_quest_npc");
         CoreCraftEntity npc = (CoreCraftEntity) helper.spawn(
-            BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(29.5D, 1.0D, 28.5D));
+            BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(26.5D, 1.0D, 28.5D));
+        npc.setNoAi(true);
         helper.assertTrue(npc.level().canSeeSky(npc.blockPosition()),
-            "the NPC starts outdoors");
+            "the NPC starts outdoors before its source goal is allowed to tick; position=" + npc.position());
+        npc.setNoAi(false);
         helper.assertTrue(npc.hasBedrockGoal(CoreCraftEntity.BedrockMoveIndoorsGoal.class),
             "the source move_indoors component registers its goal");
         helper.runAfterDelay(160, () -> {
