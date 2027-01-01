@@ -115,7 +115,8 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
     @Override
     public void tick() {
-        this.bedrockAiTicking = true;        if (!this.level().isClientSide && this.bedrockHomePosition == null
+        this.bedrockAiTicking = true;
+        if (!this.level().isClientSide && this.bedrockHomePosition == null
             && hasBedrockComponent("minecraft:home")) {
             // Capture before vanilla AI can move the entity on its first server tick.
             this.bedrockHomePosition = this.blockPosition();
@@ -1239,6 +1240,14 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     }
 
 
+
+    final double getBedrockGoHomeReachedDistanceSqr() {
+        for (net.minecraft.world.entity.ai.goal.Goal goal : this.bedrockGoals) {
+            if (goal instanceof BedrockGoHomeGoal goHome) return goHome.lastReachedDistanceSqr;
+        }
+        return Double.NaN;
+    }
+
     final String getBedrockGoHomeDebugState() {
         if (this.bedrockGoalsDirty && !this.bedrockAiTicking) rebuildBedrockGoals();
         for (net.minecraft.world.entity.ai.goal.Goal goal : this.bedrockGoals) {
@@ -2213,6 +2222,10 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private boolean started;
         private boolean reached;
         private boolean failed;
+        private int pathAttempts;
+        private int pathFailures;
+        private String lastPathFailureReason = "none";
+        private double lastReachedDistanceSqr = Double.NaN;
 
         BedrockGoHomeGoal(CoreCraftEntity mob, double goalRadius, double calculateNewPathRadius,
                           int interval, double speedMultiplier, java.util.List<String> onHomeEvents,
@@ -2263,15 +2276,33 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         @Override
         public boolean canUse() {
             net.minecraft.core.BlockPos home = homePosition();
-            if (home == null || this.mob.isPassenger() || this.mob.isLeashed() || isAtHome()) return false;
+            if (home == null) {
+                this.lastPathFailureReason = "missing-home";
+                return false;
+            }
+            if (this.mob.isPassenger() || this.mob.isLeashed()) {
+                this.lastPathFailureReason = "passenger-or-leashed";
+                return false;
+            }
+            if (isAtHome()) {
+                this.lastPathFailureReason = "already-within-goal-radius";
+                return false;
+            }
             // Bedrock interval is a 1/interval per-tick selection chance, not a cooldown.
-            if (this.interval > 1 && this.mob.getRandom().nextInt(this.interval) != 0) return false;
+            if (this.interval > 1 && this.mob.getRandom().nextInt(this.interval) != 0) {
+                this.lastPathFailureReason = "interval-roll";
+                return false;
+            }
+            this.pathAttempts++;
             net.minecraft.world.level.pathfinder.Path path =
                 this.mob.getNavigation().createPath(home, 0);
             if (path == null || !path.canReach()) {
+                this.pathFailures++;
+                this.lastPathFailureReason = path == null ? "null-home-path" : "unreachable-home-path";
                 dispatch(this.onFailedEvents);
                 return false;
             }
+            this.lastPathFailureReason = "path-created";
             this.homePath = path;
             return true;
         }
@@ -2282,10 +2313,12 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             this.reached = false;
             this.failed = false;
             this.travelTicks = 0;
+            this.lastReachedDistanceSqr = Double.NaN;
             this.nextRepathTick = this.mob.tickCount + 10;
             net.minecraft.world.level.pathfinder.Path path = this.homePath;
             this.homePath = null;
             if (path == null || !this.mob.getNavigation().moveTo(path, this.speedMultiplier)) {
+                this.lastPathFailureReason = "navigation-rejected-start-path";
                 fail();
                 return;
             }
@@ -2301,8 +2334,12 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         public void tick() {
             if (!this.started || this.reached || this.failed) return;
             if (isAtHome()) {
+                net.minecraft.core.BlockPos home = homePosition();
+                this.lastReachedDistanceSqr = home == null ? Double.NaN : this.mob.distanceToSqr(
+                    home.getX() + 0.5D, home.getY(), home.getZ() + 0.5D);
                 this.mob.getNavigation().stop();
                 this.reached = true;
+                this.lastPathFailureReason = "reached-home";
                 dispatch(this.onHomeEvents);
                 return;
             }
@@ -2317,7 +2354,11 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 ? null : this.mob.getNavigation().createPath(home, 0);
             if (path == null || !path.canReach()
                 || !this.mob.getNavigation().moveTo(path, this.speedMultiplier)) {
-                if (!isAtHome()) fail();
+                if (!isAtHome()) {
+                    this.pathFailures++;
+                    this.lastPathFailureReason = path == null ? "repath-null" : "repath-unreachable-or-rejected";
+                    fail();
+                }
             }
         }
 
@@ -2339,7 +2380,11 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 + ", started=" + this.started
                 + ", reached=" + this.reached
                 + ", failed=" + this.failed
-                + ", travelTicks=" + this.travelTicks;
+                + ", travelTicks=" + this.travelTicks
+                + ", pathAttempts=" + this.pathAttempts
+                + ", pathFailures=" + this.pathFailures
+                + ", lastPathFailureReason=" + this.lastPathFailureReason
+                + ", lastReachedDistanceSqr=" + this.lastReachedDistanceSqr;
         }
 
         @Override
