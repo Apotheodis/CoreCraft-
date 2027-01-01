@@ -107,7 +107,9 @@ and soldier leave a roofed test room. This is an explicit, bounded adapter rathe
 than a claim of exact Bedrock-native path-search parity.
 
 The dedicated villager and soldier adapters also validate the actual navigation
-path endpoint, not only the requested outdoor candidate. A candidate is accepted
+path endpoint, not only the requested outdoor candidate. Per-attempt endpoint
+diagnostics are reset before each new search, preventing a failed retry from
+reporting an endpoint selected by an earlier successful attempt. A candidate is accepted
 only when the path endpoint is within two blocks of it and independently passes
 the loaded-chunk, sky-visibility, collision, fluid, and solid-floor checks. The
 selected endpoint and rejected-endpoint diagnostics are exposed to GameTests.
