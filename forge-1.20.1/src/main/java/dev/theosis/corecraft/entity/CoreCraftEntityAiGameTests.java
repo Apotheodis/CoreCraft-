@@ -673,10 +673,11 @@ public final class CoreCraftEntityAiGameTests {
             BuiltInRegistries.ENTITY_TYPE.get(cassowaryId),
             new Vec3(28.5D, 1.0D, 28.5D));
         net.minecraft.core.BlockPos expectedHome = cassowary.blockPosition();
-        net.minecraft.core.BlockPos floorOrigin = cassowary.blockPosition();
         for (int dx = -1; dx <= 14; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
-                helper.getLevel().setBlock(floorOrigin.offset(dx, -1, dz),
+                net.minecraft.core.BlockPos floorPosition = helper.absolutePos(
+                    new net.minecraft.core.BlockPos(28 + dx, 0, 28 + dz));
+                helper.getLevel().setBlock(floorPosition,
                     net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
             }
         }
