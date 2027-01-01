@@ -98,6 +98,10 @@ class GenericBedrockAiTests(unittest.TestCase):
         goal = goal_sources[0]
         self.assertIn("isSafeOutdoorPosition", goal)
         self.assertIn("MAX_PATH_CANDIDATES", goal)
+        self.assertIn("MAX_SCANNED_POSITIONS = 8192", goal)
+        self.assertIn("Math.max(Math.abs(dx), Math.abs(dz)) != radius", goal)
+        self.assertIn("scannedPositions >= MAX_SCANNED_POSITIONS", goal)
+        self.assertNotIn("candidates.sort(", goal)
         self.assertIn("timeout_cooldown", goal)
         self.assertIn("BedrockMoveOutdoorsGoal", core_sources[0])
         self.assertIn('"minecraft:behavior.move_outdoors"', core_sources[0])
