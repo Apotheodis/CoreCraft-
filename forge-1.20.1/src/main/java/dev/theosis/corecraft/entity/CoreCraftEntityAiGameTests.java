@@ -223,6 +223,85 @@ public final class CoreCraftEntityAiGameTests {
     }
 
     @PrefixGameTestTemplate(false)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 240)
+    public static void advancedVillagersAndSoldiersMoveOutdoorsWhenCelebrateActivates(GameTestHelper helper) {
+        buildRoofedMoveOutdoorsRoom(helper, 32);
+        buildRoofedMoveOutdoorsRoom(helper, 40);
+
+        ResourceLocation villagerId = ResourceLocation.tryParse("corecraft:advanced_arctic_villager");
+        ResourceLocation soldierId = ResourceLocation.tryParse("corecraft:advanced_arctic_soldier");
+        helper.assertTrue(villagerId != null && BuiltInRegistries.ENTITY_TYPE.containsKey(villagerId),
+            "advanced arctic villager is registered");
+        helper.assertTrue(soldierId != null && BuiltInRegistries.ENTITY_TYPE.containsKey(soldierId),
+            "advanced arctic soldier is registered");
+
+        var villagerEntity = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(villagerId),
+            new Vec3(34.5D, 1.0D, 28.5D));
+        var soldierEntity = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(soldierId),
+            new Vec3(42.5D, 1.0D, 28.5D));
+        helper.assertTrue(villagerEntity instanceof AdvancedVillager,
+            "advanced villager retains its dedicated Java runtime");
+        helper.assertTrue(soldierEntity instanceof AbstractSoldier,
+            "advanced soldier retains its dedicated Java runtime");
+        AdvancedVillager villager = (AdvancedVillager) villagerEntity;
+        AbstractSoldier soldier = (AbstractSoldier) soldierEntity;
+
+        helper.assertTrue(!villager.level().canSeeSky(villager.blockPosition())
+                && !soldier.level().canSeeSky(soldier.blockPosition()),
+            "both entities start inside roofed rooms");
+
+        var villagerEvent = BedrockEntityEventRuntime.execute(villager, JsonParser.parseString(
+            "{\"add\":{\"component_groups\":\"minecraft:celebrate\"}}"));
+        var soldierEvent = BedrockEntityEventRuntime.execute(soldier, JsonParser.parseString(
+            "{\"add\":{\"component_groups\":\"minecraft:celebrate\"}}"));
+        helper.assertTrue(villagerEvent.appliedOperations() == 1 && villagerEvent.unsupportedOperations() == 0,
+            "the source celebrate group activates on the advanced villager");
+        helper.assertTrue(soldierEvent.appliedOperations() == 1 && soldierEvent.unsupportedOperations() == 0,
+            "the source celebrate group activates on the advanced soldier");
+
+        helper.runAfterDelay(180, () -> {
+            helper.assertTrue(villager.level().canSeeSky(villager.blockPosition()),
+                "advanced villager exits to a reachable outdoor position; position="
+                    + villager.position() + ", navigationDone=" + villager.getNavigation().isDone());
+            helper.assertTrue(soldier.level().canSeeSky(soldier.blockPosition()),
+                "advanced soldier exits to a reachable outdoor position; position="
+                    + soldier.position() + ", navigationDone=" + soldier.getNavigation().isDone());
+            helper.succeed();
+        });
+    }
+
+    private static void buildRoofedMoveOutdoorsRoom(GameTestHelper helper, int xStart) {
+        for (int x = xStart; x <= xStart + 4; x++) {
+            for (int z = 26; z <= 31; z++) {
+                helper.setBlock(new net.minecraft.core.BlockPos(x, 0, z),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                helper.setBlock(new net.minecraft.core.BlockPos(x, 4, z),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                for (int y = 1; y <= 3; y++) {
+                    helper.setBlock(new net.minecraft.core.BlockPos(x, y, z),
+                        net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        for (int y = 1; y <= 3; y++) {
+            for (int z = 26; z <= 31; z++) {
+                if (z != 28) {
+                    helper.setBlock(new net.minecraft.core.BlockPos(xStart, y, z),
+                        net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                }
+                helper.setBlock(new net.minecraft.core.BlockPos(xStart + 4, y, z),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+            for (int x = xStart; x <= xStart + 4; x++) {
+                helper.setBlock(new net.minecraft.core.BlockPos(x, y, 26),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                helper.setBlock(new net.minecraft.core.BlockPos(x, y, 31),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+        }
+    }
+
+    @PrefixGameTestTemplate(false)
     @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 220)
     public static void moveIndoorsFindsAndReachesNearbyCoveredPosition(GameTestHelper helper) {
         // Build a simple roofed room with a one-block-wide, two-block-high entrance.
