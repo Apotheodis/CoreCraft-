@@ -179,18 +179,9 @@ public final class SelfTest {
     }
 
     private static void soldierChecks() {
-        CoreCraftConfig.Values previousConfig = CoreCraftConfig.get().copy();
-        CoreCraftConfig.Values patrolConfig = new CoreCraftConfig.Values();
-        patrolConfig.soldierPatrolRadius = 12;
-        patrolConfig.soldierSpawnScaling = 4.0D;
-        CoreCraftConfig.set(patrolConfig);
-        check(dev.theosis.corecraft.entity.AbstractSoldier.patrolRadius() == 12,
-            "soldier patrol radius uses its own config and ignores reserved spawn scaling");
-        patrolConfig.soldierSpawnScaling = 0.0D;
-        CoreCraftConfig.set(patrolConfig);
-        check(dev.theosis.corecraft.entity.AbstractSoldier.patrolRadius() == 12,
-            "soldier patrol radius remains stable at zero reserved spawn scaling");
-        CoreCraftConfig.set(previousConfig);
+        check(SoldierRules.patrolRadius(12) == 12, "soldier patrol radius follows configured guard radius");
+        check(SoldierRules.patrolRadius(0) == 2, "soldier patrol radius enforces minimum safe range");
+        check(SoldierRules.patrolRadius(96) == 64, "soldier patrol radius enforces maximum safe range");
 
         List<String> none = List.of();
         check(SoldierRules.javaItemIdForBedrockItem("cc:deer_antler_helmet").equals("corecraft:deer_antler_helmet"),
