@@ -1276,6 +1276,15 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         return "move-indoors-goal-not-registered";
     }
 
+    final net.minecraft.core.BlockPos getBedrockMoveIndoorsFirstRejectedCandidate() {
+        for (net.minecraft.world.entity.ai.goal.Goal goal : this.bedrockGoals) {
+            if (goal instanceof BedrockMoveIndoorsGoal moveIndoors) {
+                return moveIndoors.getFirstRejectedCandidate();
+            }
+        }
+        return null;
+    }
+
     final String getBedrockFollowOwnerDebugState() {
         for (net.minecraft.world.entity.ai.goal.Goal goal : this.bedrockGoals) {
             if (goal instanceof BedrockFollowOwnerGoal followOwner) return followOwner.debugState();
@@ -2249,6 +2258,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private int travelTicks;
         private boolean completed;
         private boolean failed;
+        private net.minecraft.core.BlockPos firstRejectedCandidate;
         private String lastFailureReason = "not-attempted";
 
         BedrockMoveIndoorsGoal(CoreCraftEntity mob, double speedMultiplier,
@@ -2303,6 +2313,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             candidates.sort(java.util.Comparator.comparingDouble(position ->
                 this.mob.distanceToSqr(position.getX() + 0.5D, position.getY(), position.getZ() + 0.5D)
             ));
+            this.firstRejectedCandidate = null;
             int pathAttempts = 0;
             int nullPaths = 0;
             int unreachablePaths = 0;
@@ -2314,7 +2325,8 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                     this.mob.getNavigation().createPath(candidate, 0);
                 if (path == null) {
                     nullPaths++;
-                    if ("none".equals(firstRejectedCandidate)) {
+                    if (this.firstRejectedCandidate == null) {
+                        this.firstRejectedCandidate = candidate.immutable();
                         firstRejectedCandidate = candidate.toString();
                         firstRejectedPathEnd = "null-path";
                     }
@@ -2322,7 +2334,8 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 }
                 if (!path.canReach()) {
                     unreachablePaths++;
-                    if ("none".equals(firstRejectedCandidate)) {
+                    if (this.firstRejectedCandidate == null) {
+                        this.firstRejectedCandidate = candidate.immutable();
                         firstRejectedCandidate = candidate.toString();
                         net.minecraft.world.level.pathfinder.Node end = path.getEndNode();
                         firstRejectedPathEnd = end == null ? "no-end-node" : end.toString();
@@ -2433,6 +2446,10 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             this.destination = null;
             this.destinationPath = null;
             this.travelTicks = 0;
+        }
+
+        net.minecraft.core.BlockPos getFirstRejectedCandidate() {
+            return this.firstRejectedCandidate == null ? null : this.firstRejectedCandidate.immutable();
         }
 
         String getDebugState() {
