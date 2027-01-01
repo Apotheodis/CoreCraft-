@@ -725,4 +725,77 @@ public final class CoreCraftEntityAiGameTests {
     }
 
 
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft_restrict_open_door", timeoutTicks = 80)
+    public static void restrictOpenDoorKeepsCoveredNpcInsideAtNight(GameTestHelper helper) {
+        for (int x = 26; x <= 31; x++) {
+            for (int z = 26; z <= 30; z++) {
+                helper.setBlock(new net.minecraft.core.BlockPos(x, 0, z),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                helper.setBlock(new net.minecraft.core.BlockPos(x, 4, z),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+        }
+        for (int y = 1; y <= 3; y++) {
+            for (int z = 26; z <= 30; z++) {
+                if (z != 28) {
+                    helper.setBlock(new net.minecraft.core.BlockPos(31, y, z),
+                        net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                }
+                helper.setBlock(new net.minecraft.core.BlockPos(26, y, z),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+            for (int x = 26; x <= 31; x++) {
+                helper.setBlock(new net.minecraft.core.BlockPos(x, y, 26),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                helper.setBlock(new net.minecraft.core.BlockPos(x, y, 30),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+        }
+
+        net.minecraft.world.level.block.state.BlockState door = 
+            net.minecraft.world.level.block.Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.DoorBlock.FACING,
+                    net.minecraft.core.Direction.NORTH)
+                .setValue(net.minecraft.world.level.block.DoorBlock.OPEN, false)
+                .setValue(net.minecraft.world.level.block.DoorBlock.HINGE,
+                    net.minecraft.world.level.block.state.properties.DoorHingeSide.LEFT);
+        helper.setBlock(new net.minecraft.core.BlockPos(31, 1, 28),
+            door.setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER));
+        helper.setBlock(new net.minecraft.core.BlockPos(31, 2, 28),
+            door.setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+
+        ResourceLocation npcId = ResourceLocation.tryParse("corecraft:adventure_1_1_quest_npc");
+        CoreCraftEntity npc = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(29.5D, 1.0D, 28.5D));
+        helper.getLevel().setDayTime(14000L);
+
+        helper.assertTrue(!helper.getLevel().canSeeSky(npc.blockPosition()),
+            "the NPC begins inside a roofed room at night");
+        helper.assertTrue(npc.hasBedrockGoal(CoreCraftEntity.BedrockRestrictOpenDoorGoal.class),
+            "the root restrict_open_door behavior registers for the quest NPC");
+        helper.assertTrue(npc.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation,
+            "the test NPC uses ground navigation");
+        net.minecraft.world.entity.ai.navigation.GroundPathNavigation navigation =
+            (net.minecraft.world.entity.ai.navigation.GroundPathNavigation) npc.getNavigation();
+        helper.assertTrue(navigation.canOpenDoors() && navigation.canPassDoors(),
+            "source walk navigation starts with door interaction enabled");
+
+        helper.runAfterDelay(6, () -> {
+            helper.assertTrue(!navigation.canOpenDoors() && !navigation.canPassDoors(),
+                "restrict_open_door disables opening and passing while the NPC is indoors at night");
+
+            helper.getLevel().setDayTime(1000L);
+            helper.runAfterDelay(5, () -> {
+                helper.assertTrue(navigation.canOpenDoors() && navigation.canPassDoors(),
+                    "restrict_open_door restores the original navigation flags at daytime");
+                helper.succeed();
+            });
+        });
+    }
+
+
 }
