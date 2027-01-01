@@ -246,6 +246,19 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject,
         return behavior != null && behavior.isJsonObject() ? behavior.getAsJsonObject() : null;
     }
 
+
+    private JsonObject getActiveBedrockMoveIndoorsOptions() {
+        String entityId = getBedrockEntityId();
+        JsonElement behavior = BedrockEntityEventRegistry.getRootComponent(
+            entityId, "minecraft:behavior.move_indoors");
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
+            if (group == null || !group.isJsonObject()) continue;
+            JsonElement groupBehavior = group.getAsJsonObject().get("minecraft:behavior.move_indoors");
+            if (groupBehavior != null) behavior = groupBehavior;
+        }
+        return behavior != null && behavior.isJsonObject() ? behavior.getAsJsonObject() : null;
+    }
     final String getBedrockMoveOutdoorsDebugState() {
         for (var wrapped : this.goalSelector.getAvailableGoals()) {
             if (wrapped.getGoal() instanceof BedrockMoveOutdoorsGoal moveOutdoors) {
@@ -264,12 +277,32 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject,
         return null;
     }
 
+
+    final String getBedrockMoveIndoorsDebugState() {
+        for (var wrapped : this.goalSelector.getAvailableGoals()) {
+            if (wrapped.getGoal() instanceof BedrockDedicatedMoveIndoorsGoal moveIndoors) {
+                return moveIndoors.getDebugState();
+            }
+        }
+        return "move-indoors-goal-not-registered";
+    }
+
+    final net.minecraft.core.BlockPos getBedrockMoveIndoorsLastSelectedDestination() {
+        for (var wrapped : this.goalSelector.getAvailableGoals()) {
+            if (wrapped.getGoal() instanceof BedrockDedicatedMoveIndoorsGoal moveIndoors) {
+                return moveIndoors.getLastSelectedDestination();
+            }
+        }
+        return null;
+    }
     @Override
     protected void registerGoals() {
         super.registerGoals();
 
         this.goalSelector.addGoal(2,
             new BedrockMoveOutdoorsGoal(this, this::getActiveBedrockMoveOutdoorsOptions));
+        this.goalSelector.addGoal(2,
+            new BedrockDedicatedMoveIndoorsGoal(this, this::getActiveBedrockMoveIndoorsOptions));
 
         String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
         JsonElement behavior = BedrockEntityEventRegistry.getRootComponent(
