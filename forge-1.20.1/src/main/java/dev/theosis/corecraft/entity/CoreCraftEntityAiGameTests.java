@@ -267,7 +267,7 @@ public final class CoreCraftEntityAiGameTests {
             "both named source events activate the source celebrate component group");
 
         var invalidGroupEvent = villager.triggerBedrockEvent(
-            "{\\"add\\":{\\"component_groups\\":\\"corecraft:not_a_source_group\\"}}");
+            "{\"add\":{\"component_groups\":\"corecraft:not_a_source_group\"}}");
         helper.assertTrue(invalidGroupEvent.appliedOperations() == 0
                 && invalidGroupEvent.unsupportedOperations() == 1
                 && !villager.hasBedrockComponentGroup("corecraft:not_a_source_group"),
