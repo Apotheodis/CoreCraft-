@@ -226,6 +226,22 @@ public final class CoreCraftEntityAiGameTests {
 
         // Allow the world to process skylight updates before enabling the AI goal.
         helper.runAfterDelay(2, () -> {
+            net.minecraft.core.BlockPos coveredStand = helper.absolutePos(
+                new net.minecraft.core.BlockPos(34, 2, 28));
+            net.minecraft.core.BlockPos coveredFloor = coveredStand.below(2);
+            net.minecraft.core.BlockPos coveredRoof = coveredStand.above(2);
+            helper.assertTrue(helper.getLevel().getBlockState(coveredRoof)
+                    .is(net.minecraft.world.level.block.Blocks.STONE),
+                "the shelter roof is present at the expected absolute world position "
+                    + coveredRoof + ": " + helper.getLevel().getBlockState(coveredRoof));
+            helper.assertTrue(helper.getLevel().getBlockState(coveredFloor)
+                    .is(net.minecraft.world.level.block.Blocks.STONE),
+                "the shelter floor is present at the expected absolute world position "
+                    + coveredFloor + ": " + helper.getLevel().getBlockState(coveredFloor));
+            helper.assertTrue(!helper.getLevel().canSeeSky(coveredStand),
+                "the expected interior stand position is actually covered; position="
+                    + coveredStand + ", above=" + helper.getLevel().getBlockState(coveredStand.above())
+                    + ", roof=" + helper.getLevel().getBlockState(coveredRoof));
             helper.assertTrue(npc.level().canSeeSky(npc.blockPosition()),
                 "the NPC starts outdoors before its source goal is allowed to tick; position="
                     + npc.position() + ", startBlock=" + helper.getLevel().getBlockState(outdoorStart)
