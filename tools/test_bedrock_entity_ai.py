@@ -155,5 +155,27 @@ class GenericBedrockAiTests(unittest.TestCase):
             self.assertIn("AvoidEntityGoal.class", source)
 
 
+    def test_dedicated_move_indoors_adapter_is_shared_and_registered(self):
+        goal_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockDedicatedMoveIndoorsGoal.java")
+        goals = [(ROOT / loader / goal_path).read_text(encoding="utf-8") for loader in LOADERS]
+        self.assertEqual(goals[0], goals[1])
+        self.assertIn("isSafeIndoorPosition", goals[0])
+        self.assertIn("path.getEndNode()", goals[0])
+        self.assertIn("MAX_CANDIDATES = 64", goals[0])
+        self.assertIn("timeout_cooldown", goals[0])
+        for loader in LOADERS:
+            for filename in ("AbstractSoldier.java", "AdvancedVillager.java"):
+                source = (ROOT / loader / "src/main/java/dev/theosis/corecraft/entity" / filename).read_text(encoding="utf-8")
+                self.assertIn("BedrockDedicatedMoveIndoorsGoal", source)
+                self.assertIn("getActiveBedrockMoveIndoorsOptions", source)
+                self.assertIn("getBedrockMoveIndoorsPriority", source)
+                self.assertIn("hasActiveBedrockMoveIndoorsBehavior", source)
+            gametests = (ROOT / loader / "src/main/java/dev/theosis/corecraft/entity/CoreCraftEntityAiGameTests.java").read_text(encoding="utf-8")
+            self.assertIn("advancedVillagersAndSoldiersMoveIndoorsWithSourcePriority", gametests)
+            self.assertIn("villager selected path endpoint is covered", gametests)
+            self.assertIn("soldier selected path endpoint is covered", gametests)
+
+
+
 if __name__ == "__main__":
     unittest.main()
