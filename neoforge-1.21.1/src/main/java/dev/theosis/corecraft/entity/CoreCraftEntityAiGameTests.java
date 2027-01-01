@@ -270,6 +270,7 @@ public final class CoreCraftEntityAiGameTests {
                 helper.assertTrue(!npc.level().canSeeSky(npc.blockPosition()),
                     "the NPC reaches a covered position using a reachable path; goal="
                         + npc.getBedrockMoveIndoorsDebugState()
+                        + ", selector=" + npc.getBedrockGoalSelectorDebugState()
                         + ", adjacentProbe=" + adjacentProbeState
                         + ", shelterProbe=" + shelterProbeState
                         + ", firstRejectedProbe=" + firstRejectedProbeState
