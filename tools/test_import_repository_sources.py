@@ -92,6 +92,60 @@ class EntityBehaviorAuditTests(unittest.TestCase):
         self.assertEqual(result["events"], {})
         self.assertEqual(result["event_action_counts"], {})
 
+    def test_ai_goal_audit_preserves_root_and_component_group_source_payloads(self):
+        root = {
+            "minecraft:behavior.move_indoors": {
+                "priority": 2,
+                "speed_multiplier": 0.8,
+                "timeout_cooldown": 8,
+            },
+            "minecraft:behavior.random_stroll": {"priority": 5},
+        }
+        groups = {
+            "night": {
+                "minecraft:behavior.move_outdoors": {
+                    "priority": 4,
+                    "search_count": 10,
+                    "search_range": 15,
+                },
+            },
+            "village": {
+                "minecraft:behavior.move_towards_dwelling_restriction": {
+                    "priority": 3,
+                    "speed_multiplier": 1.0,
+                },
+            },
+        }
+
+        result = source_audit.collect_ai_goal_definitions(root, groups)
+
+        self.assertEqual(result, [
+            {
+                "component": "minecraft:behavior.move_indoors",
+                "scope": "root",
+                "options": root["minecraft:behavior.move_indoors"],
+            },
+            {
+                "component": "minecraft:behavior.move_outdoors",
+                "scope": "component_group:night",
+                "options": groups["night"]["minecraft:behavior.move_outdoors"],
+            },
+            {
+                "component": "minecraft:behavior.move_towards_dwelling_restriction",
+                "scope": "component_group:village",
+                "options": groups["village"]["minecraft:behavior.move_towards_dwelling_restriction"],
+            },
+        ])
+
+    def test_ai_goal_audit_ignores_non_target_goals_and_malformed_sections(self):
+        self.assertEqual(
+            source_audit.collect_ai_goal_definitions(
+                ["not-an-object"],
+                {"bad": None},
+            ),
+            [],
+        )
+
     def test_event_action_counter_walks_nested_sequence_and_lists(self):
         counts = source_audit.Counter()
         source_audit.count_event_actions({
