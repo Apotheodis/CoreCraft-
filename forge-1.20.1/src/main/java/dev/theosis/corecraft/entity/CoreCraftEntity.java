@@ -2324,6 +2324,11 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         }
 
         private void prepareIndoorCandidates() {
+            // Diagnostics describe this search attempt only. Do not let a failed
+            // retry retain the endpoint from an earlier successful attempt.
+            this.lastSelectedDestination = null;
+            this.lastSelectedPathEnd = "none";
+            this.lastNavigationPathEnd = "none";
             this.indoorCandidates.clear();
             this.candidateSearchOrigin = this.mob.blockPosition().immutable();
             this.candidateIndex = 0;
