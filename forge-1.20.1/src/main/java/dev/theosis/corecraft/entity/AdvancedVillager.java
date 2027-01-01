@@ -262,8 +262,14 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject,
 
 
     private int getBedrockMoveIndoorsPriority() {
-        JsonObject options = getActiveBedrockMoveIndoorsOptions();
-        if (options == null || !options.has("priority")) return 2;
+        // registerGoals() can run from the superclass constructor, before this
+        // class's component-group collection has been initialized. Read only the
+        // immutable root source payload here; group options remain dynamic in the supplier.
+        JsonElement behavior = BedrockEntityEventRegistry.getRootComponent(
+            getBedrockEntityId(), "minecraft:behavior.move_indoors");
+        if (behavior == null || !behavior.isJsonObject()) return 2;
+        JsonObject options = behavior.getAsJsonObject();
+        if (!options.has("priority")) return 2;
         JsonElement priority = options.get("priority");
         if (priority == null || !priority.isJsonPrimitive()
             || !priority.getAsJsonPrimitive().isNumber()) return 2;
