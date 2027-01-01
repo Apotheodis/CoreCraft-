@@ -2441,7 +2441,11 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 + ", travelTicks=" + this.travelTicks
                 + ", completed=" + this.completed
                 + ", failed=" + this.failed
-                + ", lastFailureReason=" + this.lastFailureReason;
+                + ", lastFailureReason=" + this.lastFailureReason
+                + ", navigation=" + this.mob.getNavigation().getClass().getSimpleName()
+                + ", noAi=" + this.mob.isNoAi()
+                + ", onGround=" + this.mob.onGround()
+                + ", tickCount=" + this.mob.tickCount;
         }
     }
 
