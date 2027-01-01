@@ -73,6 +73,16 @@ vertical search bounds, plus the cap of 12 path attempts, are Java-side safety
 limits; they are not inferred Bedrock settings. The Java goal claims movement
 control while navigating so its path is not overwritten by another movement goal.
 
+Dedicated `AdvancedVillager` and `AbstractSoldier` runtimes also use a shared
+`BedrockDedicatedMoveIndoorsGoal` adapter. It resolves the behavior from root
+components and active component groups, applies source speed and timeout values,
+and uses a root-defined source priority when available (falling back to priority
+2 when the behavior is activated only through a later component group). Its
+bounded search validates loaded covered stand positions and the actual reachable
+path endpoint. Forge and NeoForge GameTests cover both dedicated entity families
+and assert that each selected path endpoint is covered. This remains a Java
+adaptation rather than proof of full Bedrock path-selection parity.
+
 Forge 1.20.1 and NeoForge 1.21.1 GameTests construct a roofed room and verify that
 a generic quest NPC moves indoors. This is a pragmatic behavior adapter, not proof
 of byte-for-byte Bedrock AI parity. Dedicated classes such as advanced villagers
