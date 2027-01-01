@@ -76,6 +76,31 @@ class GenericBedrockAiTests(unittest.TestCase):
             self.assertIn("minecraft:celebrate", source)
             self.assertIn("source event properties survive entity save/load", source)
 
+    def test_advanced_villager_implements_generic_event_subject(self):
+        interface_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventSubject.java")
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        villager_path = Path("src/main/java/dev/theosis/corecraft/entity/AdvancedVillager.java")
+        core_path = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
+        for loader in LOADERS:
+            interface = (ROOT / loader / interface_path).read_text(encoding="utf-8")
+            runtime = (ROOT / loader / runtime_path).read_text(encoding="utf-8")
+            villager = (ROOT / loader / villager_path).read_text(encoding="utf-8")
+            core = (ROOT / loader / core_path).read_text(encoding="utf-8")
+            self.assertIn("interface BedrockEntityEventSubject", interface)
+            self.assertIn("execute(BedrockEntityEventSubject entity", runtime)
+            self.assertIn("applyGroups(BedrockEntityEventSubject entity", runtime)
+            self.assertIn("implements BedrockVariantSubject, BedrockFamilySubject, BedrockEntityEventSubject", villager)
+            self.assertIn("CoreCraftBedrockProperties", villager)
+            self.assertIn("BedrockEntityEventSubject", core)
+
+    def test_advanced_villager_event_gametest_covers_group_properties_and_nbt(self):
+        relative = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntityAiGameTests.java")
+        for loader in LOADERS:
+            source = (ROOT / loader / relative).read_text(encoding="utf-8")
+            self.assertIn("advancedVillagerExecutesAndPersistsBedrockGroupAndPropertyEvents", source)
+            self.assertIn("minecraft:celebrate", source)
+            self.assertIn("source event properties survive entity save/load", source)
+
     def test_target_filters_support_vanilla_family_aliases(self):
         relative = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
         sources = [(ROOT / loader / relative).read_text(encoding="utf-8") for loader in LOADERS]
