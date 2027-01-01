@@ -198,6 +198,13 @@ public final class CoreCraftEntityAiGameTests {
         helper.assertTrue(villager.getBedrockComponentIds().contains("minecraft:behavior.move_outdoors"),
             "the active celebrate group exposes its source move_outdoors component");
 
+        var invalidGroupResult = BedrockEntityEventRuntime.execute(villager, JsonParser.parseString(
+            "{\\"add\\":{\\"component_groups\\":\\"corecraft:not_a_source_group\\"}}"));
+        helper.assertTrue(invalidGroupResult.appliedOperations() == 0
+                && invalidGroupResult.unsupportedOperations() == 1
+                && !villager.hasBedrockComponentGroup("corecraft:not_a_source_group"),
+            "unknown component groups fail closed instead of being persisted as active source state");
+
         var propertyResult = BedrockEntityEventRuntime.execute(villager, JsonParser.parseString(
             "{\"set_property\":{\"cc:event_test\":7}}"));
         helper.assertTrue(propertyResult.appliedOperations() == 1 && propertyResult.unsupportedOperations() == 0,
