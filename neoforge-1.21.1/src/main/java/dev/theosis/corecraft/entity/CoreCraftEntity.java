@@ -2254,6 +2254,12 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private final int timeoutCooldownTicks;
         private net.minecraft.core.BlockPos destination;
         private net.minecraft.world.level.pathfinder.Path destinationPath;
+        private net.minecraft.core.BlockPos lastSelectedDestination;
+        private String lastSelectedPathEnd = "none";
+        private String lastNavigationPathEnd = "none";
+        private double lastPositionX;
+        private double lastPositionY;
+        private double lastPositionZ;
         private int cooldownTicks;
         private int travelTicks;
         private boolean completed;
@@ -2395,6 +2401,9 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             } else {
                 this.destination = candidate.immutable();
                 this.destinationPath = path;
+                this.lastSelectedDestination = candidate.immutable();
+                net.minecraft.world.level.pathfinder.Node selectedEnd = path.getEndNode();
+                this.lastSelectedPathEnd = selectedEnd == null ? "none" : selectedEnd.toString();
                 this.lastFailureReason = "reachable-covered-position";
                 clearIndoorSearch();
                 return true;
@@ -2445,6 +2454,9 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             this.travelTicks = 0;
             net.minecraft.world.level.pathfinder.Path path = this.destinationPath;
             this.destinationPath = null;
+            this.lastPositionX = this.mob.getX();
+            this.lastPositionY = this.mob.getY();
+            this.lastPositionZ = this.mob.getZ();
             if (path == null || !this.mob.getNavigation().moveTo(path, this.speedMultiplier)) {
                 this.failed = true;
                 this.lastFailureReason = "navigation-rejected-path";
@@ -2466,7 +2478,15 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             if (this.mob.getNavigation().isDone()) {
                 this.failed = true;
                 this.cooldownTicks = this.timeoutCooldownTicks;
-                this.lastFailureReason = "navigation-ended-outdoors";
+                net.minecraft.world.level.pathfinder.Path stoppedPath = this.mob.getNavigation().getPath();
+                net.minecraft.world.level.pathfinder.Node stoppedEnd =
+                    stoppedPath == null ? null : stoppedPath.getEndNode();
+                this.lastNavigationPathEnd = stoppedEnd == null ? "none" : stoppedEnd.toString();
+                this.lastFailureReason = "navigation-ended-outdoors(destination="
+                    + this.lastSelectedDestination + ",pathEnd=" + this.lastSelectedPathEnd
+                    + ",navPathEnd=" + this.lastNavigationPathEnd + ",from="
+                    + this.lastPositionX + "," + this.lastPositionY + "," + this.lastPositionZ
+                    + ",to=" + this.mob.position() + ")";
                 return false;
             }
             if (++this.travelTicks >= MAX_TRAVEL_TICKS) {
@@ -2514,7 +2534,10 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 + ", navigation=" + this.mob.getNavigation().getClass().getSimpleName()
                 + ", noAi=" + this.mob.isNoAi()
                 + ", onGround=" + this.mob.onGround()
-                + ", tickCount=" + this.mob.tickCount;
+                + ", tickCount=" + this.mob.tickCount
+                + ", lastDestination=" + this.lastSelectedDestination
+                + ", lastPathEnd=" + this.lastSelectedPathEnd
+                + ", lastNavPathEnd=" + this.lastNavigationPathEnd;
         }
     }
 
