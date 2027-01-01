@@ -76,6 +76,40 @@ class GenericBedrockAiTests(unittest.TestCase):
             self.assertIn("minecraft:celebrate", source)
             self.assertIn("source event properties survive entity save/load", source)
 
+    def test_move_outdoors_source_adapter_is_shared_and_registered(self):
+        goal_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockMoveOutdoorsGoal.java")
+        core_path = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
+        goal_sources = [(ROOT / loader / goal_path).read_text(encoding="utf-8") for loader in LOADERS]
+        core_sources = [(ROOT / loader / core_path).read_text(encoding="utf-8") for loader in LOADERS]
+        self.assertEqual(goal_sources[0], goal_sources[1])
+        self.assertEqual(core_sources[0], core_sources[1])
+        goal = goal_sources[0]
+        self.assertIn("isSafeOutdoorPosition", goal)
+        self.assertIn("MAX_PATH_CANDIDATES", goal)
+        self.assertIn("timeout_cooldown", goal)
+        self.assertIn("BedrockMoveOutdoorsGoal", core_sources[0])
+        self.assertIn('"minecraft:behavior.move_outdoors"', core_sources[0])
+
+    def test_dedicated_mobs_follow_live_celebrate_group_for_move_outdoors(self):
+        villager_path = Path("src/main/java/dev/theosis/corecraft/entity/AdvancedVillager.java")
+        soldier_path = Path("src/main/java/dev/theosis/corecraft/entity/AbstractSoldier.java")
+        for loader in LOADERS:
+            villager = (ROOT / loader / villager_path).read_text(encoding="utf-8")
+            soldier = (ROOT / loader / soldier_path).read_text(encoding="utf-8")
+            self.assertIn("BedrockMoveOutdoorsGoal", villager)
+            self.assertIn("getActiveBedrockMoveOutdoorsOptions", villager)
+            self.assertIn("implements RangedAttackMob, BedrockVariantSubject, BedrockFamilySubject, BedrockEntityEventSubject", soldier)
+            self.assertIn("BedrockMoveOutdoorsGoal", soldier)
+            self.assertIn("CoreCraftBedrockProperties", soldier)
+
+    def test_move_outdoors_gametest_covers_advanced_villager_and_soldier(self):
+        relative = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntityAiGameTests.java")
+        for loader in LOADERS:
+            source = (ROOT / loader / relative).read_text(encoding="utf-8")
+            self.assertIn("advancedVillagersAndSoldiersMoveOutdoorsWhenCelebrateActivates", source)
+            self.assertIn("advanced villager exits to a reachable outdoor position", source)
+            self.assertIn("advanced soldier exits to a reachable outdoor position", source)
+
     def test_target_filters_support_vanilla_family_aliases(self):
         relative = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
         sources = [(ROOT / loader / relative).read_text(encoding="utf-8") for loader in LOADERS]
