@@ -20,6 +20,11 @@ public final class SoldierRules {
         return Math.max(RALLY_RADIUS_MIN, Math.min(RALLY_RADIUS_MAX, radius));
     }
 
+    /** Clamps the guard/patrol restriction radius independently of natural-spawn tuning. */
+    public static int patrolRadius(int configuredRadius) {
+        return Math.max(2, Math.min(64, configuredRadius));
+    }
+
     /**
      * Weapon eligibility for recruiting an Advanced Villager into a soldier.
      *
