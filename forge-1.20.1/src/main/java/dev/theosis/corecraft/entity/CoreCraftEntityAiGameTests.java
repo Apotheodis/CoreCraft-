@@ -681,6 +681,8 @@ public final class CoreCraftEntityAiGameTests {
         }
         helper.assertTrue(cassowary.hasBedrockComponent("minecraft:home"),
             "cassowary exposes its source home component");
+        helper.assertTrue(BedrockEntityEventRegistry.getEventAction("corecraft:cassowary", "cc:reach_home") != null,
+            "source cc:reach_home event is present in the packaged event plan");
         helper.assertTrue(!cassowary.hasBedrockComponentGroup("cc:wants_to_lay_egg"),
             "cassowary starts without the post-arrival egg-laying group");
         helper.runAfterDelay(3, () -> {
@@ -697,40 +699,23 @@ public final class CoreCraftEntityAiGameTests {
             helper.assertTrue(cassowary.hasBedrockGoal(CoreCraftEntity.BedrockGoHomeGoal.class),
                 "source go_home registers when its component group is active");
 
-            int[] elapsedTicks = {0};
-            Runnable[] pollForArrival = new Runnable[1];
-            pollForArrival[0] = () -> {
-                // cc:reach_home removes cc:pregnant and adds cc:wants_to_lay_egg.
-                // Check distance at that transition, before the new egg-laying AI
-                // has additional ticks in which to move the cassowary away again.
-                if (cassowary.hasBedrockComponentGroup("cc:wants_to_lay_egg")) {
-                    double distanceSqr = cassowary.distanceToSqr(
-                        expectedHome.getX() + 0.5D, expectedHome.getY(), expectedHome.getZ() + 0.5D);
-                    helper.assertTrue(!cassowary.hasBedrockComponentGroup("cc:pregnant"),
-                        "cc:reach_home removes the pregnancy group");
-                    helper.assertTrue(distanceSqr <= 16.0D,
-                        "cc:reach_home is dispatched within the source goal_radius"
-                            + " (distanceSqr=" + distanceSqr
-                            + ", position=" + cassowary.position()
-                            + ", home=" + expectedHome
-                            + ", goal=" + cassowary.getBedrockGoHomeDebugState() + ")");
-                    helper.succeed();
-                    return;
-                }
-                if (++elapsedTicks[0] >= 900) {
-                    helper.assertTrue(false,
-                        "cassowary did not dispatch cc:reach_home within 900 ticks"
-                            + " (position=" + cassowary.position()
-                            + ", home=" + expectedHome
-                            + ", distanceSqr=" + cassowary.distanceToSqr(
-                                expectedHome.getX() + 0.5D, expectedHome.getY(), expectedHome.getZ() + 0.5D)
-                            + ", navigationDone=" + cassowary.getNavigation().isDone()
-                            + ", goal=" + cassowary.getBedrockGoHomeDebugState() + ")");
-                    return;
-                }
-                helper.runAfterDelay(1, pollForArrival[0]);
-            };
-            helper.runAfterDelay(1, pollForArrival[0]);
+            // One scheduled assertion avoids recursively queuing callbacks while the
+            // entity's component groups and goal selector are being rebuilt.
+            helper.runAfterDelay(900, () -> {
+                double reachedDistanceSqr = cassowary.getBedrockGoHomeReachedDistanceSqr();
+                helper.assertTrue(cassowary.hasBedrockComponentGroup("cc:wants_to_lay_egg"),
+                    "cc:reach_home adds cc:wants_to_lay_egg; goal diagnostics: "
+                        + cassowary.getBedrockGoHomeDebugState());
+                helper.assertTrue(!cassowary.hasBedrockComponentGroup("cc:pregnant"),
+                    "cc:reach_home removes the pregnancy group");
+                helper.assertTrue(Double.isFinite(reachedDistanceSqr) && reachedDistanceSqr <= 16.0D,
+                    "cc:reach_home is dispatched within source goal_radius"
+                        + " (reachedDistanceSqr=" + reachedDistanceSqr
+                        + ", position=" + cassowary.position()
+                        + ", home=" + expectedHome
+                        + ", goal=" + cassowary.getBedrockGoHomeDebugState() + ")");
+                helper.succeed();
+            });
         });
     }
 
