@@ -250,9 +250,19 @@ public final class CoreCraftEntityAiGameTests {
             helper.assertTrue(npc.hasBedrockGoal(CoreCraftEntity.BedrockMoveIndoorsGoal.class),
                 "the source move_indoors component registers its goal");
             helper.runAfterDelay(160, () -> {
+                net.minecraft.world.level.pathfinder.Path adjacentProbe =
+                    npc.getNavigation().createPath(outdoorStart.offset(2, 0, 0), 0);
+                net.minecraft.world.level.pathfinder.Path shelterProbe =
+                    npc.getNavigation().createPath(coveredStand, 0);
+                String adjacentProbeState = adjacentProbe == null ? "null"
+                    : "reachable=" + adjacentProbe.canReach() + ", end=" + adjacentProbe.getEndNode();
+                String shelterProbeState = shelterProbe == null ? "null"
+                    : "reachable=" + shelterProbe.canReach() + ", end=" + shelterProbe.getEndNode();
                 helper.assertTrue(!npc.level().canSeeSky(npc.blockPosition()),
                     "the NPC reaches a covered position using a reachable path; goal="
                         + npc.getBedrockMoveIndoorsDebugState()
+                        + ", adjacentProbe=" + adjacentProbeState
+                        + ", shelterProbe=" + shelterProbeState
                         + ", position=" + npc.position());
                 helper.succeed();
             });
