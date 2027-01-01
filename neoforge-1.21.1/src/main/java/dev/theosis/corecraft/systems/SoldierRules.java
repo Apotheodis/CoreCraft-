@@ -20,7 +20,10 @@ public final class SoldierRules {
         return Math.max(RALLY_RADIUS_MIN, Math.min(RALLY_RADIUS_MAX, radius));
     }
 
-    /** Clamps the guard/patrol restriction radius independently of natural-spawn tuning. */
+    /**
+     * Clamps the configured guard/patrol restriction radius to the supported 2–64 block range.
+     * This setting is intentionally independent of the reserved natural-spawn weight multiplier.
+     */
     public static int patrolRadius(int configuredRadius) {
         return Math.max(2, Math.min(64, configuredRadius));
     }
