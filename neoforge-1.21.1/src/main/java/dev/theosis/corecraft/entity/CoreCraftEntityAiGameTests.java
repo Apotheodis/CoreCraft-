@@ -211,7 +211,7 @@ public final class CoreCraftEntityAiGameTests {
             }
         }
 
-        ResourceLocation npcId = ResourceLocation.tryParse("corecraft:adventure_1_1_quest_npc");
+        ResourceLocation npcId = ResourceLocation.tryParse("corecraft:quest_master_adventure");
         CoreCraftEntity npc = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(26.5D, 1.0D, 28.5D));
         npc.setNoAi(true);
