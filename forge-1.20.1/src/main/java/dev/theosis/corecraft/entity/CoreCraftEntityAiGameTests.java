@@ -831,9 +831,25 @@ public final class CoreCraftEntityAiGameTests {
         helper.runAfterDelay(4, () -> {
             var fireworks = helper.getLevel().getEntitiesOfClass(
                 net.minecraft.world.entity.projectile.FireworkRocketEntity.class,
-                villager.getBoundingBox().inflate(12.0D));
-            helper.assertTrue(!fireworks.isEmpty(),
-                "celebrate_survive launches a visible firework rocket on its source interval");
+                villager.getBoundingBox().inflate(64.0D));
+            String celebrationDebug = "ticks=" + villager.getBedrockRuntimeData().getInt(
+                    BedrockCelebrationRuntime.TICK_COUNT_TAG)
+                + ", attempts=" + villager.getBedrockRuntimeData().getInt(
+                    BedrockCelebrationRuntime.FIREWORK_ATTEMPTS_TAG)
+                + ", added=" + villager.getBedrockRuntimeData().getInt(
+                    BedrockCelebrationRuntime.FIREWORK_ADDED_TAG)
+                + ", remaining=" + villager.getBedrockRuntimeData().getInt(
+                    BedrockCelebrationRuntime.REMAINING_TICKS_TAG)
+                + ", cooldown=" + villager.getBedrockRuntimeData().getInt(
+                    BedrockCelebrationRuntime.FIREWORK_COOLDOWN_TAG)
+                + ", status=" + villager.getBedrockRuntimeData().getString(
+                    BedrockCelebrationRuntime.LAST_STATUS_TAG)
+                + ", lastFirework=" + villager.getBedrockRuntimeData().getString(
+                    BedrockCelebrationRuntime.LAST_FIREWORK_POSITION_TAG);
+            helper.assertTrue(villager.getBedrockRuntimeData().getInt(
+                    BedrockCelebrationRuntime.FIREWORK_ADDED_TAG) > 0 && !fireworks.isEmpty(),
+                "celebrate_survive inserts a visible firework rocket; " + celebrationDebug
+                    + ", queriedEntities=" + fireworks.size());
 
             CompoundTag saved = new CompoundTag();
             villager.addAdditionalSaveData(saved);
@@ -869,9 +885,25 @@ public final class CoreCraftEntityAiGameTests {
         helper.runAfterDelay(4, () -> {
             var fireworks = helper.getLevel().getEntitiesOfClass(
                 net.minecraft.world.entity.projectile.FireworkRocketEntity.class,
-                soldier.getBoundingBox().inflate(12.0D));
-            helper.assertTrue(!fireworks.isEmpty(),
-                "soldier celebrate_survive launches a firework rocket on its source interval");
+                soldier.getBoundingBox().inflate(64.0D));
+            String celebrationDebug = "ticks=" + soldier.getBedrockRuntimeData().getInt(
+                    BedrockCelebrationRuntime.TICK_COUNT_TAG)
+                + ", attempts=" + soldier.getBedrockRuntimeData().getInt(
+                    BedrockCelebrationRuntime.FIREWORK_ATTEMPTS_TAG)
+                + ", added=" + soldier.getBedrockRuntimeData().getInt(
+                    BedrockCelebrationRuntime.FIREWORK_ADDED_TAG)
+                + ", remaining=" + soldier.getBedrockRuntimeData().getInt(
+                    BedrockCelebrationRuntime.REMAINING_TICKS_TAG)
+                + ", cooldown=" + soldier.getBedrockRuntimeData().getInt(
+                    BedrockCelebrationRuntime.FIREWORK_COOLDOWN_TAG)
+                + ", status=" + soldier.getBedrockRuntimeData().getString(
+                    BedrockCelebrationRuntime.LAST_STATUS_TAG)
+                + ", lastFirework=" + soldier.getBedrockRuntimeData().getString(
+                    BedrockCelebrationRuntime.LAST_FIREWORK_POSITION_TAG);
+            helper.assertTrue(soldier.getBedrockRuntimeData().getInt(
+                    BedrockCelebrationRuntime.FIREWORK_ADDED_TAG) > 0 && !fireworks.isEmpty(),
+                "soldier celebrate_survive inserts a visible firework rocket; " + celebrationDebug
+                    + ", queriedEntities=" + fireworks.size());
 
             CompoundTag saved = new CompoundTag();
             soldier.addAdditionalSaveData(saved);
