@@ -21,6 +21,14 @@ public final class SoldierRules {
     }
 
     /**
+     * Clamps the configured guard/patrol restriction radius to the supported 2–64 block range.
+     * This setting is intentionally independent of the reserved natural-spawn weight multiplier.
+     */
+    public static int patrolRadius(int configuredRadius) {
+        return Math.max(2, Math.min(64, configuredRadius));
+    }
+
+    /**
      * Weapon eligibility for recruiting an Advanced Villager into a soldier.
      *
      * @param itemId          registry id, e.g. {@code minecraft:iron_sword}
