@@ -116,6 +116,13 @@ final class BedrockMoveOutdoorsGoal extends Goal {
     }
 
     private boolean findOutdoorDestination() {
+        // Clear per-attempt diagnostics so a failed retry cannot expose a stale
+        // destination from an earlier successful navigation attempt.
+        this.lastSelectedDestination = null;
+        this.destination = null;
+        this.destinationPath = null;
+        this.unsafePathEndpoints = 0;
+        this.firstRejectedPathEnd = "none";
         BlockPos origin = this.mob.blockPosition();
         List<BlockPos> candidates = new ArrayList<>();
         int scannedPositions = 0;
