@@ -796,7 +796,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 case "minecraft:behavior.pickup_items" -> 4; // Preempt same-priority random strolling when an item-pickup group activates.
                 case "minecraft:behavior.follow_owner" -> 2;
                 case "minecraft:behavior.go_home" -> 0;
-                case "minecraft:behavior.restrict_open_door" -> 5;
+                case "minecraft:behavior.restrict_open_door" -> 0;
                 case "minecraft:behavior.look_at_player" -> 6;
                 case "minecraft:behavior.random_look_around" -> 7;
                 default -> 5;
