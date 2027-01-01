@@ -244,7 +244,7 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
 
     public static int patrolRadius() {
         CoreCraftConfig.Values cfg = CoreCraftConfig.get();
-        return Math.max(2, cfg.soldierPatrolRadius);
+        return dev.theosis.corecraft.systems.SoldierRules.patrolRadius(cfg.soldierPatrolRadius);
     }
 
     /** Applies configured combat multipliers to base values; idempotent across reloads. */
