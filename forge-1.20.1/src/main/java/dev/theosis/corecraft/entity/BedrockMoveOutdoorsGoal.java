@@ -3,7 +3,6 @@ package dev.theosis.corecraft.entity;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
@@ -26,6 +25,8 @@ final class BedrockMoveOutdoorsGoal extends Goal {
     private static final int DEFAULT_SEARCH_VERTICAL_HEIGHT = 5;
     private static final int DEFAULT_SEARCH_COUNT = 10;
     private static final int MAX_PATH_CANDIDATES = 64;
+    // Hard per-attempt world-query budget; source options cannot raise this limit.
+    private static final int MAX_SCANNED_POSITIONS = 8192;
     private static final int MAX_SEARCH_HORIZONTAL_RANGE = 32;
     private static final int MAX_SEARCH_VERTICAL_HEIGHT = 16;
     private static final double DEFAULT_GOAL_RADIUS = 2.0D;
@@ -114,21 +115,37 @@ final class BedrockMoveOutdoorsGoal extends Goal {
     private boolean findOutdoorDestination() {
         BlockPos origin = this.mob.blockPosition();
         List<BlockPos> candidates = new ArrayList<>();
-        for (int dy = -this.searchVerticalHeight; dy <= this.searchVerticalHeight; dy++) {
-            for (int dx = -this.searchHorizontalRange; dx <= this.searchHorizontalRange; dx++) {
-                for (int dz = -this.searchHorizontalRange; dz <= this.searchHorizontalRange; dz++) {
-                    BlockPos candidate = origin.offset(dx, dy, dz);
-                    if (!candidate.equals(origin) && isSafeOutdoorPosition(candidate)) {
+        int scannedPositions = 0;
+        boolean scanBudgetReached = false;
+
+        // Expand by horizontal Chebyshev rings so nearby positions are considered
+        // first. Within each ring, inspect the current level before alternating
+        // above/below levels. This avoids allocating and sorting the full search
+        // volume and bounds expensive world queries on large source ranges.
+        search:
+        for (int radius = 0; radius <= this.searchHorizontalRange; radius++) {
+            for (int verticalIndex = 0; verticalIndex <= this.searchVerticalHeight * 2; verticalIndex++) {
+                int dy = verticalIndex == 0 ? 0
+                    : ((verticalIndex + 1) / 2) * (verticalIndex % 2 == 1 ? -1 : 1);
+                for (int dx = -radius; dx <= radius; dx++) {
+                    for (int dz = -radius; dz <= radius; dz++) {
+                        if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                        if (scannedPositions >= MAX_SCANNED_POSITIONS) {
+                            scanBudgetReached = true;
+                            break search;
+                        }
+                        scannedPositions++;
+                        BlockPos candidate = origin.offset(dx, dy, dz);
+                        if (candidate.equals(origin) || !isSafeOutdoorPosition(candidate)) continue;
                         candidates.add(candidate.immutable());
+                        if (candidates.size() >= MAX_PATH_CANDIDATES) break search;
                     }
                 }
             }
         }
-        candidates.sort(Comparator.comparingDouble(position -> this.mob.distanceToSqr(
-            position.getX() + 0.5D, position.getY(), position.getZ() + 0.5D)));
-        int attempts = 0;
-        for (BlockPos candidate : candidates) {
-            if (attempts++ >= this.searchCount) break;
+
+        for (int index = 0; index < candidates.size() && index < this.searchCount; index++) {
+            BlockPos candidate = candidates.get(index);
             Path path = this.mob.getNavigation().createPath(candidate, 0);
             if (path == null || !path.canReach()) continue;
             this.destination = candidate;
@@ -139,7 +156,9 @@ final class BedrockMoveOutdoorsGoal extends Goal {
         this.destination = null;
         this.destinationPath = null;
         this.lastFailureReason = candidates.isEmpty()
-            ? "no-loaded-safe-outdoor-position" : "no-reachable-outdoor-position";
+            ? (scanBudgetReached ? "scan-budget-exhausted-no-safe-outdoor-position"
+                : "no-loaded-safe-outdoor-position")
+            : "no-reachable-outdoor-position";
         return false;
     }
 
