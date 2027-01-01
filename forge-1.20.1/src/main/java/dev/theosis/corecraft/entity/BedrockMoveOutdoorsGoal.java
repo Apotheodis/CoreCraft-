@@ -35,7 +35,10 @@ final class BedrockMoveOutdoorsGoal extends Goal {
     private final Mob mob;
     private final Supplier<JsonObject> sourceOptions;
     private BlockPos destination;
+    private BlockPos lastSelectedDestination;
     private Path destinationPath;
+    private int unsafePathEndpoints;
+    private String firstRejectedPathEnd = "none";
     private int cooldownTicks;
     private int timeoutCooldownTicks = 160;
     private int searchHorizontalRange = DEFAULT_SEARCH_HORIZONTAL_RANGE;
@@ -148,7 +151,19 @@ final class BedrockMoveOutdoorsGoal extends Goal {
             BlockPos candidate = candidates.get(index);
             Path path = this.mob.getNavigation().createPath(candidate, 0);
             if (path == null || !path.canReach()) continue;
-            this.destination = candidate;
+            net.minecraft.world.level.pathfinder.Node endNode = path.getEndNode();
+            BlockPos pathEnd = endNode == null ? null
+                : new BlockPos(endNode.x, endNode.y, endNode.z);
+            if (pathEnd == null || !isSafeOutdoorPosition(pathEnd)
+                || pathEnd.distManhattan(candidate) > 2) {
+                this.unsafePathEndpoints++;
+                if ("none".equals(this.firstRejectedPathEnd)) {
+                    this.firstRejectedPathEnd = String.valueOf(pathEnd);
+                }
+                continue;
+            }
+            this.destination = pathEnd.immutable();
+            this.lastSelectedDestination = this.destination;
             this.destinationPath = path;
             this.lastFailureReason = "reachable-outdoor-position";
             return true;
@@ -251,8 +266,15 @@ final class BedrockMoveOutdoorsGoal extends Goal {
         this.travelTicks = 0;
     }
 
+    BlockPos getLastSelectedDestination() {
+        return this.lastSelectedDestination;
+    }
+
     String getDebugState() {
         return "destination=" + this.destination
+            + ", selectedDestination=" + this.lastSelectedDestination
+            + ", unsafePathEndpoints=" + this.unsafePathEndpoints
+            + ", firstRejectedPathEnd=" + this.firstRejectedPathEnd
             + ", cooldownTicks=" + this.cooldownTicks
             + ", travelTicks=" + this.travelTicks
             + ", completed=" + this.completed
