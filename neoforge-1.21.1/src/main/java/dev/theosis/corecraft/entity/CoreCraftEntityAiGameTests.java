@@ -179,6 +179,50 @@ public final class CoreCraftEntityAiGameTests {
     }
 
     @PrefixGameTestTemplate(false)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 220)
+    public static void moveIndoorsFindsAndReachesNearbyCoveredPosition(GameTestHelper helper) {
+        // Build a simple roofed room with a one-block-wide, two-block-high entrance.
+        for (int x = 32; x <= 36; x++) {
+            for (int z = 26; z <= 31; z++) {
+                helper.setBlock(new net.minecraft.core.BlockPos(x, 1, z),
+                    net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                helper.setBlock(new net.minecraft.core.BlockPos(x, 4, z),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+        }
+        for (int y = 1; y <= 3; y++) {
+            for (int z = 26; z <= 31; z++) {
+                if (z != 28) {
+                    helper.setBlock(new net.minecraft.core.BlockPos(32, y, z),
+                        net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                }
+                helper.setBlock(new net.minecraft.core.BlockPos(36, y, z),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+            for (int x = 32; x <= 36; x++) {
+                helper.setBlock(new net.minecraft.core.BlockPos(x, y, 26),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                helper.setBlock(new net.minecraft.core.BlockPos(x, y, 31),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+        }
+        ResourceLocation npcId = ResourceLocation.tryParse("corecraft:adventure_1_1_quest_npc");
+        CoreCraftEntity npc = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(29.5D, 1.0D, 28.5D));
+        helper.assertTrue(npc.level().canSeeSky(npc.blockPosition()),
+            "the NPC starts outdoors");
+        helper.assertTrue(npc.hasBedrockGoal(CoreCraftEntity.BedrockMoveIndoorsGoal.class),
+            "the source move_indoors component registers its goal");
+        helper.runAfterDelay(160, () -> {
+            helper.assertTrue(!npc.level().canSeeSky(npc.blockPosition()),
+                "the NPC reaches a covered position using a reachable path; goal="
+                    + npc.getBedrockMoveIndoorsDebugState()
+                    + ", position=" + npc.position());
+            helper.succeed();
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
     public static void sourcePickupItemsRejectsItemsOutsideShareablesAndPersistsInventory(GameTestHelper helper) {
         ResourceLocation entityId = ResourceLocation.tryParse("corecraft:quest_master_adventure");
