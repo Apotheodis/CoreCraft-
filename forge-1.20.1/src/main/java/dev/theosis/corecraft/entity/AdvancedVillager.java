@@ -246,6 +246,15 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject,
         return behavior != null && behavior.isJsonObject() ? behavior.getAsJsonObject() : null;
     }
 
+    final String getBedrockMoveOutdoorsDebugState() {
+        for (var wrapped : this.goalSelector.getAvailableGoals()) {
+            if (wrapped.getGoal() instanceof BedrockMoveOutdoorsGoal moveOutdoors) {
+                return moveOutdoors.getDebugState();
+            }
+        }
+        return "move-outdoors-goal-not-registered";
+    }
+
     @Override
     protected void registerGoals() {
         super.registerGoals();
