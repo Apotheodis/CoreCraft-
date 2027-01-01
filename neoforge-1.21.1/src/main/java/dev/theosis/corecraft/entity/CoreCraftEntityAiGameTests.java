@@ -262,15 +262,21 @@ public final class CoreCraftEntityAiGameTests {
         helper.runAfterDelay(180, () -> {
             helper.assertTrue(villager.level().canSeeSky(villager.blockPosition()),
                 "advanced villager exits to a reachable outdoor position; position="
-                    + villager.position() + ", navigationDone=" + villager.getNavigation().isDone());
+                    + villager.position() + ", navigationDone=" + villager.getNavigation().isDone() + ", goal=" + villager.getBedrockMoveOutdoorsDebugState());
             helper.assertTrue(soldier.level().canSeeSky(soldier.blockPosition()),
                 "advanced soldier exits to a reachable outdoor position; position="
-                    + soldier.position() + ", navigationDone=" + soldier.getNavigation().isDone());
+                    + soldier.position() + ", navigationDone=" + soldier.getNavigation().isDone() + ", goal=" + soldier.getBedrockMoveOutdoorsDebugState());
             helper.succeed();
         });
     }
 
     private static void buildRoofedMoveOutdoorsRoom(GameTestHelper helper, int xStart) {
+        for (int x = xStart - 4; x <= xStart + 8; x++) {
+            for (int z = 24; z <= 33; z++) {
+                helper.setBlock(new net.minecraft.core.BlockPos(x, 0, z),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+        }
         for (int x = xStart; x <= xStart + 4; x++) {
             for (int z = 26; z <= 31; z++) {
                 helper.setBlock(new net.minecraft.core.BlockPos(x, 0, z),
