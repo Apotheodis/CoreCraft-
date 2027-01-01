@@ -254,6 +254,12 @@ public final class CoreCraftEntityAiGameTests {
                     npc.getNavigation().createPath(outdoorStart.offset(2, 0, 0), 0);
                 net.minecraft.world.level.pathfinder.Path shelterProbe =
                     npc.getNavigation().createPath(coveredStand.below(), 0);
+                net.minecraft.core.BlockPos selectedIndoorDestination =
+                    npc.getBedrockMoveIndoorsLastSelectedDestination();
+                helper.assertTrue(selectedIndoorDestination != null
+                        && !helper.getLevel().canSeeSky(selectedIndoorDestination),
+                    "the selected navigation path itself ends in a covered stand position; destination="
+                        + selectedIndoorDestination + ", goal=" + npc.getBedrockMoveIndoorsDebugState());
                 net.minecraft.core.BlockPos firstRejectedCandidate =
                     npc.getBedrockMoveIndoorsFirstRejectedCandidate();
                 net.minecraft.world.level.pathfinder.Path firstRejectedProbe = firstRejectedCandidate == null
