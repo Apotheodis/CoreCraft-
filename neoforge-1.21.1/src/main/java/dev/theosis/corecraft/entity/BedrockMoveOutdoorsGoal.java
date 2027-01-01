@@ -20,9 +20,13 @@ import net.minecraft.world.phys.AABB;
  * local implementation safeguards, not inferred Bedrock settings.
  */
 final class BedrockMoveOutdoorsGoal extends Goal {
-    private static final int SEARCH_HORIZONTAL_RADIUS = 8;
-    private static final int SEARCH_VERTICAL_RADIUS = 3;
-    private static final int MAX_PATH_CANDIDATES = 12;
+    private static final int DEFAULT_SEARCH_HORIZONTAL_RANGE = 15;
+    private static final int DEFAULT_SEARCH_VERTICAL_HEIGHT = 5;
+    private static final int DEFAULT_SEARCH_COUNT = 10;
+    private static final int MAX_PATH_CANDIDATES = 64;
+    private static final int MAX_SEARCH_HORIZONTAL_RANGE = 32;
+    private static final int MAX_SEARCH_VERTICAL_HEIGHT = 16;
+    private static final double DEFAULT_GOAL_RADIUS = 2.0D;
     private static final int MAX_TRAVEL_TICKS = 600;
 
     private final Mob mob;
@@ -31,6 +35,10 @@ final class BedrockMoveOutdoorsGoal extends Goal {
     private Path destinationPath;
     private int cooldownTicks;
     private int timeoutCooldownTicks = 160;
+    private int searchHorizontalRange = DEFAULT_SEARCH_HORIZONTAL_RANGE;
+    private int searchVerticalHeight = DEFAULT_SEARCH_VERTICAL_HEIGHT;
+    private int searchCount = DEFAULT_SEARCH_COUNT;
+    private double goalRadius = DEFAULT_GOAL_RADIUS;
     private int travelTicks;
     private double speedMultiplier = 0.8D;
     private boolean completed;
@@ -48,13 +56,28 @@ final class BedrockMoveOutdoorsGoal extends Goal {
         if (options == null) return false;
         double speed = readNumber(options, "speed_multiplier", 0.8D);
         double timeoutSeconds = readNumber(options, "timeout_cooldown", 8.0D);
+        double goalRadius = readNumber(options, "goal_radius", DEFAULT_GOAL_RADIUS);
+        double searchRange = readNumber(options, "search_range", DEFAULT_SEARCH_HORIZONTAL_RANGE);
+        double searchHeight = readNumber(options, "search_height", DEFAULT_SEARCH_VERTICAL_HEIGHT);
+        double searchCount = readNumber(options, "search_count", DEFAULT_SEARCH_COUNT);
         if (!Double.isFinite(speed) || speed <= 0.0D || speed > 16.0D
-            || !Double.isFinite(timeoutSeconds) || timeoutSeconds < 0.0D || timeoutSeconds > 120.0D) {
+            || !Double.isFinite(timeoutSeconds) || timeoutSeconds < 0.0D || timeoutSeconds > 120.0D
+            || !Double.isFinite(goalRadius) || goalRadius <= 0.0D || goalRadius > 8.0D
+            || !Double.isFinite(searchRange) || searchRange != Math.rint(searchRange)
+                || searchRange < 1.0D || searchRange > MAX_SEARCH_HORIZONTAL_RANGE
+            || !Double.isFinite(searchHeight) || searchHeight != Math.rint(searchHeight)
+                || searchHeight < 0.0D || searchHeight > MAX_SEARCH_VERTICAL_HEIGHT
+            || !Double.isFinite(searchCount) || searchCount != Math.rint(searchCount)
+                || searchCount < 1.0D || searchCount > MAX_PATH_CANDIDATES) {
             this.lastFailureReason = "invalid-source-options";
             return false;
         }
         this.speedMultiplier = speed;
         this.timeoutCooldownTicks = (int) Math.ceil(timeoutSeconds * 20.0D);
+        this.goalRadius = goalRadius;
+        this.searchHorizontalRange = (int) searchRange;
+        this.searchVerticalHeight = (int) searchHeight;
+        this.searchCount = (int) searchCount;
         return true;
     }
 
@@ -89,9 +112,9 @@ final class BedrockMoveOutdoorsGoal extends Goal {
     private boolean findOutdoorDestination() {
         BlockPos origin = this.mob.blockPosition();
         List<BlockPos> candidates = new ArrayList<>();
-        for (int dy = -SEARCH_VERTICAL_RADIUS; dy <= SEARCH_VERTICAL_RADIUS; dy++) {
-            for (int dx = -SEARCH_HORIZONTAL_RADIUS; dx <= SEARCH_HORIZONTAL_RADIUS; dx++) {
-                for (int dz = -SEARCH_HORIZONTAL_RADIUS; dz <= SEARCH_HORIZONTAL_RADIUS; dz++) {
+        for (int dy = -this.searchVerticalHeight; dy <= this.searchVerticalHeight; dy++) {
+            for (int dx = -this.searchHorizontalRange; dx <= this.searchHorizontalRange; dx++) {
+                for (int dz = -this.searchHorizontalRange; dz <= this.searchHorizontalRange; dz++) {
                     BlockPos candidate = origin.offset(dx, dy, dz);
                     if (!candidate.equals(origin) && isSafeOutdoorPosition(candidate)) {
                         candidates.add(candidate.immutable());
@@ -103,7 +126,7 @@ final class BedrockMoveOutdoorsGoal extends Goal {
             position.getX() + 0.5D, position.getY(), position.getZ() + 0.5D)));
         int attempts = 0;
         for (BlockPos candidate : candidates) {
-            if (attempts++ >= MAX_PATH_CANDIDATES) break;
+            if (attempts++ >= this.searchCount) break;
             Path path = this.mob.getNavigation().createPath(candidate, 0);
             if (path == null || !path.canReach()) continue;
             this.destination = candidate;
@@ -123,7 +146,7 @@ final class BedrockMoveOutdoorsGoal extends Goal {
         BlockPos current = this.mob.blockPosition();
         return this.mob.distanceToSqr(
             this.destination.getX() + 0.5D, this.destination.getY(), this.destination.getZ() + 0.5D
-        ) <= 2.25D && this.mob.level().canSeeSky(current);
+        ) <= this.goalRadius * this.goalRadius && this.mob.level().canSeeSky(current);
     }
 
     @Override
@@ -196,9 +219,11 @@ final class BedrockMoveOutdoorsGoal extends Goal {
     @Override
     public void stop() {
         this.mob.getNavigation().stop();
-        if (!this.completed && !this.failed) {
+        if (!this.completed && !this.failed && this.sourceOptions.get() != null) {
             this.cooldownTicks = this.timeoutCooldownTicks;
             this.lastFailureReason = "goal-interrupted";
+        } else if (!this.completed && !this.failed) {
+            this.lastFailureReason = "source-behavior-removed";
         }
         this.destination = null;
         this.destinationPath = null;
