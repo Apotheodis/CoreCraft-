@@ -259,6 +259,25 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject,
         }
         return behavior != null && behavior.isJsonObject() ? behavior.getAsJsonObject() : null;
     }
+
+
+    private int getBedrockMoveIndoorsPriority() {
+        JsonObject options = getActiveBedrockMoveIndoorsOptions();
+        if (options == null || !options.has("priority")) return 2;
+        JsonElement priority = options.get("priority");
+        if (priority == null || !priority.isJsonPrimitive()
+            || !priority.getAsJsonPrimitive().isNumber()) return 2;
+        try {
+            int value = priority.getAsInt();
+            return value >= 0 && value <= 100 ? value : 2;
+        } catch (RuntimeException ignored) {
+            return 2;
+        }
+    }
+
+    final boolean hasActiveBedrockMoveIndoorsBehavior() {
+        return getActiveBedrockMoveIndoorsOptions() != null;
+    }
     final String getBedrockMoveOutdoorsDebugState() {
         for (var wrapped : this.goalSelector.getAvailableGoals()) {
             if (wrapped.getGoal() instanceof BedrockMoveOutdoorsGoal moveOutdoors) {
@@ -301,7 +320,7 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject,
 
         this.goalSelector.addGoal(2,
             new BedrockMoveOutdoorsGoal(this, this::getActiveBedrockMoveOutdoorsOptions));
-        this.goalSelector.addGoal(2,
+        this.goalSelector.addGoal(getBedrockMoveIndoorsPriority(),
             new BedrockDedicatedMoveIndoorsGoal(this, this::getActiveBedrockMoveIndoorsOptions));
 
         String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
