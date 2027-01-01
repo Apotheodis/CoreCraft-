@@ -51,7 +51,7 @@ import net.minecraft.world.SimpleContainer;
  * Bedrock component-group membership and entity properties are persisted as
  * source state. Health, movement and attack payloads are adapted to vanilla attributes.
  */
-public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubject, BedrockFamilySubject, OwnableEntity, InventoryCarrier {
+public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubject, BedrockFamilySubject, BedrockEntityEventSubject, OwnableEntity, InventoryCarrier {
     private static final String BEDROCK_GROUPS_TAG = "CoreCraftBedrockGroups";
     private static final String BEDROCK_PROPERTIES_TAG = "CoreCraftBedrockProperties";
     private static final String BEDROCK_OWNER_TAG = "CoreCraftBedrockOwner";
@@ -137,8 +137,14 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         }
     }
 
-    final String getBedrockEntityId() {
+    @Override
+    public final String getBedrockEntityId() {
         return BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
+    }
+
+    @Override
+    public final Entity getBedrockEntity() {
+        return this;
     }
 
     /**
