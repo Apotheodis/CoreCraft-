@@ -2,11 +2,16 @@ package dev.theosis.corecraft.entity;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import java.util.List;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.FireworkExplosion;
+import net.minecraft.world.item.component.Fireworks;
 import net.minecraft.util.RandomSource;
 
 /**
@@ -113,8 +118,19 @@ final class BedrockCelebrationRuntime {
         double y = entity.getY() + Math.max(0.5D, entity.getBbHeight() * 0.5D);
         double z = entity.getZ() + (random.nextDouble() - 0.5D) * 2.0D;
         FireworkRocketEntity firework = new FireworkRocketEntity(
-            entity.level(), x, y, z, new ItemStack(Items.FIREWORK_ROCKET));
+            entity.level(), x, y, z, createFireworkStack());
         entity.level().addFreshEntity(firework);
+    }
+
+    /** Creates a real multicolor burst using 1.21.1's firework data component. */
+    private static ItemStack createFireworkStack() {
+        ItemStack rocket = new ItemStack(Items.FIREWORK_ROCKET);
+        rocket.set(DataComponents.FIREWORKS, new Fireworks(2, List.of(
+            new FireworkExplosion(FireworkExplosion.Shape.LARGE_BALL,
+                IntArrayList.of(0xE63946, 0xF1C40F, 0x2EC4B6, 0x4895EF),
+                IntArrayList.of(0xFFFFFF), true, true)
+        )));
+        return rocket;
     }
 
     private static void finishCelebration(BedrockEntityEventSubject subject,
