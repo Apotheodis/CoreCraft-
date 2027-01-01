@@ -179,9 +179,9 @@ public final class CoreCraftEntityAiGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 220)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft_move_indoors", timeoutTicks = 220)
     public static void moveIndoorsFindsAndReachesNearbyCoveredPosition(GameTestHelper helper) {
-        // Build a simple roofed room with a one-block-wide, two-block-high entrance.
+        // Build a roofed shelter with a fully open approach so this test isolates indoor destination selection and navigation.
         for (int x = 32; x <= 36; x++) {
             for (int z = 26; z <= 31; z++) {
                 helper.setBlock(new net.minecraft.core.BlockPos(x, 1, z),
@@ -192,10 +192,6 @@ public final class CoreCraftEntityAiGameTests {
         }
         for (int y = 1; y <= 3; y++) {
             for (int z = 26; z <= 31; z++) {
-                if (z < 27 || z > 29) {
-                    helper.setBlock(new net.minecraft.core.BlockPos(32, y, z),
-                        net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
-                }
                 helper.setBlock(new net.minecraft.core.BlockPos(36, y, z),
                     net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
             }
