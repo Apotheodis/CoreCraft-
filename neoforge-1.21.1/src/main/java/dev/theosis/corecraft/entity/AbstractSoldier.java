@@ -292,6 +292,15 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
         return itemId != null && SoldierRules.isSlingshotId(itemId.toString());
     }
 
+    final String getBedrockMoveOutdoorsDebugState() {
+        for (var wrapped : this.goalSelector.getAvailableGoals()) {
+            if (wrapped.getGoal() instanceof BedrockMoveOutdoorsGoal moveOutdoors) {
+                return moveOutdoors.getDebugState();
+            }
+        }
+        return "move-outdoors-goal-not-registered";
+    }
+
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
