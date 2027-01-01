@@ -68,6 +68,14 @@ public final class CoreCraftEntityAiGameTests {
     @PrefixGameTestTemplate(false)
     @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
     public static void avoidMobTypeUsesSourceFilters(GameTestHelper helper) {
+        // The empty template has no terrain: provide a continuous navigation floor from
+        // the outdoor spawn through the room so pathfinding is testing the goal, not void terrain.
+        for (int x = 24; x <= 40; x++) {
+            for (int z = 24; z <= 33; z++) {
+                helper.setBlock(new net.minecraft.core.BlockPos(x, 0, z),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+        }
         ResourceLocation npcId = ResourceLocation.tryParse("corecraft:adventure_1_1_quest_npc");
         CoreCraftEntity npc = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(28.5D, 1.0D, 28.5D));
@@ -93,6 +101,7 @@ public final class CoreCraftEntityAiGameTests {
             helper.assertTrue(npc.distanceTo(zombie) > initialDistance + 0.05D,
                 "the source avoid_mob_type goal moves the NPC away from the zombie (initial=" + initialDistance + ", final=" + npc.distanceTo(zombie) + ", position=" + npc.position() + ")");
             helper.succeed();
+            });
         });
     }
 
@@ -221,14 +230,16 @@ public final class CoreCraftEntityAiGameTests {
                 outdoorStart.getX(), y, outdoorStart.getZ()),
                 net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
         }
-        helper.assertTrue(npc.level().canSeeSky(npc.blockPosition()),
-            "the NPC starts outdoors before its source goal is allowed to tick; position="
-                + npc.position() + ", startBlock=" + helper.getLevel().getBlockState(outdoorStart)
-                + ", above=" + helper.getLevel().getBlockState(outdoorStart.above()));
-        npc.setNoAi(false);
-        helper.assertTrue(npc.hasBedrockGoal(CoreCraftEntity.BedrockMoveIndoorsGoal.class),
-            "the source move_indoors component registers its goal");
-        helper.runAfterDelay(160, () -> {
+        // Let the server's skylight/height data settle after the absolute column edit.
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(npc.level().canSeeSky(npc.blockPosition()),
+                "the NPC starts outdoors before its source goal is allowed to tick; position="
+                    + npc.position() + ", startBlock=" + helper.getLevel().getBlockState(outdoorStart)
+                    + ", above=" + helper.getLevel().getBlockState(outdoorStart.above()));
+            npc.setNoAi(false);
+            helper.assertTrue(npc.hasBedrockGoal(CoreCraftEntity.BedrockMoveIndoorsGoal.class),
+                "the source move_indoors component registers its goal");
+            helper.runAfterDelay(160, () -> {
             helper.assertTrue(!npc.level().canSeeSky(npc.blockPosition()),
                 "the NPC reaches a covered position using a reachable path; goal="
                     + npc.getBedrockMoveIndoorsDebugState()
