@@ -48,6 +48,34 @@ class GenericBedrockAiTests(unittest.TestCase):
             self.assertIn("the NPC starts outdoors", source)
             self.assertIn("the NPC reaches a covered position using a reachable path", source)
 
+    def test_bedrock_event_runtime_accepts_persisted_advanced_villager_subjects(self):
+        interface_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventSubject.java")
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        villager_path = Path("src/main/java/dev/theosis/corecraft/entity/AdvancedVillager.java")
+        core_path = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
+        interfaces = [(ROOT / loader / interface_path).read_text(encoding="utf-8") for loader in LOADERS]
+        runtimes = [(ROOT / loader / runtime_path).read_text(encoding="utf-8") for loader in LOADERS]
+        villagers = [(ROOT / loader / villager_path).read_text(encoding="utf-8") for loader in LOADERS]
+        cores = [(ROOT / loader / core_path).read_text(encoding="utf-8") for loader in LOADERS]
+        self.assertEqual(interfaces[0], interfaces[1])
+        self.assertEqual(runtimes[0], runtimes[1])
+        self.assertEqual(villagers[0], villagers[1])
+        self.assertEqual(cores[0], cores[1])
+        self.assertIn("interface BedrockEntityEventSubject", interfaces[0])
+        self.assertIn("execute(BedrockEntityEventSubject entity", runtimes[0])
+        self.assertIn("applyGroups(BedrockEntityEventSubject entity", runtimes[0])
+        self.assertIn("implements BedrockVariantSubject, BedrockFamilySubject, BedrockEntityEventSubject", villagers[0])
+        self.assertIn("CoreCraftBedrockProperties", villagers[0])
+        self.assertIn("BedrockEntityEventSubject", cores[0])
+
+    def test_advanced_villager_event_gametest_covers_group_properties_and_nbt(self):
+        relative = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntityAiGameTests.java")
+        for loader in LOADERS:
+            source = (ROOT / loader / relative).read_text(encoding="utf-8")
+            self.assertIn("advancedVillagerExecutesAndPersistsBedrockGroupAndPropertyEvents", source)
+            self.assertIn("minecraft:celebrate", source)
+            self.assertIn("source event properties survive entity save/load", source)
+
     def test_target_filters_support_vanilla_family_aliases(self):
         relative = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
         sources = [(ROOT / loader / relative).read_text(encoding="utf-8") for loader in LOADERS]
