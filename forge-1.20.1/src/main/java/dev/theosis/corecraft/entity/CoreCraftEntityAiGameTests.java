@@ -789,14 +789,15 @@ public final class CoreCraftEntityAiGameTests {
                 "source walk navigation starts with door interaction enabled");
 
             helper.runAfterDelay(6, () -> {
-            helper.assertTrue(!navigation.canOpenDoors() && !navigation.canPassDoors(),
-                "restrict_open_door disables opening and passing while the NPC is indoors at night");
+                helper.assertTrue(!navigation.canOpenDoors() && !navigation.canPassDoors(),
+                    "restrict_open_door disables opening and passing while the NPC is indoors at night");
 
-            helper.getLevel().setDayTime(1000L);
-            helper.runAfterDelay(5, () -> {
-                helper.assertTrue(navigation.canOpenDoors() && navigation.canPassDoors(),
-                    "restrict_open_door restores the original navigation flags at daytime");
-                helper.succeed();
+                helper.getLevel().setDayTime(1000L);
+                helper.runAfterDelay(5, () -> {
+                    helper.assertTrue(navigation.canOpenDoors() && navigation.canPassDoors(),
+                        "restrict_open_door restores the original navigation flags at daytime");
+                    helper.succeed();
+                });
             });
         });
     }
