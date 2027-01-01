@@ -18,6 +18,11 @@ final class BedrockCelebrationRuntime {
     static final String REMAINING_TICKS_TAG = "CoreCraftCelebrateRemainingTicks";
     static final String FIREWORK_COOLDOWN_TAG = "CoreCraftCelebrateFireworkCooldown";
     static final String COMPLETED_TAG = "CoreCraftCelebrateCompleted";
+    static final String TICK_COUNT_TAG = "CoreCraftCelebrateTickCount";
+    static final String FIREWORK_ATTEMPTS_TAG = "CoreCraftCelebrateFireworkAttempts";
+    static final String FIREWORK_ADDED_TAG = "CoreCraftCelebrateFireworkAdded";
+    static final String LAST_STATUS_TAG = "CoreCraftCelebrateLastStatus";
+    static final String LAST_FIREWORK_POSITION_TAG = "CoreCraftCelebrateLastFireworkPosition";
 
     private static final String CELEBRATE_GROUP = "minecraft:celebrate";
     private static final String BEHAVIOR = "minecraft:behavior.celebrate_survive";
@@ -33,20 +38,35 @@ final class BedrockCelebrationRuntime {
 
         CompoundTag state = subject.getBedrockRuntimeData();
         if (!subject.hasBedrockComponentGroup(CELEBRATE_GROUP)) {
+            state.putString(LAST_STATUS_TAG, "inactive-component-group");
             clearState(state);
             return;
         }
+        state.putInt(TICK_COUNT_TAG, state.getInt(TICK_COUNT_TAG) + 1);
 
         JsonElement group = BedrockEntityEventRegistry.getComponentGroup(
             subject.getBedrockEntityId(), CELEBRATE_GROUP);
-        if (group == null || !group.isJsonObject()) return;
+        if (group == null || !group.isJsonObject()) {
+            state.putString(LAST_STATUS_TAG, "missing-component-group-plan");
+            return;
+        }
         JsonElement behaviorValue = group.getAsJsonObject().get(BEHAVIOR);
-        if (behaviorValue == null || !behaviorValue.isJsonObject()) return;
+        if (behaviorValue == null || !behaviorValue.isJsonObject()) {
+            state.putString(LAST_STATUS_TAG, "missing-celebrate-survive-behavior");
+            return;
+        }
 
         JsonObject behavior = behaviorValue.getAsJsonObject();
         Integer durationTicks = readDurationTicks(behavior.get("duration"));
         Interval interval = readFireworkInterval(behavior.get("fireworks_interval"));
-        if (durationTicks == null || interval == null) return;
+        if (durationTicks == null || interval == null) {
+            state.putString(LAST_STATUS_TAG, "invalid-source-duration-or-fireworks-interval");
+            return;
+        }
+        state.putString(LAST_STATUS_TAG, "active:remaining="
+            + state.getInt(REMAINING_TICKS_TAG) + ",cooldown="
+            + state.getInt(FIREWORK_COOLDOWN_TAG) + ",range="
+            + interval.minTicks() + "-" + interval.maxTicks());
 
         if (state.getBoolean(COMPLETED_TAG)) return;
         if (!state.contains(REMAINING_TICKS_TAG)) {
@@ -62,7 +82,14 @@ final class BedrockCelebrationRuntime {
 
         int fireworkCooldown = state.getInt(FIREWORK_COOLDOWN_TAG);
         if (fireworkCooldown <= 0) {
-            launchFirework(entity);
+            state.putInt(FIREWORK_ATTEMPTS_TAG, state.getInt(FIREWORK_ATTEMPTS_TAG) + 1);
+            boolean added = launchFirework(entity);
+            if (added) {
+                state.putInt(FIREWORK_ADDED_TAG, state.getInt(FIREWORK_ADDED_TAG) + 1);
+                state.putString(LAST_STATUS_TAG, "firework-added");
+            } else {
+                state.putString(LAST_STATUS_TAG, "firework-add-rejected");
+            }
             fireworkCooldown = sampleIntervalTicks(RandomSource.create(), interval);
         } else {
             fireworkCooldown--;
@@ -108,14 +135,21 @@ final class BedrockCelebrationRuntime {
         return interval.minTicks() + (range <= 0 ? 0 : random.nextInt(range + 1));
     }
 
-    private static void launchFirework(Entity entity) {
+    private static boolean launchFirework(Entity entity) {
         RandomSource random = RandomSource.create();
         double x = entity.getX() + (random.nextDouble() - 0.5D) * 2.0D;
         double y = entity.getY() + Math.max(0.5D, entity.getBbHeight() * 0.5D);
         double z = entity.getZ() + (random.nextDouble() - 0.5D) * 2.0D;
         FireworkRocketEntity firework = new FireworkRocketEntity(
             entity.level(), x, y, z, createFireworkStack());
-        entity.level().addFreshEntity(firework);
+        boolean added = entity.level().addFreshEntity(firework);
+        // Persist position/result so a failed runtime GameTest explains whether the
+        // source behavior ran and whether the current server accepted the projectile.
+        if (entity instanceof BedrockEntityEventSubject subject) {
+            subject.getBedrockRuntimeData().putString(
+                LAST_FIREWORK_POSITION_TAG, x + "," + y + "," + z);
+        }
+        return added;
     }
 
     /** Creates a real multicolor burst on the 1.20.1 item-NBT format. */
