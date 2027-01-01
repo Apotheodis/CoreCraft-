@@ -690,7 +690,7 @@ public final class CoreCraftEntityAiGameTests {
             net.minecraft.nbt.CompoundTag savedHome = new net.minecraft.nbt.CompoundTag();
             cassowary.addAdditionalSaveData(savedHome);
             helper.assertTrue(savedHome.contains("CoreCraftBedrockHomePosition", net.minecraft.nbt.Tag.TAG_LONG),
-                "go_home must persist its captured home anchor");
+                "go_home must persist its captured home anchor (tickCount=" + cassowary.tickCount\n                    + ", clientSide=" + cassowary.level().isClientSide\n                    + ", hasHome=" + cassowary.hasBedrockComponent("minecraft:home")\n                    + ", position=" + cassowary.blockPosition() + ")");
             helper.assertTrue(savedHome.getLong("CoreCraftBedrockHomePosition") == expectedHome.asLong(),
                 "go_home must persist the original home block position");
             Vec3 away = helper.absoluteVec(new Vec3(40.5D, 1.0D, 28.5D));
