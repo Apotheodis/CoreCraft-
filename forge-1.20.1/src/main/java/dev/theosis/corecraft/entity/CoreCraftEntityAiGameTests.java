@@ -94,6 +94,7 @@ public final class CoreCraftEntityAiGameTests {
             helper.assertTrue(npc.distanceTo(zombie) > initialDistance + 0.05D,
                 "the source avoid_mob_type goal moves the NPC away from the zombie (initial=" + initialDistance + ", final=" + npc.distanceTo(zombie) + ", position=" + npc.position() + ")");
             helper.succeed();
+            });
         });
     }
 
@@ -246,9 +247,14 @@ public final class CoreCraftEntityAiGameTests {
         AdvancedVillager villager = (AdvancedVillager) villagerEntity;
         AbstractSoldier soldier = (AbstractSoldier) soldierEntity;
 
-        helper.assertTrue(!villager.level().canSeeSky(villager.blockPosition())
-                && !soldier.level().canSeeSky(soldier.blockPosition()),
-            "both entities start inside roofed rooms");
+        villager.setNoAi(true);
+        soldier.setNoAi(true);
+        helper.runAfterDelay(20, () -> {
+            helper.assertTrue(!villager.level().canSeeSky(villager.blockPosition())
+                    && !soldier.level().canSeeSky(soldier.blockPosition()),
+                "both entities start inside roofed rooms after the test-world lighting settles");
+            villager.setNoAi(false);
+            soldier.setNoAi(false);
 
         var villagerEvent = villager.triggerBedrockEvent("minecraft:start_celebrating");
         var soldierEvent = soldier.triggerBedrockEvent("minecraft:start_celebrating");
@@ -286,6 +292,7 @@ public final class CoreCraftEntityAiGameTests {
                     && !soldier.hasBedrockComponentGroup("minecraft:celebrate"),
                 "stop_celebrating removes the live group and disables the outdoor behavior");
             helper.succeed();
+        });
         });
     }
 
@@ -358,12 +365,13 @@ public final class CoreCraftEntityAiGameTests {
         CoreCraftEntity npc = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(26.5D, 1.0D, 28.5D));
         npc.setNoAi(true);
-        helper.assertTrue(npc.level().canSeeSky(npc.blockPosition()),
-            "the NPC starts outdoors before its source goal is allowed to tick; position=" + npc.position());
-        npc.setNoAi(false);
-        helper.assertTrue(npc.hasBedrockGoal(CoreCraftEntity.BedrockMoveIndoorsGoal.class),
-            "the source move_indoors component registers its goal");
-        helper.runAfterDelay(160, () -> {
+        helper.runAfterDelay(20, () -> {
+            helper.assertTrue(npc.level().canSeeSky(npc.blockPosition()),
+                "the NPC starts outdoors after the test-world lighting settles; position=" + npc.position());
+            npc.setNoAi(false);
+            helper.assertTrue(npc.hasBedrockGoal(CoreCraftEntity.BedrockMoveIndoorsGoal.class),
+                "the source move_indoors component registers its goal");
+            helper.runAfterDelay(160, () -> {
             helper.assertTrue(!npc.level().canSeeSky(npc.blockPosition()),
                 "the NPC reaches a covered position using a reachable path; goal="
                     + npc.getBedrockMoveIndoorsDebugState()
