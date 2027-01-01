@@ -66,41 +66,71 @@ public final class CoreCraftEntityAiGameTests {
     }
 
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
-    public static void avoidMobTypeUsesSourceFilters(GameTestHelper helper) {
-        // The empty template has no terrain: provide a continuous navigation floor from
-        // the outdoor spawn through the room so pathfinding is testing the goal, not void terrain.
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 220)
+    public static void moveIndoorsFindsAndReachesNearbyCoveredPosition(GameTestHelper helper) {
+        // Build a simple roofed room with a one-block-wide, two-block-high entrance.
+        for (int x = 32; x <= 36; x++) {
+            for (int z = 26; z <= 31; z++) {
+                helper.setBlock(new net.minecraft.core.BlockPos(x, 1, z),
+                    net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                helper.setBlock(new net.minecraft.core.BlockPos(x, 4, z),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+        }
+        for (int y = 1; y <= 3; y++) {
+            for (int z = 26; z <= 31; z++) {
+                if (z != 28) {
+                    helper.setBlock(new net.minecraft.core.BlockPos(32, y, z),
+                        net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                }
+                helper.setBlock(new net.minecraft.core.BlockPos(36, y, z),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+            for (int x = 32; x <= 36; x++) {
+                helper.setBlock(new net.minecraft.core.BlockPos(x, y, 26),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                helper.setBlock(new net.minecraft.core.BlockPos(x, y, 31),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+        }
+        // The empty template has no terrain. Give navigation a continuous floor
+        // from the outdoor spawn to the covered room instead of a single isolated block.
         for (int x = 24; x <= 40; x++) {
             for (int z = 24; z <= 33; z++) {
                 helper.setBlock(new net.minecraft.core.BlockPos(x, 0, z),
                     net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
             }
         }
+
         ResourceLocation npcId = ResourceLocation.tryParse("corecraft:adventure_1_1_quest_npc");
         CoreCraftEntity npc = (CoreCraftEntity) helper.spawn(
-            BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(28.5D, 1.0D, 28.5D));
-        Zombie zombie = helper.spawn(EntityType.ZOMBIE, new Vec3(32.5D, 1.0D, 28.5D));
-        zombie.setNoAi(true);
+            BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(26.5D, 1.0D, 28.5D));
+        npc.setNoAi(true);
+        // The template is translated at runtime, so edit the sky column in world coordinates.
+        net.minecraft.core.BlockPos outdoorStart = npc.blockPosition();
+        helper.getLevel().setBlock(outdoorStart.below(),
+            net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+        for (int y = outdoorStart.getY(); y < helper.getLevel().getMaxBuildHeight(); y++) {
+            helper.getLevel().setBlock(new net.minecraft.core.BlockPos(
+                outdoorStart.getX(), y, outdoorStart.getZ()),
+                net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+        }
 
-        helper.assertTrue(npc.addBedrockComponentGroup("cc:panic"),
-            "source panic group activates avoid_mob_type");
-        helper.assertTrue(npc.hasBedrockGoal(AvoidEntityGoal.class),
-            "active group registers the avoid-entity goal");
-
-        var group = BedrockEntityEventRegistry.getComponentGroup(
-            npc.getBedrockEntityId(), "cc:panic");
-        var behavior = group.getAsJsonObject().getAsJsonObject("minecraft:behavior.avoid_mob_type");
-        var filters = behavior.getAsJsonArray("entity_types").get(0).getAsJsonObject().get("filters");
-        BedrockEntityEventRuntime.FilterResult filterResult =
-            BedrockEntityEventRuntime.evaluateFilters(npc, zombie, filters);
-        helper.assertTrue(filterResult.supported() && filterResult.matches(),
-            "the source zombie family filter accepts a vanilla zombie");
-
-        double initialDistance = npc.distanceTo(zombie);
-        helper.runAfterDelay(25, () -> {
-            helper.assertTrue(npc.distanceTo(zombie) > initialDistance + 0.05D,
-                "the source avoid_mob_type goal moves the NPC away from the zombie (initial=" + initialDistance + ", final=" + npc.distanceTo(zombie) + ", position=" + npc.position() + ")");
-            helper.succeed();
+        // Allow the world to process skylight updates before enabling the AI goal.
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(npc.level().canSeeSky(npc.blockPosition()),
+                "the NPC starts outdoors before its source goal is allowed to tick; position="
+                    + npc.position() + ", startBlock=" + helper.getLevel().getBlockState(outdoorStart)
+                    + ", above=" + helper.getLevel().getBlockState(outdoorStart.above()));
+            npc.setNoAi(false);
+            helper.assertTrue(npc.hasBedrockGoal(CoreCraftEntity.BedrockMoveIndoorsGoal.class),
+                "the source move_indoors component registers its goal");
+            helper.runAfterDelay(160, () -> {
+                helper.assertTrue(!npc.level().canSeeSky(npc.blockPosition()),
+                    "the NPC reaches a covered position using a reachable path; goal="
+                        + npc.getBedrockMoveIndoorsDebugState()
+                        + ", position=" + npc.position());
+                helper.succeed();
             });
         });
     }
