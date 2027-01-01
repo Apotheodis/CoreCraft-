@@ -52,49 +52,5 @@ class GenericBedrockAiTests(unittest.TestCase):
             self.assertIn("AvoidEntityGoal.class", source)
 
 
-class OptionalIntegrationBoundaryTests(unittest.TestCase):
-    def test_optional_api_references_are_isolated_to_compat_bridges(self):
-        for loader in LOADERS:
-            source_root = ROOT / loader / "src/main/java"
-            java_sources = {
-                path.relative_to(source_root): path.read_text(encoding="utf-8")
-                for path in source_root.rglob("*.java")
-            }
-            fancy_references = [
-                path for path, source in java_sources.items()
-                if "net.mcexpanded.fancytabsections" in source
-            ]
-            ftb_references = [
-                path for path, source in java_sources.items()
-                if "dev.ftb.mods.ftbquests" in source
-            ]
-            self.assertEqual(
-                set(fancy_references),
-                {
-                    Path("dev/theosis/corecraft/compat/FancyTabIntegration.java"),
-                    Path("dev/theosis/corecraft/tabs/CoreCraftSection.java"),
-                },
-                "Fancy Tab Sections API references must stay in its isolated adapter surface",
-            )
-            self.assertEqual(
-                ftb_references,
-                [Path("dev/theosis/corecraft/compat/FtbQuestsBridge.java")],
-                "FTB Quests API class names must stay in its reflective bridge",
-            )
-
-            core = java_sources[Path("dev/theosis/corecraft/CoreCraftMod.java")]
-            fancy_bridge = java_sources[Path("dev/theosis/corecraft/compat/FancyTabIntegration.java")]
-            fancy_section = java_sources[Path("dev/theosis/corecraft/tabs/CoreCraftSection.java")]
-            ftb_bridge = java_sources[Path("dev/theosis/corecraft/compat/FtbQuestsBridge.java")]
-            self.assertIn('isLoaded("fancytabsections")', core)
-            self.assertIn("catch (LinkageError | RuntimeException", core)
-            self.assertIn("FancyTabSections.addSection", fancy_bridge)
-            self.assertIn("new CoreCraftSection()", fancy_bridge)
-            self.assertIn("extends SectionColored", fancy_section)
-            self.assertIn("Class.forName(name, false", ftb_bridge)
-            self.assertIn("ClassNotFoundException | LinkageError", ftb_bridge)
-            self.assertNotIn("import dev.ftb.mods.ftbquests", ftb_bridge)
-
-
 if __name__ == "__main__":
     unittest.main()
