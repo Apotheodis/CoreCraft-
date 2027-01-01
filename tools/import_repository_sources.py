@@ -297,6 +297,41 @@ def behavior_payloads(body: Any) -> dict[str, Any]:
     }
 
 
+AI_GOAL_AUDIT_COMPONENTS = {
+    "minecraft:behavior.move_indoors",
+    "minecraft:behavior.move_outdoors",
+    "minecraft:behavior.move_towards_dwelling_restriction",
+    "minecraft:behavior.move_towards_home_restriction",
+    "minecraft:behavior.restrict_open_door",
+}
+
+
+def collect_ai_goal_definitions(
+    root_components: Any,
+    component_group_data: Any,
+) -> list[dict[str, Any]]:
+    """Capture exact source payloads for navigation goals under active development."""
+    definitions: list[dict[str, Any]] = []
+    scopes = [("root", root_components)]
+    if isinstance(component_group_data, dict):
+        scopes.extend(
+            (f"component_group:{group_name}", components)
+            for group_name, components in component_group_data.items()
+        )
+    for scope, components in scopes:
+        if not isinstance(components, dict):
+            continue
+        for component, options in components.items():
+            if component in AI_GOAL_AUDIT_COMPONENTS:
+                definitions.append({
+                    "component": component,
+                    "scope": scope,
+                    "options": options,
+                })
+    return definitions
+
+
+
 def build_entity_index(import_root: Path, coverage: dict[str, Any]) -> dict[str, Any]:
     generated = import_root / "generated" / "bedrock-import"
     catalog_file = import_root / "data" / "identifiers.json"
@@ -310,6 +345,8 @@ def build_entity_index(import_root: Path, coverage: dict[str, Any]) -> dict[str,
     root_component_frequency: Counter[str] = Counter()
     group_component_frequency: Counter[str] = Counter()
     event_action_frequency: Counter[str] = Counter()
+    ai_goal_frequency: Counter[str] = Counter()
+    ai_goal_entity_frequency: Counter[str] = Counter()
     entities_with_component_groups = 0
     entities_with_events = 0
     entities = []
@@ -338,6 +375,9 @@ def build_entity_index(import_root: Path, coverage: dict[str, Any]) -> dict[str,
         root_component_frequency.update(components.keys())
         group_component_frequency.update(group_component_keys)
         event_action_frequency.update(payloads["event_action_counts"])
+        ai_goal_definitions = collect_ai_goal_definitions(components, group_payloads)
+        ai_goal_frequency.update(item["component"] for item in ai_goal_definitions)
+        ai_goal_entity_frequency.update({item["component"] for item in ai_goal_definitions})
         entities_with_component_groups += bool(group_payloads)
         entities_with_events += bool(events)
         important = {}
@@ -389,6 +429,7 @@ def build_entity_index(import_root: Path, coverage: dict[str, Any]) -> dict[str,
             "event_names": sorted(events),
             "event_data": events,
             "event_action_counts": payloads["event_action_counts"],
+            "ai_goal_definitions": ai_goal_definitions,
             "spawn_rule_files": spawn_rules.get(entry.get("bedrock_identifier"), []),
             "client_entity_file": client_rel,
             "client_description": compact(client_summary, 4000),
@@ -410,6 +451,8 @@ def build_entity_index(import_root: Path, coverage: dict[str, Any]) -> dict[str,
         "root_component_frequency": dict(root_component_frequency.most_common()),
         "component_group_frequency": dict(group_component_frequency.most_common()),
         "event_action_frequency": dict(event_action_frequency.most_common()),
+        "ai_goal_definition_frequency": dict(ai_goal_frequency.most_common()),
+        "ai_goal_entity_frequency": dict(ai_goal_entity_frequency.most_common()),
         "entities_with_component_groups": entities_with_component_groups,
         "entities_with_events": entities_with_events,
         "animation_files": animation_files,
@@ -709,6 +752,16 @@ def main() -> int:
         summary["most_common_root_components"] = list(index["root_component_frequency"].items())[:25]
         summary["most_common_component_group_components"] = list(index["component_group_frequency"].items())[:25]
         summary["event_action_frequency"] = index["event_action_frequency"]
+        summary["ai_goal_definition_frequency"] = index["ai_goal_definition_frequency"]
+        summary["ai_goal_entity_frequency"] = index["ai_goal_entity_frequency"]
+        summary["ai_goal_source_definitions"] = [
+            {
+                "bedrock_identifier": entity["bedrock_identifier"],
+                **definition,
+            }
+            for entity in index["entities"]
+            for definition in entity.get("ai_goal_definitions", [])
+        ]
     print(json.dumps(summary, indent=2, sort_keys=True, ensure_ascii=False))
     return 0
 
