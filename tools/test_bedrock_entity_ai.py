@@ -76,6 +76,18 @@ class GenericBedrockAiTests(unittest.TestCase):
             self.assertIn("minecraft:celebrate", source)
             self.assertIn("source event properties survive entity save/load", source)
 
+    def test_event_component_groups_are_validated_against_each_entity_source(self):
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntityAiGameTests.java")
+        runtimes = [(ROOT / loader / runtime_path).read_text(encoding="utf-8") for loader in LOADERS]
+        self.assertEqual(runtimes[0], runtimes[1])
+        self.assertIn("BedrockEntityEventRegistry.getComponentGroup(", runtimes[0])
+        self.assertIn("sourceGroup == null || !sourceGroup.isJsonObject()", runtimes[0])
+        for loader in LOADERS:
+            source = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            self.assertIn("corecraft:not_a_source_group", source)
+            self.assertIn("events cannot persist misspelled or cross-entity component groups", source)
+
     def test_move_outdoors_source_adapter_is_shared_and_registered(self):
         goal_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockMoveOutdoorsGoal.java")
         core_path = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
