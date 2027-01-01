@@ -290,6 +290,16 @@ public final class CoreCraftEntityAiGameTests {
             helper.assertTrue(soldier.level().canSeeSky(soldier.blockPosition()),
                 "advanced soldier exits to a reachable outdoor position; position="
                     + soldier.position() + ", navigationDone=" + soldier.getNavigation().isDone() + ", goal=" + soldier.getBedrockMoveOutdoorsDebugState());
+            net.minecraft.core.BlockPos villagerPathEnd =
+                villager.getBedrockMoveOutdoorsLastSelectedDestination();
+            net.minecraft.core.BlockPos soldierPathEnd =
+                soldier.getBedrockMoveOutdoorsLastSelectedDestination();
+            helper.assertTrue(villagerPathEnd != null && villager.level().canSeeSky(villagerPathEnd),
+                "villager navigation path itself ends at a safe outdoor stand position; endpoint="
+                    + villagerPathEnd + ", goal=" + villager.getBedrockMoveOutdoorsDebugState());
+            helper.assertTrue(soldierPathEnd != null && soldier.level().canSeeSky(soldierPathEnd),
+                "soldier navigation path itself ends at a safe outdoor stand position; endpoint="
+                    + soldierPathEnd + ", goal=" + soldier.getBedrockMoveOutdoorsDebugState());
             var villagerStop = villager.triggerBedrockEvent("minecraft:stop_celebrating");
             var soldierStop = soldier.triggerBedrockEvent("minecraft:stop_celebrating");
             helper.assertTrue(villagerStop.appliedOperations() == 1 && villagerStop.unsupportedOperations() == 0
