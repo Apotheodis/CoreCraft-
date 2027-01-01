@@ -143,6 +143,7 @@ public final class CoreCraftEntityAiGameTests {
                 helper.succeed();
             });
         });
+        });
     }
 
     @PrefixGameTestTemplate(false)
@@ -773,18 +774,21 @@ public final class CoreCraftEntityAiGameTests {
             BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(29.5D, 1.0D, 28.5D));
         helper.getLevel().setDayTime(14000L);
 
-        helper.assertTrue(!helper.getLevel().canSeeSky(npc.blockPosition()),
-            "the NPC begins inside a roofed room at night");
-        helper.assertTrue(npc.hasBedrockGoal(CoreCraftEntity.BedrockRestrictOpenDoorGoal.class),
-            "the root restrict_open_door behavior registers for the quest NPC");
-        helper.assertTrue(npc.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation,
-            "the test NPC uses ground navigation");
-        net.minecraft.world.entity.ai.navigation.GroundPathNavigation navigation =
-            (net.minecraft.world.entity.ai.navigation.GroundPathNavigation) npc.getNavigation();
-        helper.assertTrue(navigation.canOpenDoors() && navigation.canPassDoors(),
-            "source walk navigation starts with door interaction enabled");
+        // GameTest lighting is updated after the structure is placed. Delay
+        // the indoor assertion so this test checks the actual skylight state.
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(!helper.getLevel().canSeeSky(npc.blockPosition()),
+                "the NPC begins inside a roofed room at night");
+            helper.assertTrue(npc.hasBedrockGoal(CoreCraftEntity.BedrockRestrictOpenDoorGoal.class),
+                "the root restrict_open_door behavior registers for the quest NPC");
+            helper.assertTrue(npc.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation,
+                "the test NPC uses ground navigation");
+            net.minecraft.world.entity.ai.navigation.GroundPathNavigation navigation =
+                (net.minecraft.world.entity.ai.navigation.GroundPathNavigation) npc.getNavigation();
+            helper.assertTrue(navigation.canOpenDoors() && navigation.canPassDoors(),
+                "source walk navigation starts with door interaction enabled");
 
-        helper.runAfterDelay(6, () -> {
+            helper.runAfterDelay(6, () -> {
             helper.assertTrue(!navigation.canOpenDoors() && !navigation.canPassDoors(),
                 "restrict_open_door disables opening and passing while the NPC is indoors at night");
 
