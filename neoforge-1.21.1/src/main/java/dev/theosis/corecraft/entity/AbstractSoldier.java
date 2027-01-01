@@ -231,6 +231,18 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
     }
 
 
+    private JsonObject getActiveBedrockMoveIndoorsOptions() {
+        JsonElement behavior = BedrockEntityEventRegistry.getRootComponent(
+            getBedrockEntityId(), "minecraft:behavior.move_indoors");
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(getBedrockEntityId(), groupId);
+            if (group == null || !group.isJsonObject()) continue;
+            JsonElement groupBehavior = group.getAsJsonObject().get("minecraft:behavior.move_indoors");
+            if (groupBehavior != null) behavior = groupBehavior;
+        }
+        return behavior != null && behavior.isJsonObject() ? behavior.getAsJsonObject() : null;
+    }
+
 
     /** Observable combat state used by runtime GameTests and debugging. */
     public final boolean isShieldBlocking() {
@@ -310,11 +322,31 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
         return null;
     }
 
+
+    final String getBedrockMoveIndoorsDebugState() {
+        for (var wrapped : this.goalSelector.getAvailableGoals()) {
+            if (wrapped.getGoal() instanceof BedrockDedicatedMoveIndoorsGoal moveIndoors) {
+                return moveIndoors.getDebugState();
+            }
+        }
+        return "move-indoors-goal-not-registered";
+    }
+
+    final BlockPos getBedrockMoveIndoorsLastSelectedDestination() {
+        for (var wrapped : this.goalSelector.getAvailableGoals()) {
+            if (wrapped.getGoal() instanceof BedrockDedicatedMoveIndoorsGoal moveIndoors) {
+                return moveIndoors.getLastSelectedDestination();
+            }
+        }
+        return null;
+    }
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(2,
             new BedrockMoveOutdoorsGoal(this, this::getActiveBedrockMoveOutdoorsOptions));
+        this.goalSelector.addGoal(2,
+            new BedrockDedicatedMoveIndoorsGoal(this, this::getActiveBedrockMoveIndoorsOptions));
         // Bedrock archer groups use a 30-block attack radius and a minimum range of 8 blocks.
         this.goalSelector.addGoal(1, new RangedAttackGoal(this, 1.0D, 30, 30.0F) {
             @Override
