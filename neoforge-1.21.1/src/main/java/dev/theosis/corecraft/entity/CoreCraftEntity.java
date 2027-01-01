@@ -2304,11 +2304,31 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 this.mob.distanceToSqr(position.getX() + 0.5D, position.getY(), position.getZ() + 0.5D)
             ));
             int pathAttempts = 0;
+            int nullPaths = 0;
+            int unreachablePaths = 0;
+            String firstRejectedCandidate = "none";
+            String firstRejectedPathEnd = "none";
             for (net.minecraft.core.BlockPos candidate : candidates) {
                 if (pathAttempts++ >= MAX_PATH_CANDIDATES) break;
                 net.minecraft.world.level.pathfinder.Path path =
                     this.mob.getNavigation().createPath(candidate, 0);
-                if (path == null || !path.canReach()) continue;
+                if (path == null) {
+                    nullPaths++;
+                    if ("none".equals(firstRejectedCandidate)) {
+                        firstRejectedCandidate = candidate.toString();
+                        firstRejectedPathEnd = "null-path";
+                    }
+                    continue;
+                }
+                if (!path.canReach()) {
+                    unreachablePaths++;
+                    if ("none".equals(firstRejectedCandidate)) {
+                        firstRejectedCandidate = candidate.toString();
+                        net.minecraft.world.level.pathfinder.Node end = path.getEndNode();
+                        firstRejectedPathEnd = end == null ? "no-end-node" : end.toString();
+                    }
+                    continue;
+                }
                 this.destination = candidate;
                 this.destinationPath = path;
                 this.lastFailureReason = "reachable-covered-position";
@@ -2317,7 +2337,12 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             this.destination = null;
             this.destinationPath = null;
             this.lastFailureReason = candidates.isEmpty()
-                ? "no-loaded-covered-stand-position" : "no-reachable-covered-position";
+                ? "no-loaded-covered-stand-position"
+                : "no-reachable-covered-position(candidates=" + candidates.size()
+                    + ",pathAttempts=" + Math.min(pathAttempts, MAX_PATH_CANDIDATES)
+                    + ",nullPaths=" + nullPaths + ",unreachablePaths=" + unreachablePaths
+                    + ",firstRejected=" + firstRejectedCandidate
+                    + ",firstPathEnd=" + firstRejectedPathEnd + ")";
             return false;
         }
 
