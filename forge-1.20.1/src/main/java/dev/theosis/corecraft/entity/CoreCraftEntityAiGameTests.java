@@ -798,4 +798,31 @@ public final class CoreCraftEntityAiGameTests {
     }
 
 
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft_restrict_open_door", timeoutTicks = 35)
+    public static void restrictOpenDoorDoesNotDisableOutdoorNightNavigation(GameTestHelper helper) {
+        ResourceLocation npcId = ResourceLocation.tryParse("corecraft:adventure_1_1_quest_npc");
+        CoreCraftEntity npc = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(28.5D, 1.0D, 28.5D));
+        helper.getLevel().setDayTime(14000L);
+
+        helper.assertTrue(helper.getLevel().canSeeSky(npc.blockPosition()),
+            "the negative test NPC begins outdoors");
+        helper.assertTrue(npc.getNavigation()
+                instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation,
+            "the outdoor NPC uses ground navigation");
+        net.minecraft.world.entity.ai.navigation.GroundPathNavigation navigation =
+            (net.minecraft.world.entity.ai.navigation.GroundPathNavigation) npc.getNavigation();
+        helper.assertTrue(navigation.canOpenDoors() && navigation.canPassDoors(),
+            "outdoor nighttime navigation begins with door access enabled");
+
+        helper.runAfterDelay(8, () -> {
+            helper.assertTrue(navigation.canOpenDoors() && navigation.canPassDoors(),
+                "restrict_open_door leaves outdoor nighttime door navigation unchanged");
+            helper.succeed();
+        });
+    }
+
+
 }
