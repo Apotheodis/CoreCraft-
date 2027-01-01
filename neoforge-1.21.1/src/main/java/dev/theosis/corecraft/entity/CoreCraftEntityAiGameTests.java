@@ -829,9 +829,16 @@ public final class CoreCraftEntityAiGameTests {
         villager.getBedrockRuntimeData().putInt(BedrockCelebrationRuntime.REMAINING_TICKS_TAG, 12);
         villager.getBedrockRuntimeData().putInt(BedrockCelebrationRuntime.FIREWORK_COOLDOWN_TAG, 1);
         helper.runAfterDelay(4, () -> {
-            var fireworks = helper.getLevel().getEntitiesOfClass(
-                net.minecraft.world.entity.projectile.FireworkRocketEntity.class,
-                villager.getBoundingBox().inflate(64.0D));
+            String fireworkUuid = villager.getBedrockRuntimeData().getString(
+                BedrockCelebrationRuntime.LAST_FIREWORK_UUID_TAG);
+            boolean fireworkAlive = false;
+            try {
+                fireworkAlive = fireworkUuid != null && !fireworkUuid.isBlank()
+                    && helper.getLevel().getEntity(java.util.UUID.fromString(fireworkUuid))
+                        instanceof net.minecraft.world.entity.projectile.FireworkRocketEntity;
+            } catch (IllegalArgumentException malformedUuid) {
+                fireworkAlive = false;
+            }
             String celebrationDebug = "ticks=" + villager.getBedrockRuntimeData().getInt(
                     BedrockCelebrationRuntime.TICK_COUNT_TAG)
                 + ", attempts=" + villager.getBedrockRuntimeData().getInt(
@@ -845,11 +852,12 @@ public final class CoreCraftEntityAiGameTests {
                 + ", status=" + villager.getBedrockRuntimeData().getString(
                     BedrockCelebrationRuntime.LAST_STATUS_TAG)
                 + ", lastFirework=" + villager.getBedrockRuntimeData().getString(
-                    BedrockCelebrationRuntime.LAST_FIREWORK_POSITION_TAG);
+                    BedrockCelebrationRuntime.LAST_FIREWORK_POSITION_TAG)
+                + ", fireworkUuid=" + fireworkUuid
+                + ", fireworkAlive=" + fireworkAlive;
             helper.assertTrue(villager.getBedrockRuntimeData().getInt(
-                    BedrockCelebrationRuntime.FIREWORK_ADDED_TAG) > 0 && !fireworks.isEmpty(),
-                "celebrate_survive inserts a visible firework rocket; " + celebrationDebug
-                    + ", queriedEntities=" + fireworks.size());
+                    BedrockCelebrationRuntime.FIREWORK_ADDED_TAG) > 0 && fireworkAlive,
+                "celebrate_survive retains the spawned firework entity; " + celebrationDebug);
 
             CompoundTag saved = new CompoundTag();
             villager.addAdditionalSaveData(saved);
@@ -883,9 +891,16 @@ public final class CoreCraftEntityAiGameTests {
         soldier.getBedrockRuntimeData().putInt(BedrockCelebrationRuntime.REMAINING_TICKS_TAG, 12);
         soldier.getBedrockRuntimeData().putInt(BedrockCelebrationRuntime.FIREWORK_COOLDOWN_TAG, 1);
         helper.runAfterDelay(4, () -> {
-            var fireworks = helper.getLevel().getEntitiesOfClass(
-                net.minecraft.world.entity.projectile.FireworkRocketEntity.class,
-                soldier.getBoundingBox().inflate(64.0D));
+            String fireworkUuid = soldier.getBedrockRuntimeData().getString(
+                BedrockCelebrationRuntime.LAST_FIREWORK_UUID_TAG);
+            boolean fireworkAlive = false;
+            try {
+                fireworkAlive = fireworkUuid != null && !fireworkUuid.isBlank()
+                    && helper.getLevel().getEntity(java.util.UUID.fromString(fireworkUuid))
+                        instanceof net.minecraft.world.entity.projectile.FireworkRocketEntity;
+            } catch (IllegalArgumentException malformedUuid) {
+                fireworkAlive = false;
+            }
             String celebrationDebug = "ticks=" + soldier.getBedrockRuntimeData().getInt(
                     BedrockCelebrationRuntime.TICK_COUNT_TAG)
                 + ", attempts=" + soldier.getBedrockRuntimeData().getInt(
@@ -899,11 +914,12 @@ public final class CoreCraftEntityAiGameTests {
                 + ", status=" + soldier.getBedrockRuntimeData().getString(
                     BedrockCelebrationRuntime.LAST_STATUS_TAG)
                 + ", lastFirework=" + soldier.getBedrockRuntimeData().getString(
-                    BedrockCelebrationRuntime.LAST_FIREWORK_POSITION_TAG);
+                    BedrockCelebrationRuntime.LAST_FIREWORK_POSITION_TAG)
+                + ", fireworkUuid=" + fireworkUuid
+                + ", fireworkAlive=" + fireworkAlive;
             helper.assertTrue(soldier.getBedrockRuntimeData().getInt(
-                    BedrockCelebrationRuntime.FIREWORK_ADDED_TAG) > 0 && !fireworks.isEmpty(),
-                "soldier celebrate_survive inserts a visible firework rocket; " + celebrationDebug
-                    + ", queriedEntities=" + fireworks.size());
+                    BedrockCelebrationRuntime.FIREWORK_ADDED_TAG) > 0 && fireworkAlive,
+                "soldier celebrate_survive retains the spawned firework entity; " + celebrationDebug);
 
             CompoundTag saved = new CompoundTag();
             soldier.addAdditionalSaveData(saved);
