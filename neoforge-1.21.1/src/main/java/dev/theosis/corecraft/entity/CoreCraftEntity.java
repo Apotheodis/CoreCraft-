@@ -2263,6 +2263,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private boolean isSafeIndoorPosition(net.minecraft.core.BlockPos position) {
             if (!this.mob.level().hasChunkAt(position)
                 || !this.mob.level().hasChunkAt(position.below())
+                || !this.mob.level().getFluidState(position).isEmpty()
                 || this.mob.level().canSeeSky(position)) {
                 return false;
             }
