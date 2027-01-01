@@ -795,6 +795,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 case "minecraft:behavior.random_fly" -> 4; // Preempt same-priority random strolling while source flight is active.
                 case "minecraft:behavior.pickup_items" -> 4; // Preempt same-priority random strolling when an item-pickup group activates.
                 case "minecraft:behavior.follow_owner" -> 2;
+                case "minecraft:behavior.move_indoors" -> 0;
                 case "minecraft:behavior.go_home" -> 0;
                 case "minecraft:behavior.look_at_player" -> 6;
                 case "minecraft:behavior.random_look_around" -> 7;
@@ -947,6 +948,18 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                         && this.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.FlyingPathNavigation) {
                         addBedrockGoal(priority, new BedrockRandomFlyGoal(
                             this, xzDistance, yDistance, yOffset, avoidDamage, canLandOnTrees), false);
+                    }
+                }
+                case "minecraft:behavior.move_indoors" -> {
+                    Double speed = options.has("speed_multiplier")
+                        ? readFiniteNumber(options.get("speed_multiplier")) : 0.8D;
+                    Double timeoutSeconds = options.has("timeout_cooldown")
+                        ? readFiniteNumber(options.get("timeout_cooldown")) : 8.0D;
+                    if (speed != null && speed > 0.0D && speed <= 16.0D
+                        && timeoutSeconds != null && timeoutSeconds >= 0.0D
+                        && timeoutSeconds <= 120.0D) {
+                        addBedrockGoal(priority, new BedrockMoveIndoorsGoal(
+                            this, speed, (int) Math.ceil(timeoutSeconds * 20.0D)), false);
                     }
                 }
                 case "minecraft:behavior.go_home" -> {
@@ -2203,6 +2216,196 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             this.destinationPath = null;
             this.started = false;
             this.reached = false;
+        }
+    }
+
+    /**
+     * Java adaptation of Bedrock move_indoors. Bedrock leaves its search algorithm
+     * implicit; this adapter looks only in already-loaded nearby space, selects a
+     * covered, collision-free stand position with a complete path, and applies the
+     * source speed/cooldown values. The bounded search is an implementation safety
+     * limit, not a claimed Bedrock component option.
+     */
+    static final class BedrockMoveIndoorsGoal extends Goal {
+        private static final int INDOOR_SEARCH_HORIZONTAL_RADIUS = 8;
+        private static final int INDOOR_SEARCH_VERTICAL_RADIUS = 3;
+        private static final int MAX_PATH_CANDIDATES = 12;
+        private static final int MAX_TRAVEL_TICKS = 600;
+        private final CoreCraftEntity mob;
+        private final double speedMultiplier;
+        private final int timeoutCooldownTicks;
+        private net.minecraft.core.BlockPos destination;
+        private net.minecraft.world.level.pathfinder.Path destinationPath;
+        private int cooldownTicks;
+        private int travelTicks;
+        private boolean completed;
+        private boolean failed;
+        private String lastFailureReason = "not-attempted";
+
+        BedrockMoveIndoorsGoal(CoreCraftEntity mob, double speedMultiplier,
+                              int timeoutCooldownTicks) {
+            this.mob = mob;
+            this.speedMultiplier = speedMultiplier;
+            this.timeoutCooldownTicks = Math.max(0, timeoutCooldownTicks);
+            this.setFlags(java.util.EnumSet.of(Goal.Flag.MOVE));
+        }
+
+        private boolean isSafeIndoorPosition(net.minecraft.core.BlockPos position) {
+            if (!this.mob.level().hasChunkAt(position)
+                || !this.mob.level().hasChunkAt(position.below())
+                || this.mob.level().canSeeSky(position)) {
+                return false;
+            }
+
+            net.minecraft.world.level.block.state.BlockState floor =
+                this.mob.level().getBlockState(position.below());
+            if (!floor.isFaceSturdy(this.mob.level(), position.below(),
+                    net.minecraft.core.Direction.UP)) {
+                return false;
+            }
+
+            double halfWidth = this.mob.getBbWidth() * 0.5D;
+            net.minecraft.world.phys.AABB candidateBox = new net.minecraft.world.phys.AABB(
+                position.getX() + 0.5D - halfWidth,
+                position.getY(),
+                position.getZ() + 0.5D - halfWidth,
+                position.getX() + 0.5D + halfWidth,
+                position.getY() + this.mob.getBbHeight(),
+                position.getZ() + 0.5D + halfWidth
+            );
+            return this.mob.level().noCollision(this.mob, candidateBox);
+        }
+
+        private boolean findIndoorDestination() {
+            java.util.List<net.minecraft.core.BlockPos> candidates = new java.util.ArrayList<>();
+            net.minecraft.core.BlockPos origin = this.mob.blockPosition();
+            for (int dy = -INDOOR_SEARCH_VERTICAL_RADIUS; dy <= INDOOR_SEARCH_VERTICAL_RADIUS; dy++) {
+                for (int dx = -INDOOR_SEARCH_HORIZONTAL_RADIUS; dx <= INDOOR_SEARCH_HORIZONTAL_RADIUS; dx++) {
+                    for (int dz = -INDOOR_SEARCH_HORIZONTAL_RADIUS; dz <= INDOOR_SEARCH_HORIZONTAL_RADIUS; dz++) {
+                        net.minecraft.core.BlockPos candidate = origin.offset(dx, dy, dz);
+                        if (candidate.equals(origin) || !isSafeIndoorPosition(candidate)) continue;
+                        candidates.add(candidate.immutable());
+                    }
+                }
+            }
+
+            candidates.sort(java.util.Comparator.comparingDouble(position ->
+                this.mob.distanceToSqr(position.getX() + 0.5D, position.getY(), position.getZ() + 0.5D)
+            ));
+            int pathAttempts = 0;
+            for (net.minecraft.core.BlockPos candidate : candidates) {
+                if (pathAttempts++ >= MAX_PATH_CANDIDATES) break;
+                net.minecraft.world.level.pathfinder.Path path =
+                    this.mob.getNavigation().createPath(candidate, 0);
+                if (path == null || !path.canReach()) continue;
+                this.destination = candidate;
+                this.destinationPath = path;
+                this.lastFailureReason = "reachable-covered-position";
+                return true;
+            }
+            this.destination = null;
+            this.destinationPath = null;
+            this.lastFailureReason = candidates.isEmpty()
+                ? "no-loaded-covered-stand-position" : "no-reachable-covered-position";
+            return false;
+        }
+
+        private boolean isAtIndoorDestination() {
+            if (this.destination == null) return false;
+            net.minecraft.core.BlockPos current = this.mob.blockPosition();
+            return this.mob.distanceToSqr(
+                this.destination.getX() + 0.5D,
+                this.destination.getY(),
+                this.destination.getZ() + 0.5D
+            ) <= 2.25D && !this.mob.level().canSeeSky(current);
+        }
+
+        @Override
+        public boolean canUse() {
+            if (this.mob.isPassenger() || this.mob.isLeashed()
+                || !this.mob.level().hasChunkAt(this.mob.blockPosition())
+                || !this.mob.level().canSeeSky(this.mob.blockPosition())) {
+                return false;
+            }
+            if (this.cooldownTicks > 0) {
+                this.cooldownTicks--;
+                return false;
+            }
+            if (!findIndoorDestination()) {
+                this.cooldownTicks = this.timeoutCooldownTicks;
+                return false;
+            }
+            return true;
+        }
+
+        @Override
+        public void start() {
+            this.completed = false;
+            this.failed = false;
+            this.travelTicks = 0;
+            net.minecraft.world.level.pathfinder.Path path = this.destinationPath;
+            this.destinationPath = null;
+            if (path == null || !this.mob.getNavigation().moveTo(path, this.speedMultiplier)) {
+                this.failed = true;
+                this.lastFailureReason = "navigation-rejected-path";
+                this.cooldownTicks = this.timeoutCooldownTicks;
+            } else {
+                this.lastFailureReason = "navigating-to-covered-position";
+            }
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            if (this.completed || this.failed) return false;
+            if (isAtIndoorDestination()) {
+                this.completed = true;
+                this.mob.getNavigation().stop();
+                this.lastFailureReason = "reached-covered-position";
+                return false;
+            }
+            if (this.mob.getNavigation().isDone()) {
+                this.failed = true;
+                this.cooldownTicks = this.timeoutCooldownTicks;
+                this.lastFailureReason = "navigation-ended-outdoors";
+                return false;
+            }
+            if (++this.travelTicks >= MAX_TRAVEL_TICKS) {
+                this.failed = true;
+                this.cooldownTicks = this.timeoutCooldownTicks;
+                this.lastFailureReason = "travel-timeout";
+                return false;
+            }
+            return true;
+        }
+
+        @Override
+        public void tick() {
+            if (isAtIndoorDestination()) {
+                this.completed = true;
+                this.mob.getNavigation().stop();
+                this.lastFailureReason = "reached-covered-position";
+            }
+        }
+
+        @Override
+        public void stop() {
+            this.mob.getNavigation().stop();
+            if (!this.completed && !this.failed) {
+                this.cooldownTicks = this.timeoutCooldownTicks;
+                this.lastFailureReason = "goal-interrupted";
+            }
+            this.destination = null;
+            this.destinationPath = null;
+            this.travelTicks = 0;
+        }
+
+        String getDebugState() {
+            return "destination=" + this.destination
+                + ", cooldownTicks=" + this.cooldownTicks
+                + ", travelTicks=" + this.travelTicks
+                + ", completed=" + this.completed
+                + ", failed=" + this.failed
+                + ", lastFailureReason=" + this.lastFailureReason;
         }
     }
 
