@@ -143,7 +143,6 @@ public final class CoreCraftEntityAiGameTests {
                 helper.succeed();
             });
         });
-        });
     }
 
     @PrefixGameTestTemplate(false)
