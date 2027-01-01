@@ -771,13 +771,13 @@ public final class CoreCraftEntityAiGameTests {
         ResourceLocation npcId = ResourceLocation.tryParse("corecraft:adventure_1_1_quest_npc");
         CoreCraftEntity npc = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(29.5D, 1.0D, 28.5D));
-        helper.getLevel().setDayTime(14000L);
+        helper.getLevel().setDayTime(1000L);
 
-        // GameTest lighting is updated after the structure is placed. Delay
-        // the indoor assertion so this test checks the actual skylight state.
+        // Let the roof's skylight propagate while the test remains in daytime,
+        // so the goal has not yet changed the navigation flags.
         helper.runAfterDelay(2, () -> {
             helper.assertTrue(!helper.getLevel().canSeeSky(npc.blockPosition()),
-                "the NPC begins inside a roofed room at night");
+                "the NPC begins inside a roofed room");
             helper.assertTrue(npc.hasBedrockGoal(CoreCraftEntity.BedrockRestrictOpenDoorGoal.class),
                 "the root restrict_open_door behavior registers for the quest NPC");
             helper.assertTrue(npc.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation,
@@ -787,6 +787,7 @@ public final class CoreCraftEntityAiGameTests {
             helper.assertTrue(navigation.canOpenDoors() && navigation.canPassDoors(),
                 "source walk navigation starts with door interaction enabled");
 
+            helper.getLevel().setDayTime(14000L);
             helper.runAfterDelay(6, () -> {
                 helper.assertTrue(!navigation.canOpenDoors() && !navigation.canPassDoors(),
                     "restrict_open_door disables opening and passing while the NPC is indoors at night");
@@ -810,21 +811,29 @@ public final class CoreCraftEntityAiGameTests {
         CoreCraftEntity npc = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(28.5D, 1.0D, 28.5D));
         helper.getLevel().setDayTime(14000L);
+        net.minecraft.core.BlockPos outdoorStart = npc.blockPosition();
+        for (int y = outdoorStart.getY(); y < helper.getLevel().getMaxBuildHeight(); y++) {
+            helper.getLevel().setBlock(new net.minecraft.core.BlockPos(
+                outdoorStart.getX(), y, outdoorStart.getZ()),
+                net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+        }
 
-        helper.assertTrue(helper.getLevel().canSeeSky(npc.blockPosition()),
-            "the negative test NPC begins outdoors");
-        helper.assertTrue(npc.getNavigation()
-                instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation,
-            "the outdoor NPC uses ground navigation");
-        net.minecraft.world.entity.ai.navigation.GroundPathNavigation navigation =
-            (net.minecraft.world.entity.ai.navigation.GroundPathNavigation) npc.getNavigation();
-        helper.assertTrue(navigation.canOpenDoors() && navigation.canPassDoors(),
-            "outdoor nighttime navigation begins with door access enabled");
-
-        helper.runAfterDelay(8, () -> {
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(helper.getLevel().canSeeSky(npc.blockPosition()),
+                "the negative test NPC begins outdoors after skylight updates");
+            helper.assertTrue(npc.getNavigation()
+                    instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation,
+                "the outdoor NPC uses ground navigation");
+            net.minecraft.world.entity.ai.navigation.GroundPathNavigation navigation =
+                (net.minecraft.world.entity.ai.navigation.GroundPathNavigation) npc.getNavigation();
             helper.assertTrue(navigation.canOpenDoors() && navigation.canPassDoors(),
-                "restrict_open_door leaves outdoor nighttime door navigation unchanged");
-            helper.succeed();
+                "outdoor nighttime navigation begins with door access enabled");
+
+            helper.runAfterDelay(8, () -> {
+                helper.assertTrue(navigation.canOpenDoors() && navigation.canPassDoors(),
+                    "restrict_open_door leaves outdoor nighttime door navigation unchanged");
+                helper.succeed();
+            });
         });
     }
 
