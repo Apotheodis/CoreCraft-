@@ -2260,6 +2260,16 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private boolean failed;
         private net.minecraft.core.BlockPos firstRejectedCandidate;
         private String lastFailureReason = "not-attempted";
+        private final java.util.List<net.minecraft.core.BlockPos> indoorCandidates = new java.util.ArrayList<>();
+        private net.minecraft.core.BlockPos candidateSearchOrigin;
+        private int candidateIndex;
+        private int attemptsForCandidate;
+        private int pathAttempts;
+        private int nullPaths;
+        private int unreachablePaths;
+        private String firstRejectedPathEnd = "none";
+        private boolean searchPrepared;
+        private static final int MAX_ATTEMPTS_PER_CANDIDATE = 2;
 
         BedrockMoveIndoorsGoal(CoreCraftEntity mob, double speedMultiplier,
                               int timeoutCooldownTicks) {
@@ -2297,65 +2307,108 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             return this.mob.level().noCollision(this.mob, candidateBox);
         }
 
-        private boolean findIndoorDestination() {
-            java.util.List<net.minecraft.core.BlockPos> candidates = new java.util.ArrayList<>();
-            net.minecraft.core.BlockPos origin = this.mob.blockPosition();
+        private void prepareIndoorCandidates() {
+            this.indoorCandidates.clear();
+            this.candidateSearchOrigin = this.mob.blockPosition().immutable();
+            this.candidateIndex = 0;
+            this.attemptsForCandidate = 0;
+            this.pathAttempts = 0;
+            this.nullPaths = 0;
+            this.unreachablePaths = 0;
+            this.firstRejectedCandidate = null;
+            this.firstRejectedPathEnd = "none";
+
+            net.minecraft.core.BlockPos origin = this.candidateSearchOrigin;
             for (int dy = -INDOOR_SEARCH_VERTICAL_RADIUS; dy <= INDOOR_SEARCH_VERTICAL_RADIUS; dy++) {
                 for (int dx = -INDOOR_SEARCH_HORIZONTAL_RADIUS; dx <= INDOOR_SEARCH_HORIZONTAL_RADIUS; dx++) {
                     for (int dz = -INDOOR_SEARCH_HORIZONTAL_RADIUS; dz <= INDOOR_SEARCH_HORIZONTAL_RADIUS; dz++) {
                         net.minecraft.core.BlockPos candidate = origin.offset(dx, dy, dz);
                         if (candidate.equals(origin) || !isSafeIndoorPosition(candidate)) continue;
-                        candidates.add(candidate.immutable());
+                        this.indoorCandidates.add(candidate.immutable());
                     }
                 }
             }
-
-            candidates.sort(java.util.Comparator.comparingDouble(position ->
+            this.indoorCandidates.sort(java.util.Comparator.comparingDouble(position ->
                 this.mob.distanceToSqr(position.getX() + 0.5D, position.getY(), position.getZ() + 0.5D)
             ));
-            this.firstRejectedCandidate = null;
-            int pathAttempts = 0;
-            int nullPaths = 0;
-            int unreachablePaths = 0;
-            String firstRejectedCandidate = "none";
-            String firstRejectedPathEnd = "none";
-            for (net.minecraft.core.BlockPos candidate : candidates) {
-                if (pathAttempts++ >= MAX_PATH_CANDIDATES) break;
-                net.minecraft.world.level.pathfinder.Path path =
-                    this.mob.getNavigation().createPath(candidate, 0);
-                if (path == null) {
-                    nullPaths++;
-                    if (this.firstRejectedCandidate == null) {
-                        this.firstRejectedCandidate = candidate.immutable();
-                        firstRejectedCandidate = candidate.toString();
-                        firstRejectedPathEnd = "null-path";
-                    }
-                    continue;
-                }
-                if (!path.canReach()) {
-                    unreachablePaths++;
-                    if (this.firstRejectedCandidate == null) {
-                        this.firstRejectedCandidate = candidate.immutable();
-                        firstRejectedCandidate = candidate.toString();
-                        net.minecraft.world.level.pathfinder.Node end = path.getEndNode();
-                        firstRejectedPathEnd = end == null ? "no-end-node" : end.toString();
-                    }
-                    continue;
-                }
-                this.destination = candidate;
-                this.destinationPath = path;
-                this.lastFailureReason = "reachable-covered-position";
-                return true;
+            if (this.indoorCandidates.size() > MAX_PATH_CANDIDATES) {
+                this.indoorCandidates.subList(MAX_PATH_CANDIDATES, this.indoorCandidates.size()).clear();
             }
+            this.searchPrepared = true;
+        }
+
+        private void clearIndoorSearch() {
+            this.indoorCandidates.clear();
+            this.candidateSearchOrigin = null;
+            this.candidateIndex = 0;
+            this.attemptsForCandidate = 0;
+            this.searchPrepared = false;
+        }
+
+        private boolean finishIndoorSearchFailure() {
             this.destination = null;
             this.destinationPath = null;
-            this.lastFailureReason = candidates.isEmpty()
+            this.lastFailureReason = this.indoorCandidates.isEmpty()
                 ? "no-loaded-covered-stand-position"
-                : "no-reachable-covered-position(candidates=" + candidates.size()
-                    + ",pathAttempts=" + Math.min(pathAttempts, MAX_PATH_CANDIDATES)
-                    + ",nullPaths=" + nullPaths + ",unreachablePaths=" + unreachablePaths
-                    + ",firstRejected=" + firstRejectedCandidate
-                    + ",firstPathEnd=" + firstRejectedPathEnd + ")";
+                : "no-reachable-covered-position(candidates=" + this.indoorCandidates.size()
+                    + ",pathAttempts=" + this.pathAttempts
+                    + ",nullPaths=" + this.nullPaths
+                    + ",unreachablePaths=" + this.unreachablePaths
+                    + ",firstRejected=" + this.firstRejectedCandidate
+                    + ",firstPathEnd=" + this.firstRejectedPathEnd + ")";
+            clearIndoorSearch();
+            this.cooldownTicks = this.timeoutCooldownTicks;
+            return false;
+        }
+
+        /**
+         * Requests at most one path per GoalSelector opportunity. A path query
+         * may transiently return null while another movement goal is finishing
+         * its navigation update; retry that candidate on a later selector tick
+         * before discarding it. This keeps search bounded without rejecting a
+         * destination solely because several path queries ran in one AI tick.
+         */
+        private boolean findIndoorDestination() {
+            if (!this.searchPrepared) prepareIndoorCandidates();
+            if (this.indoorCandidates.isEmpty()) return finishIndoorSearchFailure();
+            if (this.candidateIndex >= this.indoorCandidates.size()) return finishIndoorSearchFailure();
+
+            net.minecraft.core.BlockPos candidate = this.indoorCandidates.get(this.candidateIndex);
+            this.pathAttempts++;
+            net.minecraft.world.level.pathfinder.Path path =
+                this.mob.getNavigation().createPath(candidate, 0);
+            if (path == null) {
+                this.nullPaths++;
+                if (this.firstRejectedCandidate == null) {
+                    this.firstRejectedCandidate = candidate.immutable();
+                    this.firstRejectedPathEnd = "null-path";
+                }
+                this.attemptsForCandidate++;
+            } else if (!path.canReach()) {
+                this.unreachablePaths++;
+                if (this.firstRejectedCandidate == null) {
+                    this.firstRejectedCandidate = candidate.immutable();
+                    net.minecraft.world.level.pathfinder.Node end = path.getEndNode();
+                    this.firstRejectedPathEnd = end == null ? "no-end-node" : end.toString();
+                }
+                this.attemptsForCandidate++;
+            } else {
+                this.destination = candidate.immutable();
+                this.destinationPath = path;
+                this.lastFailureReason = "reachable-covered-position";
+                clearIndoorSearch();
+                return true;
+            }
+
+            if (this.attemptsForCandidate >= MAX_ATTEMPTS_PER_CANDIDATE) {
+                this.candidateIndex++;
+                this.attemptsForCandidate = 0;
+            }
+            if (this.candidateIndex >= this.indoorCandidates.size()) {
+                return finishIndoorSearchFailure();
+            }
+            this.lastFailureReason = "searching-covered-position(candidate=" + candidate
+                + ",attempt=" + this.attemptsForCandidate + ")";
             return false;
         }
 
@@ -2374,16 +2427,14 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             if (this.mob.isPassenger() || this.mob.isLeashed()
                 || !this.mob.level().hasChunkAt(this.mob.blockPosition())
                 || !this.mob.level().canSeeSky(this.mob.blockPosition())) {
+                clearIndoorSearch();
                 return false;
             }
             if (this.cooldownTicks > 0) {
                 this.cooldownTicks--;
                 return false;
             }
-            if (!findIndoorDestination()) {
-                this.cooldownTicks = this.timeoutCooldownTicks;
-                return false;
-            }
+            if (!findIndoorDestination()) return false;
             return true;
         }
 
@@ -2445,6 +2496,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             }
             this.destination = null;
             this.destinationPath = null;
+            clearIndoorSearch();
             this.travelTicks = 0;
         }
 
