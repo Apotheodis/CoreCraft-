@@ -253,16 +253,26 @@ public final class CoreCraftEntityAiGameTests {
                 net.minecraft.world.level.pathfinder.Path adjacentProbe =
                     npc.getNavigation().createPath(outdoorStart.offset(2, 0, 0), 0);
                 net.minecraft.world.level.pathfinder.Path shelterProbe =
-                    npc.getNavigation().createPath(coveredStand, 0);
+                    npc.getNavigation().createPath(coveredStand.below(), 0);
+                net.minecraft.core.BlockPos firstRejectedCandidate =
+                    npc.getBedrockMoveIndoorsFirstRejectedCandidate();
+                net.minecraft.world.level.pathfinder.Path firstRejectedProbe = firstRejectedCandidate == null
+                    ? null : npc.getNavigation().createPath(firstRejectedCandidate, 0);
                 String adjacentProbeState = adjacentProbe == null ? "null"
                     : "reachable=" + adjacentProbe.canReach() + ", end=" + adjacentProbe.getEndNode();
                 String shelterProbeState = shelterProbe == null ? "null"
                     : "reachable=" + shelterProbe.canReach() + ", end=" + shelterProbe.getEndNode();
+                String firstRejectedProbeState = firstRejectedCandidate == null ? "none"
+                    : firstRejectedCandidate + " -> "
+                        + (firstRejectedProbe == null ? "null"
+                            : "reachable=" + firstRejectedProbe.canReach()
+                                + ", end=" + firstRejectedProbe.getEndNode());
                 helper.assertTrue(!npc.level().canSeeSky(npc.blockPosition()),
                     "the NPC reaches a covered position using a reachable path; goal="
                         + npc.getBedrockMoveIndoorsDebugState()
                         + ", adjacentProbe=" + adjacentProbeState
                         + ", shelterProbe=" + shelterProbeState
+                        + ", firstRejectedProbe=" + firstRejectedProbeState
                         + ", position=" + npc.position());
                 helper.succeed();
             });
