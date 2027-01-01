@@ -301,6 +301,15 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
         return "move-outdoors-goal-not-registered";
     }
 
+    final net.minecraft.core.BlockPos getBedrockMoveOutdoorsLastSelectedDestination() {
+        for (var wrapped : this.goalSelector.getAvailableGoals()) {
+            if (wrapped.getGoal() instanceof BedrockMoveOutdoorsGoal moveOutdoors) {
+                return moveOutdoors.getLastSelectedDestination();
+            }
+        }
+        return null;
+    }
+
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
