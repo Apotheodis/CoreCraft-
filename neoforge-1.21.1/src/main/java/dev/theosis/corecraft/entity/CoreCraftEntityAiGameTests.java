@@ -137,6 +137,40 @@ public final class CoreCraftEntityAiGameTests {
 
     @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 100)
+    public static void avoidMobTypeUsesSourceFilters(GameTestHelper helper) {
+        ResourceLocation owlId = ResourceLocation.tryParse("corecraft:owl");
+        CoreCraftEntity owl = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(owlId), new Vec3(1.5D, 1.0D, 1.5D));
+        Fox fox = helper.spawn(EntityType.FOX, new Vec3(5.5D, 1.0D, 1.5D));
+        Zombie zombie = helper.spawn(EntityType.ZOMBIE, new Vec3(3.5D, 1.0D, 1.5D));
+        fox.setNoAi(true);
+        zombie.setNoAi(true);
+
+        helper.assertTrue(owl.hasBedrockGoal(AvoidEntityGoal.class),
+            "owl registers its source avoid_mob_type goal");
+        var behavior = BedrockEntityEventRegistry.getRootComponent(
+            owl.getBedrockEntityId(), "minecraft:behavior.avoid_mob_type");
+        helper.assertTrue(behavior != null && behavior.isJsonObject()
+                && behavior.getAsJsonObject().has("entity_types"),
+            "owl exposes its source avoid_mob_type entity filters");
+        var entityTypes = behavior.getAsJsonObject().get("entity_types");
+        var filters = entityTypes.isJsonArray()
+            ? entityTypes.getAsJsonArray().get(0).getAsJsonObject().get("filters")
+            : entityTypes.getAsJsonObject().get("filters");
+
+        BedrockEntityEventRuntime.FilterResult accepted =
+            BedrockEntityEventRuntime.evaluateFilters(owl, fox, filters);
+        BedrockEntityEventRuntime.FilterResult rejected =
+            BedrockEntityEventRuntime.evaluateFilters(owl, zombie, filters);
+        helper.assertTrue(accepted.supported() && accepted.matches(),
+            "the owl avoids a fox allowed by its source family filter");
+        helper.assertTrue(rejected.supported() && !rejected.matches(),
+            "the owl does not treat a zombie as a source avoid target");
+        helper.succeed();
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 100)
     public static void hurtByTargetHonorsSourceEntityFilters(GameTestHelper helper) {
         ResourceLocation deerId = ResourceLocation.tryParse("corecraft:deer");
         ResourceLocation bearId = ResourceLocation.tryParse("corecraft:bear");
