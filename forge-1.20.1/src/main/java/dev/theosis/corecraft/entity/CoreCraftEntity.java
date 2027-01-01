@@ -801,6 +801,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 case "minecraft:behavior.random_fly" -> 4; // Preempt same-priority random strolling while source flight is active.
                 case "minecraft:behavior.pickup_items" -> 4; // Preempt same-priority random strolling when an item-pickup group activates.
                 case "minecraft:behavior.follow_owner" -> 2;
+                case "minecraft:behavior.move_outdoors" -> 2;
                 case "minecraft:behavior.move_indoors" -> 0;
                 case "minecraft:behavior.go_home" -> 0;
                 case "minecraft:behavior.look_at_player" -> 6;
@@ -955,6 +956,10 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                         addBedrockGoal(priority, new BedrockRandomFlyGoal(
                             this, xzDistance, yDistance, yOffset, avoidDamage, canLandOnTrees), false);
                     }
+                }
+                case "minecraft:behavior.move_outdoors" -> {
+                    addBedrockGoal(priority,
+                        new BedrockMoveOutdoorsGoal(this, () -> options), false);
                 }
                 case "minecraft:behavior.move_indoors" -> {
                     Double speed = options.has("speed_multiplier")
