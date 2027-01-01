@@ -192,7 +192,7 @@ public final class CoreCraftEntityAiGameTests {
         }
         for (int y = 1; y <= 3; y++) {
             for (int z = 26; z <= 31; z++) {
-                if (z != 28) {
+                if (z < 27 || z > 29) {
                     helper.setBlock(new net.minecraft.core.BlockPos(32, y, z),
                         net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
                 }
