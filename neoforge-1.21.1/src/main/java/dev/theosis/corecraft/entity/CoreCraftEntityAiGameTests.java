@@ -671,7 +671,7 @@ public final class CoreCraftEntityAiGameTests {
         ResourceLocation cassowaryId = ResourceLocation.tryParse("corecraft:cassowary");
         CoreCraftEntity cassowary = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(cassowaryId),
-            helper.absoluteVec(new Vec3(28.5D, 1.0D, 28.5D)));
+            new Vec3(28.5D, 1.0D, 28.5D));
         net.minecraft.core.BlockPos expectedHome = cassowary.blockPosition();
         net.minecraft.core.BlockPos floorOrigin = cassowary.blockPosition();
         for (int dx = -1; dx <= 14; dx++) {
