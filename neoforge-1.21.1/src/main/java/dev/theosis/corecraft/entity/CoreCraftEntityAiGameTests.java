@@ -376,7 +376,8 @@ public final class CoreCraftEntityAiGameTests {
                 "the NPC reaches a covered position using a reachable path; goal="
                     + npc.getBedrockMoveIndoorsDebugState()
                     + ", position=" + npc.position());
-            helper.succeed();
+                helper.succeed();
+            });
         });
     }
 
