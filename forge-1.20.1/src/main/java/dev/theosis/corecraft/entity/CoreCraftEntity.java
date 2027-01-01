@@ -1267,6 +1267,15 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         return "go-home-goal-not-registered";
     }
 
+    final String getBedrockMoveIndoorsDebugState() {
+        for (net.minecraft.world.entity.ai.goal.Goal goal : this.bedrockGoals) {
+            if (goal instanceof BedrockMoveIndoorsGoal moveIndoors) {
+                return moveIndoors.getDebugState();
+            }
+        }
+        return "move-indoors-goal-not-registered";
+    }
+
     final String getBedrockFollowOwnerDebugState() {
         for (net.minecraft.world.entity.ai.goal.Goal goal : this.bedrockGoals) {
             if (goal instanceof BedrockFollowOwnerGoal followOwner) return followOwner.debugState();
