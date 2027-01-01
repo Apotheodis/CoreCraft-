@@ -31,10 +31,75 @@ import net.minecraft.world.level.Level;
 /**
  * Custom villager that injects Core Craft trade tables after vanilla profession offers.
  */
-public class AdvancedVillager extends Villager implements BedrockVariantSubject, BedrockFamilySubject {
+public class AdvancedVillager extends Villager implements BedrockVariantSubject, BedrockFamilySubject, BedrockEntityEventSubject {
     private static final String BEDROCK_GROUPS_TAG = "CoreCraftBedrockGroups";
 
     private final Set<String> bedrockComponentGroups = new LinkedHashSet<>();
+    private final CompoundTag bedrockProperties = new CompoundTag();
+
+    @Override
+    public final Entity getBedrockEntity() {
+        return this;
+    }
+
+    @Override
+    public final String getBedrockEntityId() {
+        return BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
+    }
+
+    @Override
+    public final Set<String> getBedrockComponentIds() {
+        Set<String> componentIds = new LinkedHashSet<>(
+            BedrockEntityEventRegistry.getRootComponentKeys(getBedrockEntityId()));
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(getBedrockEntityId(), groupId);
+            if (group != null && group.isJsonObject()) {
+                componentIds.addAll(group.getAsJsonObject().keySet());
+            }
+        }
+        return Collections.unmodifiableSet(componentIds);
+    }
+
+    @Override
+    public final boolean hasBedrockComponentGroup(String groupId) {
+        return groupId != null && this.bedrockComponentGroups.contains(groupId);
+    }
+
+    @Override
+    public final void setBedrockProperty(String propertyId, Tag value) {
+        if (propertyId == null || propertyId.isBlank() || value == null) {
+            throw new IllegalArgumentException("Bedrock properties require a non-blank id and value");
+        }
+        this.bedrockProperties.put(propertyId, value.copy());
+    }
+
+    @Override
+    public final Tag getBedrockProperty(String propertyId) {
+        if (propertyId == null || propertyId.isBlank()) return null;
+        Tag value = this.bedrockProperties.get(propertyId);
+        return value == null ? null : value.copy();
+    }
+
+    public final boolean removeBedrockProperty(String propertyId) {
+        if (propertyId == null || propertyId.isBlank() || !this.bedrockProperties.contains(propertyId)) return false;
+        this.bedrockProperties.remove(propertyId);
+        return true;
+    }
+
+    public final BedrockEntityEventRuntime.ExecutionResult triggerBedrockEvent(String eventName) {
+        return triggerBedrockEvent(eventName, null);
+    }
+
+    public final BedrockEntityEventRuntime.ExecutionResult triggerBedrockEvent(String eventName, Entity other) {
+        if (this.level().isClientSide || eventName == null || eventName.isBlank()) {
+            return new BedrockEntityEventRuntime.ExecutionResult(0, 1);
+        }
+        JsonElement action = BedrockEntityEventRegistry.getEventAction(getBedrockEntityId(), eventName);
+        return action == null
+            ? new BedrockEntityEventRuntime.ExecutionResult(0, 1)
+            : BedrockEntityEventRuntime.execute(this, other, action);
+    }
+
     public AdvancedVillager(EntityType<? extends Villager> type, Level level) {
         super(type, level);
     }
@@ -115,6 +180,7 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject,
             groups.add(StringTag.valueOf(group));
         }
         tag.put(BEDROCK_GROUPS_TAG, groups);
+        tag.put("CoreCraftBedrockProperties", this.bedrockProperties.copy());
     }
 
     @Override
@@ -125,6 +191,12 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject,
         for (int index = 0; index < groups.size(); index++) {
             String group = groups.getString(index);
             if (!group.isBlank()) this.bedrockComponentGroups.add(group);
+        }
+        for (String key : Set.copyOf(this.bedrockProperties.getAllKeys())) {
+            this.bedrockProperties.remove(key);
+        }
+        if (tag.contains("CoreCraftBedrockProperties", Tag.TAG_COMPOUND)) {
+            this.bedrockProperties.merge(tag.getCompound("CoreCraftBedrockProperties").copy());
         }
     }
 
