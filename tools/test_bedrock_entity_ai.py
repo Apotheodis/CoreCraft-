@@ -102,6 +102,8 @@ class GenericBedrockAiTests(unittest.TestCase):
         self.assertIn("path.getEndNode()", goal)
         self.assertIn("isSafeOutdoorPosition(pathEnd)", goal)
         self.assertIn("lastSelectedDestination = this.destination", goal)
+        self.assertIn("this.lastSelectedDestination = null", goal)
+        self.assertIn("firstRejectedPathEnd = \"none\"", goal)
         self.assertIn("unsafePathEndpoints", goal)
         self.assertIn("Math.max(Math.abs(dx), Math.abs(dz)) != radius", goal)
         self.assertIn("scannedPositions >= MAX_SCANNED_POSITIONS", goal)
