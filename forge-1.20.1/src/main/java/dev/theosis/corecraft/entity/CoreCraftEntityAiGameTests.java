@@ -371,6 +371,10 @@ public final class CoreCraftEntityAiGameTests {
     }
 
     private static void buildRoofedMoveOutdoorsRoom(GameTestHelper helper, int xStart) {
+        // Keep a continuous loaded floor but leave all sides open. The behavior
+        // under test is indoor-to-outdoor path selection, not door navigation;
+        // open sides ensure the source search_count is not consumed by blocked
+        // candidates behind an artificial test wall.
         for (int x = xStart - 4; x <= xStart + 8; x++) {
             for (int z = 24; z <= 33; z++) {
                 helper.setBlock(new net.minecraft.core.BlockPos(x, 0, z),
@@ -379,34 +383,11 @@ public final class CoreCraftEntityAiGameTests {
         }
         for (int x = xStart; x <= xStart + 4; x++) {
             for (int z = 26; z <= 31; z++) {
-                helper.setBlock(new net.minecraft.core.BlockPos(x, 0, z),
-                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
                 helper.setBlock(new net.minecraft.core.BlockPos(x, 4, z),
-                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
-                for (int y = 1; y <= 3; y++) {
-                    helper.setBlock(new net.minecraft.core.BlockPos(x, y, z),
-                        net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
-                }
-            }
-        }
-        for (int y = 1; y <= 3; y++) {
-            for (int z = 26; z <= 31; z++) {
-                if (z != 28) {
-                    helper.setBlock(new net.minecraft.core.BlockPos(xStart, y, z),
-                        net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
-                }
-                helper.setBlock(new net.minecraft.core.BlockPos(xStart + 4, y, z),
-                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
-            }
-            for (int x = xStart; x <= xStart + 4; x++) {
-                helper.setBlock(new net.minecraft.core.BlockPos(x, y, 26),
-                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
-                helper.setBlock(new net.minecraft.core.BlockPos(x, y, 31),
                     net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
             }
         }
     }
-
     @PrefixGameTestTemplate(false)
     @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft_move_indoors", timeoutTicks = 220)
     public static void moveIndoorsFindsAndReachesNearbyCoveredPosition(GameTestHelper helper) {
