@@ -56,6 +56,31 @@ The source profile manifest deliberately includes the original source values;
 the Java loader performs runtime clamping (for example, Bedrock marker health
 values of 9999 become a safe Java attribute value of 1024).
 
+## Bedrock navigation goal adapters
+
+The imported Core Craft 1.2.10 source pack contains 131
+`minecraft:behavior.move_indoors` definitions. Their source payloads specify
+`speed_multiplier: 0.8`; priorities vary by entity (1, 4 or 6), and the
+20 advanced soldier/villager definitions also specify
+`timeout_cooldown: 8`. The remaining definitions rely on the documented
+8-second default. No search radius or target-block filter is supplied by the
+source component.
+
+The generic `CoreCraftEntity` adapter finds a nearby loaded, covered, collision-free
+stand position with solid floor support, verifies a complete navigation path,
+and uses the source speed and failure cooldown. It validates the actual path endpoint
+as well as the requested candidate: a path is rejected if its endpoint is not a
+loaded, collision-free, supported covered stand position. Its 8-block horizontal
+and 3-block vertical search bounds, plus the cap of 12 path attempts, are Java-side
+safety limits; they are not inferred Bedrock settings. The Java goal claims movement
+control while navigating so its path is not overwritten by another movement goal.
+
+Forge 1.20.1 and NeoForge 1.21.1 GameTests construct a roofed room and verify that
+a generic quest NPC moves indoors. This is a pragmatic behavior adapter, not proof
+of byte-for-byte Bedrock AI parity. Dedicated classes such as advanced villagers
+and soldiers still require their own integration where the same source behavior
+is defined on them.
+
 ## Validation
 
 The Python CI test suite verifies that both loader manifests are byte-identical,

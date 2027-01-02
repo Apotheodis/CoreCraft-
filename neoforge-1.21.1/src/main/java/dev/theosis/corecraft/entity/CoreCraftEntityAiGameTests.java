@@ -179,6 +179,114 @@ public final class CoreCraftEntityAiGameTests {
     }
 
     @PrefixGameTestTemplate(false)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft_move_indoors", timeoutTicks = 220)
+    public static void moveIndoorsFindsAndReachesNearbyCoveredPosition(GameTestHelper helper) {
+        // Build a roofed shelter with a fully open approach so this test isolates indoor destination selection and navigation.
+        for (int x = 32; x <= 36; x++) {
+            for (int z = 26; z <= 31; z++) {
+                helper.setBlock(new net.minecraft.core.BlockPos(x, 1, z),
+                    net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+                helper.setBlock(new net.minecraft.core.BlockPos(x, 4, z),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+        }
+        for (int y = 1; y <= 3; y++) {
+            for (int z = 26; z <= 31; z++) {
+                helper.setBlock(new net.minecraft.core.BlockPos(36, y, z),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+            for (int x = 32; x <= 36; x++) {
+                helper.setBlock(new net.minecraft.core.BlockPos(x, y, 26),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                helper.setBlock(new net.minecraft.core.BlockPos(x, y, 31),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+        }
+        // The empty template has no terrain. Give navigation a continuous floor
+        // from the outdoor spawn to the covered room instead of a single isolated block.
+        for (int x = 24; x <= 40; x++) {
+            for (int z = 24; z <= 33; z++) {
+                helper.setBlock(new net.minecraft.core.BlockPos(x, 0, z),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+        }
+
+        ResourceLocation npcId = ResourceLocation.tryParse("corecraft:quest_master_adventure");
+        CoreCraftEntity npc = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(26.5D, 1.0D, 28.5D));
+        npc.setNoAi(true);
+        net.minecraft.core.BlockPos outdoorStart = npc.blockPosition();
+        helper.getLevel().setBlock(outdoorStart.below(),
+            net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+        for (int y = outdoorStart.getY(); y < helper.getLevel().getMaxBuildHeight(); y++) {
+            helper.getLevel().setBlock(new net.minecraft.core.BlockPos(
+                outdoorStart.getX(), y, outdoorStart.getZ()),
+                net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+        }
+
+        // Let the queued skylight/heightmap updates from the shelter blocks settle before testing visibility.
+        helper.runAfterDelay(20, () -> {
+            net.minecraft.core.BlockPos coveredStand = helper.absolutePos(
+                new net.minecraft.core.BlockPos(34, 2, 28));
+            net.minecraft.core.BlockPos coveredFloor = coveredStand.below(2);
+            net.minecraft.core.BlockPos coveredRoof = coveredStand.above(2);
+            helper.assertTrue(helper.getLevel().getBlockState(coveredRoof)
+                    .is(net.minecraft.world.level.block.Blocks.STONE),
+                "the shelter roof is present at the expected absolute world position "
+                    + coveredRoof + ": " + helper.getLevel().getBlockState(coveredRoof));
+            helper.assertTrue(helper.getLevel().getBlockState(coveredFloor)
+                    .is(net.minecraft.world.level.block.Blocks.STONE),
+                "the shelter floor is present at the expected absolute world position "
+                    + coveredFloor + ": " + helper.getLevel().getBlockState(coveredFloor));
+            helper.assertTrue(!helper.getLevel().canSeeSky(coveredStand),
+                "the expected interior stand position is actually covered; position="
+                    + coveredStand + ", above=" + helper.getLevel().getBlockState(coveredStand.above())
+                    + ", roof=" + helper.getLevel().getBlockState(coveredRoof));
+            helper.assertTrue(npc.level().canSeeSky(npc.blockPosition()),
+                "the NPC starts outdoors before its source goal is allowed to tick; position="
+                    + npc.position() + ", startBlock=" + helper.getLevel().getBlockState(outdoorStart)
+                    + ", above=" + helper.getLevel().getBlockState(outdoorStart.above()));
+            npc.setNoAi(false);
+            helper.assertTrue(npc.hasBedrockGoal(CoreCraftEntity.BedrockMoveIndoorsGoal.class),
+                "the source move_indoors component registers its goal");
+            helper.runAfterDelay(160, () -> {
+                net.minecraft.world.level.pathfinder.Path adjacentProbe =
+                    npc.getNavigation().createPath(outdoorStart.offset(2, 0, 0), 0);
+                net.minecraft.world.level.pathfinder.Path shelterProbe =
+                    npc.getNavigation().createPath(coveredStand.below(), 0);
+                net.minecraft.core.BlockPos selectedIndoorDestination =
+                    npc.getBedrockMoveIndoorsLastSelectedDestination();
+                helper.assertTrue(selectedIndoorDestination != null
+                        && !helper.getLevel().canSeeSky(selectedIndoorDestination),
+                    "the selected navigation path itself ends in a covered stand position; destination="
+                        + selectedIndoorDestination + ", goal=" + npc.getBedrockMoveIndoorsDebugState());
+                net.minecraft.core.BlockPos firstRejectedCandidate =
+                    npc.getBedrockMoveIndoorsFirstRejectedCandidate();
+                net.minecraft.world.level.pathfinder.Path firstRejectedProbe = firstRejectedCandidate == null
+                    ? null : npc.getNavigation().createPath(firstRejectedCandidate, 0);
+                String adjacentProbeState = adjacentProbe == null ? "null"
+                    : "reachable=" + adjacentProbe.canReach() + ", end=" + adjacentProbe.getEndNode();
+                String shelterProbeState = shelterProbe == null ? "null"
+                    : "reachable=" + shelterProbe.canReach() + ", end=" + shelterProbe.getEndNode();
+                String firstRejectedProbeState = firstRejectedCandidate == null ? "none"
+                    : firstRejectedCandidate + " -> "
+                        + (firstRejectedProbe == null ? "null"
+                            : "reachable=" + firstRejectedProbe.canReach()
+                                + ", end=" + firstRejectedProbe.getEndNode());
+                helper.assertTrue(!npc.level().canSeeSky(npc.blockPosition()),
+                    "the NPC reaches a covered position using a reachable path; goal="
+                        + npc.getBedrockMoveIndoorsDebugState()
+                        + ", selector=" + npc.getBedrockGoalSelectorDebugState()
+                        + ", adjacentProbe=" + adjacentProbeState
+                        + ", shelterProbe=" + shelterProbeState
+                        + ", firstRejectedProbe=" + firstRejectedProbeState
+                        + ", position=" + npc.position());
+                helper.succeed();
+            });
+        });
+    }
+
+    @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 80)
     public static void sourcePickupItemsRejectsItemsOutsideShareablesAndPersistsInventory(GameTestHelper helper) {
         ResourceLocation entityId = ResourceLocation.tryParse("corecraft:quest_master_adventure");
