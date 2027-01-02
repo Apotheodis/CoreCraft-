@@ -7,9 +7,9 @@ import net.neoforged.fml.ModList;
 import java.lang.reflect.Method;
 
 /**
- * Optional FTB Quests integration. Progression works standalone through vanilla advancements;
- * when FTB Quests is installed and enabled in config, this bridge detects its API reflectively.
- * No FTB Quests class is referenced directly, so the mod loads cleanly without it.
+ * Optional FTB Quests integration. Core Craft progression remains authoritative;
+ * explicitly mapped progress is mirrored through the documented FTB server command.
+ * Internal API detection is diagnostic only; no FTB class is linked directly.
  */
 public final class FtbQuestsBridge {
     public static final String MOD_ID = "ftbquests";
@@ -61,12 +61,14 @@ public final class FtbQuestsBridge {
     }
 
     public static boolean isActive() {
-        return state == State.INSTALLED_API_FOUND;
+        // The bridge invokes the documented FTB Quests server command, not its
+        // internal Java API. Read config at call time so /corecraft reload is respected.
+        return CoreCraftConfig.get().enableFtbQuestsBridge && isLoaded();
     }
 
     /** Returns the detected API class, or null. Callers may reflect on it; failures must be swallowed. */
     public static Class<?> apiClass() {
-        if (!isActive()) {
+        if (!isActive() || apiClass == null) {
             return null;
         }
         try {
@@ -89,17 +91,53 @@ public final class FtbQuestsBridge {
     }
 
     /**
-     * Notifies the optional FTB Quests integration that a Core Craft quest was turned in.
-     * Reflection only; any failure is logged at debug level and never affects Ruby payouts.
+     * Mirrors a completed Core Craft quest into an explicitly mapped FTB Quests quest.
+     *
+     * The mapping is opt-in per Core Craft quest ID in config/corecraft.json:
+     * "ftbQuestMappings": { "farming_common": "0123456789ABCDEF" }
+     * No mapping means no FTB command is run. Core Craft completion and rewards
+     * have already been committed before this callback, so FTB failures are non-fatal.
      */
     public static void notifyQuestCompleted(net.minecraft.server.level.ServerPlayer player, String questId) {
-        if (!isActive()) {
+        if (!isActive() || player == null || player.getServer() == null || questId == null) {
             return;
         }
+
+        String ftbQuestId = CoreCraftConfig.get().ftbQuestMappings.get(questId);
+        if (ftbQuestId == null || !ftbQuestId.matches("(?i)[0-9a-f]{16}")) {
+            return;
+        }
+
+        String playerName = player.getGameProfile().getName();
+        if (playerName == null || !playerName.matches("[A-Za-z0-9_]{1,16}")) {
+            CoreCraftMod.LOGGER.warn(
+                "Skipping FTB Quests progress sync for Core Craft quest {} because the player profile name is not a valid Minecraft username",
+                questId
+            );
+            return;
+        }
+
         try {
-            CoreCraftMod.LOGGER.debug("Core Craft quest {} completed by {} (FTB Quests bridge active via {})", questId, player.getGameProfile().getName(), apiClass);
-        } catch (RuntimeException | LinkageError e) {
-            CoreCraftMod.LOGGER.debug("FTB Quests bridge notification failed", e);
+            // Both interpolated command arguments are constrained to their
+            // documented safe alphabets before building the command string.
+            String command = "ftbquests change_progress " + playerName
+                + " complete " + ftbQuestId;
+            player.getServer().getCommands().performPrefixedCommand(
+                player.getServer().createCommandSourceStack().withPermission(2).withSuppressedOutput(),
+                command
+            );
+            // The command API has a void return on NeoForge 1.21.1 and an int
+            // return on Forge 1.20.1. Treat this as submission, not proof that
+            // an external quest ID existed or that the FTB quest was completed.
+            CoreCraftMod.LOGGER.debug(
+                "Submitted FTB Quests completion for Core Craft quest {} to external quest {} for {}",
+                questId, ftbQuestId, playerName
+            );
+        } catch (RuntimeException | LinkageError integrationFailure) {
+            CoreCraftMod.LOGGER.warn(
+                "FTB Quests progress sync failed for Core Craft quest {}; Core Craft rewards remain granted",
+                questId, integrationFailure
+            );
         }
     }
 }

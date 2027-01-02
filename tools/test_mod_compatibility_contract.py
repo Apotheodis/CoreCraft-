@@ -9,12 +9,14 @@ LOADERS = {
         "entrypoint": ROOT / "forge-1.20.1/src/main/java/dev/theosis/corecraft/CoreCraftMod.java",
         "client_events": ROOT / "forge-1.20.1/src/main/java/dev/theosis/corecraft/client/ClientEvents.java",
         "ftb_bridge": ROOT / "forge-1.20.1/src/main/java/dev/theosis/corecraft/compat/FtbQuestsBridge.java",
+        "config": ROOT / "forge-1.20.1/src/main/java/dev/theosis/corecraft/config/CoreCraftConfig.java",
     },
     "neoforge-1.21.1": {
         "metadata": ROOT / "neoforge-1.21.1/src/main/resources/META-INF/neoforge.mods.toml",
         "entrypoint": ROOT / "neoforge-1.21.1/src/main/java/dev/theosis/corecraft/CoreCraftMod.java",
         "client_events": ROOT / "neoforge-1.21.1/src/main/java/dev/theosis/corecraft/client/ClientEvents.java",
         "ftb_bridge": ROOT / "neoforge-1.21.1/src/main/java/dev/theosis/corecraft/compat/FtbQuestsBridge.java",
+        "config": ROOT / "neoforge-1.21.1/src/main/java/dev/theosis/corecraft/config/CoreCraftConfig.java",
     },
 }
 
@@ -161,13 +163,36 @@ class ModCompatibilityContractTests(unittest.TestCase):
                             f"{path.relative_to(ROOT)} must not link client-only classes",
                         )
 
+    def test_ftb_progress_mapping_is_opt_in_validated_and_server_authoritative(self):
+        for loader, files in LOADERS.items():
+            with self.subTest(loader=loader):
+                config = read_text(files["config"])
+                bridge = read_text(files["ftb_bridge"])
+                self.assertIn("Map<String, String> ftbQuestMappings", config)
+                self.assertIn("Values normalized = v.copy();", config)
+                self.assertIn("normalized.clamp();", config)
+                self.assertIn("return CoreCraftConfig.get().enableFtbQuestsBridge && isLoaded();", bridge)
+                self.assertIn('o.add("ftbQuestMappings", stringMap(normalized.ftbQuestMappings))', config)
+                self.assertIn('ftbQuestId.matches("(?i)[0-9a-f]{16}")', bridge)
+                self.assertIn('playerName.matches("[A-Za-z0-9_]{1,16}")', bridge)
+                self.assertIn('"ftbquests change_progress "', bridge)
+                self.assertIn(".withPermission(2)", bridge)
+                self.assertIn("FTB Quests progress sync failed", bridge)
+
+    def test_forge_build_includes_the_forge_maven_for_modlauncher(self):
+        forge_build = read_text(ROOT / "forge-1.20.1/build.gradle")
+        self.assertIn('name = "MinecraftForge"', forge_build)
+        self.assertIn('url = "https://maven.minecraftforge.net/"', forge_build)
+
     def test_compatibility_docs_do_not_claim_unimplemented_integrations(self):
         compatibility = read_text(ROOT / "docs/COMPATIBILITY.md")
         ftb = read_text(ROOT / "docs/FTB_QUESTS.md")
         self.assertIn("not a blanket guarantee", compatibility)
-        self.assertIn("does **not** yet create FTB quests", compatibility)
+        self.assertIn("explicitly configured quest ID mappings", compatibility)
         self.assertIn("**optional** companion mod", ftb)
-        self.assertIn("no-op apart from debug logging", ftb)
+        self.assertIn("ftbQuestMappings", ftb)
+        self.assertIn("Core Craft completion and Ruby rewards remain authoritative", ftb)
+        self.assertNotIn("no-op apart from debug logging", ftb)
         for stale_id in ("inventory_interactions", "immersiveui", "fwa"):
             self.assertNotIn(stale_id, compatibility)
 
