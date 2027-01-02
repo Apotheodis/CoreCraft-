@@ -254,8 +254,12 @@ public final class WebProjectileGameTests {
 
     @GameTest(template = "empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockBiomeTagFiltersUseCurrentEntityBiome(GameTestHelper helper) {
+        var capybaraRegistration = EntityRegistry.GENERATED_BULK.stream()
+            .filter(entry -> "capybara".equals(entry.getId().getPath()))
+            .findFirst()
+            .orElseThrow();
         CoreCraftEntity entity = helper.spawn(
-            EntityRegistry.GENERATED_BULK.get(0).get(), new Vec3(1.5D, 1.0D, 1.5D)
+            capybaraRegistration.get(), new Vec3(1.5D, 1.0D, 1.5D)
         );
         TagKey<Biome> desertTag = TagKey.create(
             Registries.BIOME, ResourceLocation.tryParse("corecraft:bedrock_biome_tags/desert")
@@ -271,7 +275,7 @@ public final class WebProjectileGameTests {
                 "operator": "MATCH_OPERATOR",
                 "value": "desert"
               },
-              "add": { "component_groups": ["corecraft:matching_bedrock_biome_tag"] }
+              "add": { "component_groups": ["cc:look_for_mud"] }
             }
             """.replace("MATCH_OPERATOR", matchingOperator));
         BedrockEntityEventRuntime.ExecutionResult matchingResult =
@@ -279,10 +283,10 @@ public final class WebProjectileGameTests {
         helper.assertTrue(matchingResult.appliedOperations() == 2
                 && matchingResult.unsupportedOperations() == 0,
             "the has_biome_tag filter must execute when its operator matches the entity's actual biome");
-        helper.assertTrue(entity.hasBedrockComponentGroup("corecraft:matching_bedrock_biome_tag"),
+        helper.assertTrue(entity.hasBedrockComponentGroup("cc:look_for_mud"),
             "a matching Bedrock biome tag must execute its guarded action");
 
-        entity.removeBedrockComponentGroup("corecraft:matching_bedrock_biome_tag");
+        entity.removeBedrockComponentGroup("cc:look_for_mud");
         JsonElement nonMatchingFilter = JsonParser.parseString("""
             {
               "filters": {
@@ -290,7 +294,7 @@ public final class WebProjectileGameTests {
                 "operator": "NON_MATCHING_OPERATOR",
                 "value": "desert"
               },
-              "add": { "component_groups": ["corecraft:nonmatching_bedrock_biome_tag"] }
+              "add": { "component_groups": ["cc:look_for_mud"] }
             }
             """.replace("NON_MATCHING_OPERATOR", nonMatchingOperator));
         BedrockEntityEventRuntime.ExecutionResult nonMatchingResult =
@@ -298,7 +302,7 @@ public final class WebProjectileGameTests {
         helper.assertTrue(nonMatchingResult.appliedOperations() == 1
                 && nonMatchingResult.unsupportedOperations() == 0,
             "a supported nonmatching biome-tag predicate must count its evaluation without executing the guarded action");
-        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:nonmatching_bedrock_biome_tag"),
+        helper.assertTrue(!entity.hasBedrockComponentGroup("cc:look_for_mud"),
             "a nonmatching Bedrock biome tag must not execute its guarded action");
 
         JsonElement unknownTag = JsonParser.parseString("""
