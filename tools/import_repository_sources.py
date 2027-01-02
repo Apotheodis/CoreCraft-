@@ -298,6 +298,8 @@ def behavior_payloads(body: Any) -> dict[str, Any]:
 
 
 AI_GOAL_AUDIT_COMPONENTS = {
+    "minecraft:home",
+    "minecraft:dweller",
     "minecraft:behavior.move_indoors",
     "minecraft:behavior.move_outdoors",
     "minecraft:behavior.move_towards_dwelling_restriction",

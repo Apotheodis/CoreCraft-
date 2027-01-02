@@ -797,6 +797,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 case "minecraft:behavior.follow_owner" -> 2;
                 case "minecraft:behavior.move_indoors" -> 0;
                 case "minecraft:behavior.go_home" -> 0;
+                case "minecraft:behavior.restrict_open_door" -> 0;
                 case "minecraft:behavior.look_at_player" -> 6;
                 case "minecraft:behavior.random_look_around" -> 7;
                 default -> 5;
@@ -807,6 +808,8 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             switch (behavior) {
                 case "minecraft:behavior.float" ->
                     addBedrockGoal(priority, new FloatGoal(this), false);
+                case "minecraft:behavior.restrict_open_door" ->
+                    addBedrockGoal(priority, new BedrockRestrictOpenDoorGoal(this), false);
                 case "minecraft:behavior.open_door" -> {
                     if (!(this.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation navigation)
                         || !navigation.canOpenDoors() || !navigation.canPassDoors()) continue;
@@ -2567,6 +2570,107 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 + ", lastDestination=" + this.lastSelectedDestination
                 + ", lastPathEnd=" + this.lastSelectedPathEnd
                 + ", lastNavPathEnd=" + this.lastNavigationPathEnd;
+        }
+    }
+
+    /**
+     * Java adaptation of Bedrock restrict_open_door. At night, a covered entity
+     * standing beside a door temporarily disables door opening and passing so
+     * competing movement goals cannot take it back outdoors.
+     */
+    static final class BedrockRestrictOpenDoorGoal extends Goal {
+        private static final double DOOR_PROXIMITY_SQR = 6.25D;
+        private final CoreCraftEntity mob;
+        private net.minecraft.core.BlockPos doorPosition;
+        private boolean previousCanOpenDoors;
+        private boolean previousCanPassDoors;
+
+        BedrockRestrictOpenDoorGoal(CoreCraftEntity mob) {
+            this.mob = mob;
+            this.setFlags(java.util.EnumSet.of(Goal.Flag.MOVE));
+        }
+
+        private boolean isNight() {
+            long timeOfDay = Math.floorMod(this.mob.level().getDayTime(), 24000L);
+            return timeOfDay >= 13000L && timeOfDay < 23000L;
+        }
+
+        private boolean isIndoors() {
+            return this.mob.level().hasChunkAt(this.mob.blockPosition())
+                && !this.mob.level().canSeeSky(this.mob.blockPosition());
+        }
+
+        private net.minecraft.core.BlockPos findNearbyDoor() {
+            net.minecraft.core.BlockPos origin = this.mob.blockPosition();
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dx = -2; dx <= 2; dx++) {
+                    for (int dz = -2; dz <= 2; dz++) {
+                        net.minecraft.core.BlockPos candidate = origin.offset(dx, dy, dz);
+                        if (!this.mob.level().hasChunkAt(candidate)) continue;
+                        net.minecraft.world.level.block.state.BlockState state =
+                            this.mob.level().getBlockState(candidate);
+                        if (!(state.getBlock() instanceof net.minecraft.world.level.block.DoorBlock)) continue;
+                        net.minecraft.core.BlockPos lower = state.getValue(
+                            net.minecraft.world.level.block.DoorBlock.HALF)
+                            == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER
+                            ? candidate.below() : candidate;
+                        if (!(this.mob.level().getBlockState(lower).getBlock()
+                            instanceof net.minecraft.world.level.block.DoorBlock)) continue;
+                        if (this.mob.distanceToSqr(
+                                lower.getX() + 0.5D, lower.getY(), lower.getZ() + 0.5D)
+                            <= DOOR_PROXIMITY_SQR) {
+                            return lower.immutable();
+                        }
+                    }
+                }
+            }
+            return null;
+        }
+
+        @Override
+        public boolean canUse() {
+            if (this.mob.isPassenger() || this.mob.isLeashed() || !isNight() || !isIndoors()
+                || !(this.mob.getNavigation()
+                    instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation)) {
+                return false;
+            }
+            this.doorPosition = findNearbyDoor();
+            return this.doorPosition != null;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return this.doorPosition != null && isNight() && isIndoors()
+                && this.mob.level().hasChunkAt(this.doorPosition)
+                && this.mob.level().getBlockState(this.doorPosition).getBlock()
+                    instanceof net.minecraft.world.level.block.DoorBlock
+                && this.mob.distanceToSqr(this.doorPosition.getX() + 0.5D,
+                    this.doorPosition.getY(), this.doorPosition.getZ() + 0.5D)
+                    <= DOOR_PROXIMITY_SQR;
+        }
+
+        @Override
+        public void start() {
+            if (!(this.mob.getNavigation()
+                instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation navigation)) {
+                this.doorPosition = null;
+                return;
+            }
+            this.previousCanOpenDoors = navigation.canOpenDoors();
+            this.previousCanPassDoors = navigation.canPassDoors();
+            navigation.stop();
+            navigation.setCanOpenDoors(false);
+            navigation.setCanPassDoors(false);
+        }
+
+        @Override
+        public void stop() {
+            if (this.mob.getNavigation()
+                instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation navigation) {
+                navigation.setCanOpenDoors(this.previousCanOpenDoors);
+                navigation.setCanPassDoors(this.previousCanPassDoors);
+            }
+            this.doorPosition = null;
         }
     }
 

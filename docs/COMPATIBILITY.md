@@ -52,6 +52,16 @@ The following projects publish builds for the relevant game/loader families acco
 
 These are test-pack pins, not declared Core Craft dependencies. Recheck their release pages before each compatibility campaign because mod files and loader support can change independently.
 
+## Automated optional-integration boundary checks
+
+The compatibility-contract Python test suite also guards the optional-integration
+boundary in both loader source trees. Fancy Tab Sections API references must remain
+confined to its integration bridge and section implementation, and FTB Quests class
+names must remain confined to the reflective `FtbQuestsBridge`. The loader entrypoints
+must gate Fancy Tab Sections by mod ID and catch linkage/runtime failures so the
+vanilla creative tab and standalone progression remain available. These are
+source-level regression checks; they do not replace mixed-mod runtime testing.
+
 ## Required compatibility test profiles
 
 Run the following in both loader lanes where a compatible release exists. Use a clean world for startup tests and a disposable copy for data/world migration tests.

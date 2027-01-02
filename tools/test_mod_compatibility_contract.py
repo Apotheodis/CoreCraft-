@@ -95,6 +95,72 @@ class ModCompatibilityContractTests(unittest.TestCase):
                 )
                 self.assertIn('"dev.ftb.mods.ftbquests.quest.ServerQuestFile"', bridge)
 
+    def test_optional_api_references_are_confined_to_integration_adapters(self):
+        for loader, files in LOADERS.items():
+            with self.subTest(loader=loader):
+                source_root = ROOT / loader / "src/main/java"
+                java_sources = {
+                    path.relative_to(source_root): read_text(path)
+                    for path in source_root.rglob("*.java")
+                }
+                fancy_references = {
+                    path for path, source in java_sources.items()
+                    if "net.mcexpanded.fancytabsections" in source
+                }
+                ftb_references = {
+                    path for path, source in java_sources.items()
+                    if "dev.ftb.mods.ftbquests" in source
+                }
+                self.assertEqual(
+                    fancy_references,
+                    {
+                        Path("dev/theosis/corecraft/compat/FancyTabIntegration.java"),
+                        Path("dev/theosis/corecraft/tabs/CoreCraftSection.java"),
+                    },
+                    "Fancy Tab Sections references must stay in its isolated adapter surface",
+                )
+                self.assertEqual(
+                    ftb_references,
+                    {Path("dev/theosis/corecraft/compat/FtbQuestsBridge.java")},
+                    "FTB Quests class names must stay in its reflective bridge",
+                )
+
+                entrypoint = java_sources[Path("dev/theosis/corecraft/CoreCraftMod.java")]
+                fancy_bridge = java_sources[Path("dev/theosis/corecraft/compat/FancyTabIntegration.java")]
+                fancy_section = java_sources[Path("dev/theosis/corecraft/tabs/CoreCraftSection.java")]
+                ftb_bridge = java_sources[Path("dev/theosis/corecraft/compat/FtbQuestsBridge.java")]
+                self.assertIn('isLoaded("fancytabsections")', entrypoint)
+                self.assertIn("catch (LinkageError | RuntimeException", entrypoint)
+                self.assertIn("FancyTabSections.addSection", fancy_bridge)
+                self.assertIn("new CoreCraftSection()", fancy_bridge)
+                self.assertIn("extends SectionColored", fancy_section)
+                self.assertIn("Class.forName(name, false", ftb_bridge)
+                self.assertIn("ClassNotFoundException | LinkageError", ftb_bridge)
+                self.assertNotIn("import dev.ftb.mods.ftbquests", ftb_bridge)
+
+    def test_common_compatibility_and_config_packages_do_not_link_client_classes(self):
+        forbidden_prefixes = (
+            "net.minecraft.client.",
+            "net.minecraftforge.client.",
+            "net.neoforged.neoforge.client.",
+        )
+        for loader, files in LOADERS.items():
+            with self.subTest(loader=loader):
+                source_root = ROOT / loader / "src/main/java"
+                common_sources = [
+                    files["entrypoint"],
+                    *sorted((source_root / "dev/theosis/corecraft/compat").rglob("*.java")),
+                    *sorted((source_root / "dev/theosis/corecraft/config").rglob("*.java")),
+                ]
+                for path in common_sources:
+                    source = read_text(path)
+                    for prefix in forbidden_prefixes:
+                        self.assertNotIn(
+                            prefix,
+                            source,
+                            f"{path.relative_to(ROOT)} must not link client-only classes",
+                        )
+
     def test_compatibility_docs_do_not_claim_unimplemented_integrations(self):
         compatibility = read_text(ROOT / "docs/COMPATIBILITY.md")
         ftb = read_text(ROOT / "docs/FTB_QUESTS.md")
