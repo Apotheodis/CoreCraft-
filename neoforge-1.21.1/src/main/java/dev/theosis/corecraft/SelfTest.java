@@ -83,6 +83,13 @@ public final class SelfTest {
         CoreCraftConfig.Values c = CoreCraftConfig.fromJson("{\"soldierSpawnScaling\": 99, \"soldierHealthMultiplier\": -3,"
             + " \"soldierDamageMultiplier\": 1e9, \"soldierPatrolRadius\": 0, \"portalCooldownTicks\": -5,"
             + " \"particleDensity\": -1, \"soldierGuardHostiles\": false}");
+        CoreCraftConfig.Values mappings = CoreCraftConfig.fromJson("{\"ftbQuestMappings\":{\"farming_common\":\"abcdef0123456789\",\"bad key\":\"0123456789ABCDEF\",\"adventure_rare\":\"not-a-quest-id\"}}");
+        check(mappings.ftbQuestMappings.size() == 1 && "ABCDEF0123456789".equals(mappings.ftbQuestMappings.get("farming_common")),
+            "config accepts mapped FTB quest IDs, normalizes case, and rejects invalid keys or IDs");
+        CoreCraftConfig.Values mappingCopy = mappings.copy();
+        mappingCopy.ftbQuestMappings.put("mining_common", "0123456789ABCDEF");
+        check(!mappings.ftbQuestMappings.containsKey("mining_common"), "config copies FTB quest mappings without sharing mutable state");
+
         check(c.soldierSpawnScaling == 4.0D, "config clamps spawn scaling high");
         check(c.soldierHealthMultiplier == 0.1D, "config clamps health multiplier low");
         check(c.soldierDamageMultiplier == 10.0D, "config clamps damage multiplier high");
@@ -102,9 +109,12 @@ public final class SelfTest {
         w.portalCooldownTicks = 123;
         w.particleDensity = 0.5D;
         w.enableFtbQuestsBridge = false;
+        w.ftbQuestMappings.put("adventure_rare", "0123456789abcdef");
         CoreCraftConfig.save(file, w);
+        check("0123456789abcdef".equals(w.ftbQuestMappings.get("adventure_rare")), "config serialization does not mutate the caller");
         CoreCraftConfig.Values r = CoreCraftConfig.load(file, false);
         check(r.portalCooldownTicks == 123 && r.particleDensity == 0.5D && !r.enableFtbQuestsBridge, "config JSON round-trip");
+        check("0123456789ABCDEF".equals(r.ftbQuestMappings.get("adventure_rare")), "config persists FTB quest mappings through JSON round-trip");
         String first = Files.readString(file, StandardCharsets.UTF_8);
         CoreCraftConfig.save(file, r);
         check(first.equals(Files.readString(file, StandardCharsets.UTF_8)), "config serialization deterministic");
