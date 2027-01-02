@@ -7,6 +7,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.util.Collections;
 import dev.theosis.corecraft.config.CoreCraftConfig;
+import dev.theosis.corecraft.entity.BedrockDwellerProfile;
 import dev.theosis.corecraft.entity.CoreCraftEntityProfiles;
 import dev.theosis.corecraft.entity.SpiritMob;
 import dev.theosis.corecraft.systems.JavelinRules;
@@ -57,6 +58,7 @@ public final class SelfTest {
         entityRegistrationChecks();
         Path resourceRoot = args.length > 1 ? Path.of(args[1]) : Path.of("src", "main", "resources", "data", "corecraft");
         entityProfileChecks(resourceRoot);
+        bedrockDwellerChecks();
         bedrockRendererResourceChecks();
         contentChecks(resourceRoot);
         weaponAndRecruitmentChecks();
@@ -937,6 +939,51 @@ public final class SelfTest {
         check(catalog.stream().allMatch(registered::contains), "every catalog entity is registered (fields + generated)");
         check(registered.size() == gen.size() + fields.size(), "no duplicate registrations");
         System.out.println("  entity registration coverage: " + catalog.size() + " cataloged, " + gen.size() + " generated, " + fields.size() + " dedicated fields");
+    }
+
+
+    private static void bedrockDwellerChecks() {
+        BedrockDwellerProfile villager = BedrockDwellerProfile.resolve(
+            "corecraft:advanced_arctic_villager", Set.of()).orElse(null);
+        check(villager != null
+            && "village".equals(villager.dwellingType())
+            && "inhabitant".equals(villager.role())
+            && villager.canFindPoi() && villager.canMigrate()
+            && villager.firstFoundingReward() == 5
+            && villager.updateIntervalBase() == 60
+            && villager.updateIntervalVariant() == 40
+            && villager.preferredProfession() == null,
+            "dweller resolver preserves the advanced villager root component");
+
+        BedrockDwellerProfile armorer = BedrockDwellerProfile.resolve(
+            "corecraft:advanced_arctic_villager", Set.of("armorer")).orElse(null);
+        check(armorer != null && "inhabitant".equals(armorer.role())
+            && "armorer".equals(armorer.preferredProfession()),
+            "active villager profession group overrides dweller preferred_profession");
+
+        BedrockDwellerProfile soldier = BedrockDwellerProfile.resolve(
+            "corecraft:advanced_arctic_soldier", Set.of()).orElse(null);
+        check(soldier != null && "inhabitant".equals(soldier.role())
+            && soldier.canFindPoi() && soldier.canMigrate(),
+            "dweller resolver preserves the advanced soldier root component");
+
+        BedrockDwellerProfile inactiveGolem = BedrockDwellerProfile.resolve(
+            "corecraft:arctic_iron_golem", Set.of()).orElse(null);
+        BedrockDwellerProfile villageGolem = BedrockDwellerProfile.resolve(
+            "corecraft:arctic_iron_golem", Set.of("minecraft:village_created")).orElse(null);
+        check(inactiveGolem == null && villageGolem != null
+            && "defender".equals(villageGolem.role())
+            && !villageGolem.canFindPoi() && villageGolem.canMigrate()
+            && villageGolem.firstFoundingReward() == 0,
+            "village-created golem group supplies its defender dweller profile");
+
+        BedrockDwellerProfile unknownGroup = BedrockDwellerProfile.resolve(
+            "corecraft:advanced_arctic_villager", Set.of("corecraft:not_a_source_group")).orElse(null);
+        check(unknownGroup != null && "inhabitant".equals(unknownGroup.role())
+            && unknownGroup.preferredProfession() == null,
+            "unknown active groups cannot fabricate or replace dweller data");
+        check(BedrockDwellerProfile.resolve("corecraft:not_a_source_entity", Set.of()).isEmpty(),
+            "entities without a source dweller component remain unsupported");
     }
 
 }
