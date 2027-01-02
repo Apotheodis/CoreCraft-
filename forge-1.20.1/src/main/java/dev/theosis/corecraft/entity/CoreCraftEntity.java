@@ -51,7 +51,7 @@ import net.minecraft.world.SimpleContainer;
  * Bedrock component-group membership and entity properties are persisted as
  * source state. Health, movement and attack payloads are adapted to vanilla attributes.
  */
-public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubject, BedrockFamilySubject, OwnableEntity, InventoryCarrier {
+public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubject, BedrockFamilySubject, BedrockEntityEventSubject, OwnableEntity, InventoryCarrier {
     private static final String BEDROCK_GROUPS_TAG = "CoreCraftBedrockGroups";
     private static final String BEDROCK_PROPERTIES_TAG = "CoreCraftBedrockProperties";
     private static final String BEDROCK_OWNER_TAG = "CoreCraftBedrockOwner";
@@ -137,8 +137,14 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         }
     }
 
-    final String getBedrockEntityId() {
+    @Override
+    public final String getBedrockEntityId() {
         return BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
+    }
+
+    @Override
+    public final Entity getBedrockEntity() {
+        return this;
     }
 
     /**
@@ -2720,6 +2726,13 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 home.getX() + 0.5D, home.getY(), home.getZ() + 0.5D) <= this.goalRadiusSqr;
         }
 
+        // PathNavigation's accuracy parameter lets the route terminate near the
+        // home block. Match that tolerance to Bedrock goal_radius; isAtHome()
+        // remains the authoritative squared-distance check before dispatching events.
+        private int homePathAccuracy() {
+            return Math.max(1, (int) Math.ceil(Math.sqrt(this.goalRadiusSqr)));
+        }
+
         private boolean isNearPathEnd() {
             net.minecraft.world.level.pathfinder.Path path = this.mob.getNavigation().getPath();
             if (path == null || path.isDone() || path.getEndNode() == null) return true;
@@ -2761,7 +2774,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             }
             this.pathAttempts++;
             net.minecraft.world.level.pathfinder.Path path =
-                this.mob.getNavigation().createPath(home, 0);
+                this.mob.getNavigation().createPath(home, homePathAccuracy());
             if (path == null || !path.canReach()) {
                 this.pathFailures++;
                 this.lastPathFailureReason = path == null ? "null-home-path" : "unreachable-home-path";
@@ -2819,7 +2832,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             this.nextRepathTick = this.mob.tickCount + 10;
             net.minecraft.core.BlockPos home = homePosition();
             net.minecraft.world.level.pathfinder.Path path = home == null
-                ? null : this.mob.getNavigation().createPath(home, 0);
+                ? null : this.mob.getNavigation().createPath(home, homePathAccuracy());
             if (path == null || !path.canReach()
                 || !this.mob.getNavigation().moveTo(path, this.speedMultiplier)) {
                 if (!isAtHome()) {

@@ -5,6 +5,7 @@ import com.mojang.authlib.GameProfile;
 import java.util.UUID;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntTag;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
@@ -177,6 +178,57 @@ public final class CoreCraftEntityAiGameTests {
             "rebuilding active-group goals preserves root goals");
         helper.succeed();
     }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 100)
+    public static void advancedVillagerExecutesAndPersistsBedrockGroupAndPropertyEvents(GameTestHelper helper) {
+        ResourceLocation villagerId = ResourceLocation.tryParse("corecraft:advanced_arctic_villager");
+        helper.assertTrue(villagerId != null && BuiltInRegistries.ENTITY_TYPE.containsKey(villagerId),
+            "advanced arctic villager has a dedicated registered Java entity type");
+        var spawned = helper.spawn(BuiltInRegistries.ENTITY_TYPE.get(villagerId),
+            new Vec3(24.5D, 1.0D, 24.5D));
+        helper.assertTrue(spawned instanceof AdvancedVillager,
+            "the source advanced villager is not routed through the generic mob runtime");
+        AdvancedVillager villager = (AdvancedVillager) spawned;
+
+        var addResult = BedrockEntityEventRuntime.execute(villager, JsonParser.parseString(
+            "{\"add\":{\"component_groups\":\"minecraft:celebrate\"}}"));
+        helper.assertTrue(addResult.appliedOperations() == 1 && addResult.unsupportedOperations() == 0,
+            "the Bedrock event executor applies component groups to AdvancedVillager");
+        helper.assertTrue(villager.getBedrockComponentIds().contains("minecraft:behavior.move_outdoors"),
+            "the active celebrate group exposes its source move_outdoors component");
+
+        var invalidGroupResult = BedrockEntityEventRuntime.execute(villager, JsonParser.parseString(
+            "{\"add\":{\"component_groups\":\"corecraft:not_a_source_group\"}}"));
+        helper.assertTrue(invalidGroupResult.appliedOperations() == 0
+                && invalidGroupResult.unsupportedOperations() == 1
+                && !villager.hasBedrockComponentGroup("corecraft:not_a_source_group"),
+            "unknown component groups fail closed instead of being persisted as active source state");
+
+        var propertyResult = BedrockEntityEventRuntime.execute(villager, JsonParser.parseString(
+            "{\"set_property\":{\"cc:event_test\":7}}"));
+        helper.assertTrue(propertyResult.appliedOperations() == 1 && propertyResult.unsupportedOperations() == 0,
+            "the Bedrock event executor sets a typed property on AdvancedVillager");
+
+        CompoundTag saved = new CompoundTag();
+        villager.addAdditionalSaveData(saved);
+        AdvancedVillager restored = (AdvancedVillager) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(villagerId), new Vec3(28.5D, 1.0D, 28.5D));
+        restored.readAdditionalSaveData(saved);
+        var restoredProperty = restored.getBedrockProperty("cc:event_test");
+        helper.assertTrue(restored.hasBedrockComponentGroup("minecraft:celebrate"),
+            "source component-group membership survives entity save/load");
+        helper.assertTrue(restoredProperty instanceof IntTag intTag && intTag.getAsInt() == 7,
+            "source event properties survive entity save/load");
+
+        var removeResult = BedrockEntityEventRuntime.execute(restored, JsonParser.parseString(
+            "{\"remove\":{\"component_groups\":\"minecraft:celebrate\"}}"));
+        helper.assertTrue(removeResult.appliedOperations() == 1
+                && !restored.hasBedrockComponentGroup("minecraft:celebrate"),
+            "the Bedrock event executor removes component groups from AdvancedVillager");
+        helper.succeed();
+    }
+
 
     @PrefixGameTestTemplate(false)
     @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft_move_indoors", timeoutTicks = 220)
