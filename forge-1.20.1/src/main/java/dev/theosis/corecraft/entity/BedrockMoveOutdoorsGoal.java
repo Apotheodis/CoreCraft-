@@ -162,7 +162,7 @@ final class BedrockMoveOutdoorsGoal extends Goal {
 
         for (int index = 0; index < candidates.size() && index < this.searchCount; index++) {
             BlockPos candidate = candidates.get(index);
-            Path path = this.mob.getNavigation().createPath(candidate, 0);
+            Path path = this.mob.getNavigation().createPath(candidate, 1);
             if (path == null) continue;
             net.minecraft.world.level.pathfinder.Node endNode = path.getEndNode();
             BlockPos pathEnd = endNode == null ? null
