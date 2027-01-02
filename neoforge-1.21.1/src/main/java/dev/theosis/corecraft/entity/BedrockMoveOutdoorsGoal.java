@@ -154,6 +154,12 @@ final class BedrockMoveOutdoorsGoal extends Goal {
             }
         }
 
+        // Prefer the nearest reachable outdoor stand positions over vertical shortcuts
+        // such as the top of the shelter roof. Sorting the bounded candidate set
+        // prevents those higher positions from consuming the source search_count.
+        candidates.sort(java.util.Comparator.comparingDouble(candidate ->
+            this.mob.distanceToSqr(candidate.getX() + 0.5D, candidate.getY(), candidate.getZ() + 0.5D)));
+
         for (int index = 0; index < candidates.size() && index < this.searchCount; index++) {
             BlockPos candidate = candidates.get(index);
             Path path = this.mob.getNavigation().createPath(candidate, 0);
