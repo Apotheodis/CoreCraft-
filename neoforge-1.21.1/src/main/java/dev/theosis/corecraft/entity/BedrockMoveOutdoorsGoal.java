@@ -39,6 +39,11 @@ final class BedrockMoveOutdoorsGoal extends Goal {
     private Path destinationPath;
     private int unsafePathEndpoints;
     private String firstRejectedPathEnd = "none";
+    private int lastScannedPositions;
+    private int lastCandidateCount;
+    private int lastPathAttempts;
+    private int lastNullPathCount;
+    private String firstAttemptedCandidate = "none";
     private int cooldownTicks;
     private int timeoutCooldownTicks = 160;
     private int searchHorizontalRange = DEFAULT_SEARCH_HORIZONTAL_RANGE;
@@ -123,6 +128,11 @@ final class BedrockMoveOutdoorsGoal extends Goal {
         this.destinationPath = null;
         this.unsafePathEndpoints = 0;
         this.firstRejectedPathEnd = "none";
+        this.lastScannedPositions = 0;
+        this.lastCandidateCount = 0;
+        this.lastPathAttempts = 0;
+        this.lastNullPathCount = 0;
+        this.firstAttemptedCandidate = "none";
         BlockPos origin = this.mob.blockPosition();
         List<BlockPos> candidates = new ArrayList<>();
         int scannedPositions = 0;
@@ -154,16 +164,25 @@ final class BedrockMoveOutdoorsGoal extends Goal {
             }
         }
 
-        // Prefer the nearest reachable outdoor stand positions over vertical shortcuts
-        // such as the top of the shelter roof. Sorting the bounded candidate set
-        // prevents those higher positions from consuming the source search_count.
-        candidates.sort(java.util.Comparator.comparingDouble(candidate ->
-            this.mob.distanceToSqr(candidate.getX() + 0.5D, candidate.getY(), candidate.getZ() + 0.5D)));
+        this.lastScannedPositions = scannedPositions;
+        this.lastCandidateCount = candidates.size();
 
-        for (int index = 0; index < candidates.size() && index < this.searchCount; index++) {
-            BlockPos candidate = candidates.get(index);
-            Path path = this.mob.getNavigation().createPath(candidate, 0);
-            if (path == null) continue;
+        // Bedrock search_count is a limit on attempts, not a reason to test ten
+        // adjacent points behind the same wall. Spread those bounded attempts
+        // across the surrounding directions so an available doorway/route is not
+        // starved by geometrically-close but unreachable locations.
+        List<BlockPos> orderedCandidates = orderCandidatesAcrossDirections(candidates, origin);
+        for (int index = 0; index < orderedCandidates.size() && index < this.searchCount; index++) {
+            BlockPos candidate = orderedCandidates.get(index);
+            this.lastPathAttempts++;
+            if ("none".equals(this.firstAttemptedCandidate)) {
+                this.firstAttemptedCandidate = String.valueOf(candidate);
+            }
+            Path path = this.mob.getNavigation().createPath(candidate, 1);
+            if (path == null) {
+                this.lastNullPathCount++;
+                continue;
+            }
             net.minecraft.world.level.pathfinder.Node endNode = path.getEndNode();
             BlockPos pathEnd = endNode == null ? null
                 : new BlockPos(endNode.x, endNode.y, endNode.z);
@@ -188,6 +207,40 @@ final class BedrockMoveOutdoorsGoal extends Goal {
                 : "no-loaded-safe-outdoor-position")
             : "no-reachable-outdoor-position";
         return false;
+    }
+
+    private List<BlockPos> orderCandidatesAcrossDirections(List<BlockPos> candidates, BlockPos origin) {
+        int bucketCount = Math.min(8, Math.max(1, this.searchCount));
+        List<List<BlockPos>> sectors = new ArrayList<>(bucketCount);
+        for (int i = 0; i < bucketCount; i++) sectors.add(new ArrayList<>());
+
+        for (BlockPos candidate : candidates) {
+            double dx = candidate.getX() + 0.5D - this.mob.getX();
+            double dz = candidate.getZ() + 0.5D - this.mob.getZ();
+            double angle = Math.atan2(dz, dx);
+            int bucket = (int) Math.floor((angle + Math.PI) / (Math.PI * 2.0D) * bucketCount);
+            bucket = Math.max(0, Math.min(bucketCount - 1, bucket));
+            sectors.get(bucket).add(candidate);
+        }
+
+        java.util.Comparator<BlockPos> preference = java.util.Comparator
+            .comparingInt((BlockPos candidate) -> Math.abs(candidate.getY() - origin.getY()))
+            .thenComparingDouble(candidate -> this.mob.distanceToSqr(
+                candidate.getX() + 0.5D, candidate.getY(), candidate.getZ() + 0.5D));
+        for (List<BlockPos> sector : sectors) sector.sort(preference);
+
+        List<BlockPos> ordered = new ArrayList<>(candidates.size());
+        for (int round = 0; ordered.size() < candidates.size(); round++) {
+            boolean added = false;
+            for (List<BlockPos> sector : sectors) {
+                if (round < sector.size()) {
+                    ordered.add(sector.get(round));
+                    added = true;
+                }
+            }
+            if (!added) break;
+        }
+        return ordered;
     }
 
     private boolean isAtOutdoorDestination() {
@@ -288,6 +341,11 @@ final class BedrockMoveOutdoorsGoal extends Goal {
             + ", selectedDestination=" + this.lastSelectedDestination
             + ", unsafePathEndpoints=" + this.unsafePathEndpoints
             + ", firstRejectedPathEnd=" + this.firstRejectedPathEnd
+            + ", scannedPositions=" + this.lastScannedPositions
+            + ", candidates=" + this.lastCandidateCount
+            + ", pathAttempts=" + this.lastPathAttempts
+            + ", nullPaths=" + this.lastNullPathCount
+            + ", firstAttemptedCandidate=" + this.firstAttemptedCandidate
             + ", cooldownTicks=" + this.cooldownTicks
             + ", travelTicks=" + this.travelTicks
             + ", completed=" + this.completed
