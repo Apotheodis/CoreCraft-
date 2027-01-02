@@ -138,6 +138,29 @@ class ModCompatibilityContractTests(unittest.TestCase):
                 self.assertIn("ClassNotFoundException | LinkageError", ftb_bridge)
                 self.assertNotIn("import dev.ftb.mods.ftbquests", ftb_bridge)
 
+    def test_common_compatibility_and_config_packages_do_not_link_client_classes(self):
+        forbidden_prefixes = (
+            "net.minecraft.client.",
+            "net.minecraftforge.client.",
+            "net.neoforged.neoforge.client.",
+        )
+        for loader, files in LOADERS.items():
+            with self.subTest(loader=loader):
+                source_root = ROOT / loader / "src/main/java"
+                common_sources = [
+                    files["entrypoint"],
+                    *sorted((source_root / "dev/theosis/corecraft/compat").rglob("*.java")),
+                    *sorted((source_root / "dev/theosis/corecraft/config").rglob("*.java")),
+                ]
+                for path in common_sources:
+                    source = read_text(path)
+                    for prefix in forbidden_prefixes:
+                        self.assertNotIn(
+                            prefix,
+                            source,
+                            f"{path.relative_to(ROOT)} must not link client-only classes",
+                        )
+
     def test_compatibility_docs_do_not_claim_unimplemented_integrations(self):
         compatibility = read_text(ROOT / "docs/COMPATIBILITY.md")
         ftb = read_text(ROOT / "docs/FTB_QUESTS.md")
