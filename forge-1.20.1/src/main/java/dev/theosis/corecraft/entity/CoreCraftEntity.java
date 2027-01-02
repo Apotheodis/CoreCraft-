@@ -2258,7 +2258,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
     static final class BedrockMoveIndoorsGoal extends Goal {
         private static final int INDOOR_SEARCH_HORIZONTAL_RADIUS = 8;
         private static final int INDOOR_SEARCH_VERTICAL_RADIUS = 3;
-        private static final int MAX_PATH_CANDIDATES = 12;
+        private static final int MAX_PATH_CANDIDATES = 64;
         private static final int MAX_TRAVEL_TICKS = 600;
         private final CoreCraftEntity mob;
         private final double speedMultiplier;
