@@ -1190,6 +1190,14 @@ public final class BedrockEntityEventRuntime {
             return;
         }
         String groupId = group.getAsString();
+        // Component-group actions must reference a group in this entity's imported
+        // Bedrock definition. Do not persist typoed or cross-entity group IDs.
+        JsonElement sourceGroup = BedrockEntityEventRegistry.getComponentGroup(
+            entity.getBedrockEntityId(), groupId);
+        if (sourceGroup == null || !sourceGroup.isJsonObject()) {
+            counter.unsupported++;
+            return;
+        }
         if (add) entity.addBedrockComponentGroup(groupId);
         else entity.removeBedrockComponentGroup(groupId);
         counter.applied++;

@@ -28,7 +28,7 @@ public final class CoreCraftConfig {
 
     /** Mutable value holder; clamp() enforces ranges. */
     public static final class Values {
-        /** Multiplier applied to soldier spawn weight where spawn rules are data-driven (reserved scaling knob). */
+        /** Reserved multiplier for future data-driven natural soldier spawn weights; does not affect patrol radius. */
         public double soldierSpawnScaling = 1.0D;
         public double soldierHealthMultiplier = 1.0D;
         public double soldierDamageMultiplier = 1.0D;

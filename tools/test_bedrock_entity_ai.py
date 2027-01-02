@@ -39,6 +39,11 @@ class GenericBedrockAiTests(unittest.TestCase):
         self.assertIn("isSafeIndoorPosition", source)
         self.assertIn("INDOOR_SEARCH_HORIZONTAL_RADIUS", source)
         self.assertIn("timeout_cooldown", source)
+        self.assertIn("isSafeIndoorPosition(pathEnd)", source)
+        self.assertIn("lastSelectedDestination = pathEnd.immutable()", source)
+        self.assertIn("lastSelectedDestination = null", source)
+        self.assertIn('lastSelectedPathEnd = "none"', source)
+        self.assertIn("unsafePathEndpoints", source)
 
     def test_go_home_path_accuracy_respects_source_goal_radius(self):
         relative = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")

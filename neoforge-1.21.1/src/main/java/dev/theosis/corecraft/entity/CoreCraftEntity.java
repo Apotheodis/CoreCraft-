@@ -817,6 +817,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 case "minecraft:behavior.follow_owner" -> 2;
                 case "minecraft:behavior.move_indoors" -> 0;
                 case "minecraft:behavior.go_home" -> 0;
+                case "minecraft:behavior.restrict_open_door" -> 0;
                 case "minecraft:behavior.look_at_player" -> 6;
                 case "minecraft:behavior.random_look_around" -> 7;
                 default -> 5;
@@ -827,6 +828,8 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             switch (behavior) {
                 case "minecraft:behavior.float" ->
                     addBedrockGoal(priority, new FloatGoal(this), false);
+                case "minecraft:behavior.restrict_open_door" ->
+                    addBedrockGoal(priority, new BedrockRestrictOpenDoorGoal(this), false);
                 case "minecraft:behavior.open_door" -> {
                     if (!(this.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation navigation)
                         || !navigation.canOpenDoors() || !navigation.canPassDoors()) continue;
@@ -1294,6 +1297,24 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             }
         }
         return "move-indoors-goal-not-registered";
+    }
+
+    final net.minecraft.core.BlockPos getBedrockMoveIndoorsFirstRejectedCandidate() {
+        for (net.minecraft.world.entity.ai.goal.Goal goal : this.bedrockGoals) {
+            if (goal instanceof BedrockMoveIndoorsGoal moveIndoors) {
+                return moveIndoors.getFirstRejectedCandidate();
+            }
+        }
+        return null;
+    }
+
+    final net.minecraft.core.BlockPos getBedrockMoveIndoorsLastSelectedDestination() {
+        for (net.minecraft.world.entity.ai.goal.Goal goal : this.bedrockGoals) {
+            if (goal instanceof BedrockMoveIndoorsGoal moveIndoors) {
+                return moveIndoors.getLastSelectedDestination();
+            }
+        }
+        return null;
     }
 
     final String getBedrockFollowOwnerDebugState() {
@@ -2265,11 +2286,29 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         private final int timeoutCooldownTicks;
         private net.minecraft.core.BlockPos destination;
         private net.minecraft.world.level.pathfinder.Path destinationPath;
+        private net.minecraft.core.BlockPos lastSelectedDestination;
+        private String lastSelectedPathEnd = "none";
+        private String lastNavigationPathEnd = "none";
+        private double lastPositionX;
+        private double lastPositionY;
+        private double lastPositionZ;
         private int cooldownTicks;
         private int travelTicks;
         private boolean completed;
         private boolean failed;
+        private net.minecraft.core.BlockPos firstRejectedCandidate;
         private String lastFailureReason = "not-attempted";
+        private final java.util.List<net.minecraft.core.BlockPos> indoorCandidates = new java.util.ArrayList<>();
+        private net.minecraft.core.BlockPos candidateSearchOrigin;
+        private int candidateIndex;
+        private int attemptsForCandidate;
+        private int pathAttempts;
+        private int nullPaths;
+        private int unreachablePaths;
+        private int unsafePathEndpoints;
+        private String firstRejectedPathEnd = "none";
+        private boolean searchPrepared;
+        private static final int MAX_ATTEMPTS_PER_CANDIDATE = 2;
 
         BedrockMoveIndoorsGoal(CoreCraftEntity mob, double speedMultiplier,
                               int timeoutCooldownTicks) {
@@ -2307,42 +2346,126 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             return this.mob.level().noCollision(this.mob, candidateBox);
         }
 
-        private boolean findIndoorDestination() {
-            java.util.List<net.minecraft.core.BlockPos> candidates = new java.util.ArrayList<>();
-            net.minecraft.core.BlockPos origin = this.mob.blockPosition();
+        private void prepareIndoorCandidates() {
+            // Diagnostics describe this search attempt only. Do not let a failed
+            // retry retain the endpoint from an earlier successful attempt.
+            this.lastSelectedDestination = null;
+            this.lastSelectedPathEnd = "none";
+            this.lastNavigationPathEnd = "none";
+            this.indoorCandidates.clear();
+            this.candidateSearchOrigin = this.mob.blockPosition().immutable();
+            this.candidateIndex = 0;
+            this.attemptsForCandidate = 0;
+            this.pathAttempts = 0;
+            this.nullPaths = 0;
+            this.unreachablePaths = 0;
+            this.unsafePathEndpoints = 0;
+            this.firstRejectedCandidate = null;
+            this.firstRejectedPathEnd = "none";
+
+            net.minecraft.core.BlockPos origin = this.candidateSearchOrigin;
             for (int dy = -INDOOR_SEARCH_VERTICAL_RADIUS; dy <= INDOOR_SEARCH_VERTICAL_RADIUS; dy++) {
                 for (int dx = -INDOOR_SEARCH_HORIZONTAL_RADIUS; dx <= INDOOR_SEARCH_HORIZONTAL_RADIUS; dx++) {
                     for (int dz = -INDOOR_SEARCH_HORIZONTAL_RADIUS; dz <= INDOOR_SEARCH_HORIZONTAL_RADIUS; dz++) {
                         net.minecraft.core.BlockPos candidate = origin.offset(dx, dy, dz);
                         if (candidate.equals(origin) || !isSafeIndoorPosition(candidate)) continue;
-                        candidates.add(candidate.immutable());
+                        this.indoorCandidates.add(candidate.immutable());
                     }
                 }
             }
-
-            candidates.sort(java.util.Comparator.comparingDouble(position ->
+            this.indoorCandidates.sort(java.util.Comparator.comparingDouble(position ->
                 this.mob.distanceToSqr(position.getX() + 0.5D, position.getY(), position.getZ() + 0.5D)
             ));
-            int pathAttempts = 0;
-            for (net.minecraft.core.BlockPos candidate : candidates) {
-                if (pathAttempts++ >= MAX_PATH_CANDIDATES) break;
-                net.minecraft.world.level.pathfinder.Path path =
-                    this.mob.getNavigation().createPath(candidate, 1);
-                if (path == null) continue;
-                net.minecraft.world.level.pathfinder.Node end = path.getEndNode();
-                net.minecraft.core.BlockPos pathEnd = end == null ? null
-                    : new net.minecraft.core.BlockPos(end.x, end.y, end.z);
-                if (pathEnd == null || !isSafeIndoorPosition(pathEnd)
-                    || pathEnd.distManhattan(candidate) > 2) continue;
-                this.destination = pathEnd.immutable();
-                this.destinationPath = path;
-                this.lastFailureReason = "reachable-covered-position";
-                return true;
+            if (this.indoorCandidates.size() > MAX_PATH_CANDIDATES) {
+                this.indoorCandidates.subList(MAX_PATH_CANDIDATES, this.indoorCandidates.size()).clear();
             }
+            this.searchPrepared = true;
+        }
+
+        private void clearIndoorSearch() {
+            this.indoorCandidates.clear();
+            this.candidateSearchOrigin = null;
+            this.candidateIndex = 0;
+            this.attemptsForCandidate = 0;
+            this.searchPrepared = false;
+        }
+
+        private boolean finishIndoorSearchFailure() {
             this.destination = null;
             this.destinationPath = null;
-            this.lastFailureReason = candidates.isEmpty()
-                ? "no-loaded-covered-stand-position" : "no-reachable-covered-position";
+            this.lastFailureReason = this.indoorCandidates.isEmpty()
+                ? "no-loaded-covered-stand-position"
+                : "no-reachable-covered-position(candidates=" + this.indoorCandidates.size()
+                    + ",pathAttempts=" + this.pathAttempts
+                    + ",nullPaths=" + this.nullPaths
+                    + ",unreachablePaths=" + this.unreachablePaths
+                    + ",unsafePathEndpoints=" + this.unsafePathEndpoints
+                    + ",firstRejected=" + this.firstRejectedCandidate
+                    + ",firstPathEnd=" + this.firstRejectedPathEnd + ")";
+            clearIndoorSearch();
+            this.cooldownTicks = this.timeoutCooldownTicks;
+            return false;
+        }
+
+        /**
+         * Requests at most one path per GoalSelector opportunity. A path query
+         * may transiently return null while another movement goal is finishing
+         * its navigation update; retry that candidate on a later selector tick
+         * before discarding it. This keeps search bounded without rejecting a
+         * destination solely because several path queries ran in one AI tick.
+         */
+        private boolean findIndoorDestination() {
+            if (!this.searchPrepared) prepareIndoorCandidates();
+            if (this.indoorCandidates.isEmpty()) return finishIndoorSearchFailure();
+            if (this.candidateIndex >= this.indoorCandidates.size()) return finishIndoorSearchFailure();
+
+            net.minecraft.core.BlockPos candidate = this.indoorCandidates.get(this.candidateIndex);
+            this.pathAttempts++;
+            net.minecraft.world.level.pathfinder.Path path =
+                this.mob.getNavigation().createPath(candidate, 0);
+            if (path == null) {
+                this.nullPaths++;
+                if (this.firstRejectedCandidate == null) {
+                    this.firstRejectedCandidate = candidate.immutable();
+                    this.firstRejectedPathEnd = "null-path";
+                }
+                this.attemptsForCandidate++;
+            } else {
+                net.minecraft.world.level.pathfinder.Node selectedEnd = path.getEndNode();
+                net.minecraft.core.BlockPos pathEnd = selectedEnd == null ? null
+                    : new net.minecraft.core.BlockPos(selectedEnd.x, selectedEnd.y, selectedEnd.z);
+                // Path.canReach() only means the pathfinder found a reachable endpoint;
+                // it does not guarantee that the endpoint is the requested covered block.
+                // Never accept a path that terminates outdoors or in an unsafe stand cell.
+                if (pathEnd == null || !isSafeIndoorPosition(pathEnd)
+                    || pathEnd.distManhattan(candidate) > 2) {
+                    this.unsafePathEndpoints++;
+                    if (this.firstRejectedCandidate == null) {
+                        this.firstRejectedCandidate = candidate.immutable();
+                        this.firstRejectedPathEnd = pathEnd == null ? "missing-path-end"
+                            : "unsafe-path-end:" + pathEnd;
+                    }
+                    this.attemptsForCandidate++;
+                } else {
+                    this.destination = pathEnd.immutable();
+                    this.destinationPath = path;
+                    this.lastSelectedDestination = pathEnd.immutable();
+                    this.lastSelectedPathEnd = selectedEnd.toString();
+                    this.lastFailureReason = "reachable-covered-path-endpoint";
+                    clearIndoorSearch();
+                    return true;
+                }
+            }
+
+            if (this.attemptsForCandidate >= MAX_ATTEMPTS_PER_CANDIDATE) {
+                this.candidateIndex++;
+                this.attemptsForCandidate = 0;
+            }
+            if (this.candidateIndex >= this.indoorCandidates.size()) {
+                return finishIndoorSearchFailure();
+            }
+            this.lastFailureReason = "searching-covered-position(candidate=" + candidate
+                + ",attempt=" + this.attemptsForCandidate + ")";
             return false;
         }
 
@@ -2361,16 +2484,14 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             if (this.mob.isPassenger() || this.mob.isLeashed()
                 || !this.mob.level().hasChunkAt(this.mob.blockPosition())
                 || !this.mob.level().canSeeSky(this.mob.blockPosition())) {
+                clearIndoorSearch();
                 return false;
             }
             if (this.cooldownTicks > 0) {
                 this.cooldownTicks--;
                 return false;
             }
-            if (!findIndoorDestination()) {
-                this.cooldownTicks = this.timeoutCooldownTicks;
-                return false;
-            }
+            if (!findIndoorDestination()) return false;
             return true;
         }
 
@@ -2381,6 +2502,9 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             this.travelTicks = 0;
             net.minecraft.world.level.pathfinder.Path path = this.destinationPath;
             this.destinationPath = null;
+            this.lastPositionX = this.mob.getX();
+            this.lastPositionY = this.mob.getY();
+            this.lastPositionZ = this.mob.getZ();
             if (path == null || !this.mob.getNavigation().moveTo(path, this.speedMultiplier)) {
                 this.failed = true;
                 this.lastFailureReason = "navigation-rejected-path";
@@ -2402,7 +2526,15 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             if (this.mob.getNavigation().isDone()) {
                 this.failed = true;
                 this.cooldownTicks = this.timeoutCooldownTicks;
-                this.lastFailureReason = "navigation-ended-outdoors";
+                net.minecraft.world.level.pathfinder.Path stoppedPath = this.mob.getNavigation().getPath();
+                net.minecraft.world.level.pathfinder.Node stoppedEnd =
+                    stoppedPath == null ? null : stoppedPath.getEndNode();
+                this.lastNavigationPathEnd = stoppedEnd == null ? "none" : stoppedEnd.toString();
+                this.lastFailureReason = "navigation-ended-outdoors(destination="
+                    + this.lastSelectedDestination + ",pathEnd=" + this.lastSelectedPathEnd
+                    + ",navPathEnd=" + this.lastNavigationPathEnd + ",from="
+                    + this.lastPositionX + "," + this.lastPositionY + "," + this.lastPositionZ
+                    + ",to=" + this.mob.position() + ")";
                 return false;
             }
             if (++this.travelTicks >= MAX_TRAVEL_TICKS) {
@@ -2432,7 +2564,16 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             }
             this.destination = null;
             this.destinationPath = null;
+            clearIndoorSearch();
             this.travelTicks = 0;
+        }
+
+        net.minecraft.core.BlockPos getFirstRejectedCandidate() {
+            return this.firstRejectedCandidate == null ? null : this.firstRejectedCandidate.immutable();
+        }
+
+        net.minecraft.core.BlockPos getLastSelectedDestination() {
+            return this.lastSelectedDestination == null ? null : this.lastSelectedDestination.immutable();
         }
 
         String getDebugState() {
@@ -2441,7 +2582,115 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 + ", travelTicks=" + this.travelTicks
                 + ", completed=" + this.completed
                 + ", failed=" + this.failed
-                + ", lastFailureReason=" + this.lastFailureReason;
+                + ", lastFailureReason=" + this.lastFailureReason
+                + ", navigation=" + this.mob.getNavigation().getClass().getSimpleName()
+                + ", noAi=" + this.mob.isNoAi()
+                + ", onGround=" + this.mob.onGround()
+                + ", tickCount=" + this.mob.tickCount
+                + ", lastDestination=" + this.lastSelectedDestination
+                + ", lastPathEnd=" + this.lastSelectedPathEnd
+                + ", lastNavPathEnd=" + this.lastNavigationPathEnd;
+        }
+    }
+
+    /**
+     * Java adaptation of Bedrock restrict_open_door. At night, a covered entity
+     * standing beside a door temporarily disables door opening and passing so
+     * competing movement goals cannot take it back outdoors.
+     */
+    static final class BedrockRestrictOpenDoorGoal extends Goal {
+        private static final double DOOR_PROXIMITY_SQR = 6.25D;
+        private final CoreCraftEntity mob;
+        private net.minecraft.core.BlockPos doorPosition;
+        private boolean previousCanOpenDoors;
+        private boolean previousCanPassDoors;
+
+        BedrockRestrictOpenDoorGoal(CoreCraftEntity mob) {
+            this.mob = mob;
+            this.setFlags(java.util.EnumSet.of(Goal.Flag.MOVE));
+        }
+
+        private boolean isNight() {
+            long timeOfDay = Math.floorMod(this.mob.level().getDayTime(), 24000L);
+            return timeOfDay >= 13000L && timeOfDay < 23000L;
+        }
+
+        private boolean isIndoors() {
+            return this.mob.level().hasChunkAt(this.mob.blockPosition())
+                && !this.mob.level().canSeeSky(this.mob.blockPosition());
+        }
+
+        private net.minecraft.core.BlockPos findNearbyDoor() {
+            net.minecraft.core.BlockPos origin = this.mob.blockPosition();
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dx = -2; dx <= 2; dx++) {
+                    for (int dz = -2; dz <= 2; dz++) {
+                        net.minecraft.core.BlockPos candidate = origin.offset(dx, dy, dz);
+                        if (!this.mob.level().hasChunkAt(candidate)) continue;
+                        net.minecraft.world.level.block.state.BlockState state =
+                            this.mob.level().getBlockState(candidate);
+                        if (!(state.getBlock() instanceof net.minecraft.world.level.block.DoorBlock)) continue;
+                        net.minecraft.core.BlockPos lower = state.getValue(
+                            net.minecraft.world.level.block.DoorBlock.HALF)
+                            == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER
+                            ? candidate.below() : candidate;
+                        if (!(this.mob.level().getBlockState(lower).getBlock()
+                            instanceof net.minecraft.world.level.block.DoorBlock)) continue;
+                        if (this.mob.distanceToSqr(
+                                lower.getX() + 0.5D, lower.getY(), lower.getZ() + 0.5D)
+                            <= DOOR_PROXIMITY_SQR) {
+                            return lower.immutable();
+                        }
+                    }
+                }
+            }
+            return null;
+        }
+
+        @Override
+        public boolean canUse() {
+            if (this.mob.isPassenger() || this.mob.isLeashed() || !isNight() || !isIndoors()
+                || !(this.mob.getNavigation()
+                    instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation)) {
+                return false;
+            }
+            this.doorPosition = findNearbyDoor();
+            return this.doorPosition != null;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            return this.doorPosition != null && isNight() && isIndoors()
+                && this.mob.level().hasChunkAt(this.doorPosition)
+                && this.mob.level().getBlockState(this.doorPosition).getBlock()
+                    instanceof net.minecraft.world.level.block.DoorBlock
+                && this.mob.distanceToSqr(this.doorPosition.getX() + 0.5D,
+                    this.doorPosition.getY(), this.doorPosition.getZ() + 0.5D)
+                    <= DOOR_PROXIMITY_SQR;
+        }
+
+        @Override
+        public void start() {
+            if (!(this.mob.getNavigation()
+                instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation navigation)) {
+                this.doorPosition = null;
+                return;
+            }
+            this.previousCanOpenDoors = navigation.canOpenDoors();
+            this.previousCanPassDoors = navigation.canPassDoors();
+            navigation.stop();
+            navigation.setCanOpenDoors(false);
+            navigation.setCanPassDoors(false);
+        }
+
+        @Override
+        public void stop() {
+            if (this.mob.getNavigation()
+                instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation navigation) {
+                navigation.setCanOpenDoors(this.previousCanOpenDoors);
+                navigation.setCanPassDoors(this.previousCanPassDoors);
+            }
+            this.doorPosition = null;
         }
     }
 
