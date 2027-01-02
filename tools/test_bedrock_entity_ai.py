@@ -214,5 +214,20 @@ class GenericBedrockAiTests(unittest.TestCase):
 
 
 
+    def test_move_outdoors_candidate_attempts_cover_directions_with_source_limit(self):
+        relative = Path("src/main/java/dev/theosis/corecraft/entity/BedrockMoveOutdoorsGoal.java")
+        sources = [(ROOT / loader / relative).read_text(encoding="utf-8") for loader in LOADERS]
+        self.assertEqual(sources[0], sources[1])
+        for source in sources:
+            self.assertIn("orderCandidatesAcrossDirections(candidates, origin)", source)
+            self.assertIn("Math.min(8, Math.max(1, this.searchCount))", source)
+            self.assertIn("index < orderedCandidates.size() && index < this.searchCount", source)
+            self.assertIn("this.lastPathAttempts++", source)
+            self.assertIn("this.lastNullPathCount++", source)
+            self.assertIn("this.lastCandidateCount = candidates.size()", source)
+            self.assertIn("pathEnd.distManhattan(candidate) > 2", source)
+            self.assertNotIn("candidates.sort(", source)
+
+
 if __name__ == "__main__":
     unittest.main()
