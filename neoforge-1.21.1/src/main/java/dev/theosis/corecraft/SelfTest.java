@@ -179,6 +179,10 @@ public final class SelfTest {
     }
 
     private static void soldierChecks() {
+        check(SoldierRules.patrolRadius(12) == 12, "soldier patrol radius follows configured guard radius");
+        check(SoldierRules.patrolRadius(0) == 2, "soldier patrol radius enforces minimum safe range");
+        check(SoldierRules.patrolRadius(96) == 64, "soldier patrol radius enforces maximum safe range");
+
         List<String> none = List.of();
         check(SoldierRules.javaItemIdForBedrockItem("cc:deer_antler_helmet").equals("corecraft:deer_antler_helmet"),
             "soldier equip: Core Craft Bedrock item namespace maps to Java registry namespace");

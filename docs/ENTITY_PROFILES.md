@@ -67,10 +67,12 @@ The imported Core Craft 1.2.10 source pack contains 131
 source component.
 
 The generic `CoreCraftEntity` adapter finds a nearby loaded, covered, collision-free
-stand position with solid floor support, verifies a complete navigation path, and
-uses the source speed and failure cooldown. Its 8-block horizontal and 3-block
-vertical search bounds, plus the cap of 12 path attempts, are Java-side safety
-limits; they are not inferred Bedrock settings. The Java goal claims movement
+stand position with solid floor support, verifies a complete navigation path,
+and uses the source speed and failure cooldown. It validates the actual path endpoint
+as well as the requested candidate: a path is rejected if its endpoint is not a
+loaded, collision-free, supported covered stand position. Its 8-block horizontal
+and 3-block vertical search bounds, plus the cap of 12 path attempts, are Java-side
+safety limits; they are not inferred Bedrock settings. The Java goal claims movement
 control while navigating so its path is not overwritten by another movement goal.
 
 Forge 1.20.1 and NeoForge 1.21.1 GameTests construct a roofed room and verify that

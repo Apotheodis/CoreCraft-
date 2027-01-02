@@ -94,7 +94,6 @@ public final class CoreCraftEntityAiGameTests {
             helper.assertTrue(npc.distanceTo(zombie) > initialDistance + 0.05D,
                 "the source avoid_mob_type goal moves the NPC away from the zombie (initial=" + initialDistance + ", final=" + npc.distanceTo(zombie) + ", position=" + npc.position() + ")");
             helper.succeed();
-            });
         });
     }
 
@@ -199,6 +198,13 @@ public final class CoreCraftEntityAiGameTests {
         helper.assertTrue(villager.getBedrockComponentIds().contains("minecraft:behavior.move_outdoors"),
             "the active celebrate group exposes its source move_outdoors component");
 
+        var invalidGroupResult = BedrockEntityEventRuntime.execute(villager, JsonParser.parseString(
+            "{\"add\":{\"component_groups\":\"corecraft:not_a_source_group\"}}"));
+        helper.assertTrue(invalidGroupResult.appliedOperations() == 0
+                && invalidGroupResult.unsupportedOperations() == 1
+                && !villager.hasBedrockComponentGroup("corecraft:not_a_source_group"),
+            "unknown component groups fail closed instead of being persisted as active source state");
+
         var propertyResult = BedrockEntityEventRuntime.execute(villager, JsonParser.parseString(
             "{\"set_property\":{\"cc:event_test\":7}}"));
         helper.assertTrue(propertyResult.appliedOperations() == 1 && propertyResult.unsupportedOperations() == 0,
@@ -222,6 +228,7 @@ public final class CoreCraftEntityAiGameTests {
             "the Bedrock event executor removes component groups from AdvancedVillager");
         helper.succeed();
     }
+
 
     @PrefixGameTestTemplate(false)
     @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 240)
@@ -350,10 +357,11 @@ public final class CoreCraftEntityAiGameTests {
         }
     }
 
+
     @PrefixGameTestTemplate(false)
-    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 220)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft_move_indoors", timeoutTicks = 220)
     public static void moveIndoorsFindsAndReachesNearbyCoveredPosition(GameTestHelper helper) {
-        // Build a simple roofed room with a one-block-wide, two-block-high entrance.
+        // Build a roofed shelter with a fully open approach so this test isolates indoor destination selection and navigation.
         for (int x = 32; x <= 36; x++) {
             for (int z = 26; z <= 31; z++) {
                 helper.setBlock(new net.minecraft.core.BlockPos(x, 1, z),
@@ -364,10 +372,6 @@ public final class CoreCraftEntityAiGameTests {
         }
         for (int y = 1; y <= 3; y++) {
             for (int z = 26; z <= 31; z++) {
-                if (z != 28) {
-                    helper.setBlock(new net.minecraft.core.BlockPos(32, y, z),
-                        net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
-                }
                 helper.setBlock(new net.minecraft.core.BlockPos(36, y, z),
                     net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
             }
@@ -378,21 +382,85 @@ public final class CoreCraftEntityAiGameTests {
                     net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
             }
         }
-        ResourceLocation npcId = ResourceLocation.tryParse("corecraft:adventure_1_1_quest_npc");
+        // The empty template has no terrain. Give navigation a continuous floor
+        // from the outdoor spawn to the covered room instead of a single isolated block.
+        for (int x = 24; x <= 40; x++) {
+            for (int z = 24; z <= 33; z++) {
+                helper.setBlock(new net.minecraft.core.BlockPos(x, 0, z),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+        }
+
+        ResourceLocation npcId = ResourceLocation.tryParse("corecraft:quest_master_adventure");
         CoreCraftEntity npc = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(26.5D, 1.0D, 28.5D));
         npc.setNoAi(true);
+        net.minecraft.core.BlockPos outdoorStart = npc.blockPosition();
+        helper.getLevel().setBlock(outdoorStart.below(),
+            net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
+        for (int y = outdoorStart.getY(); y < helper.getLevel().getMaxBuildHeight(); y++) {
+            helper.getLevel().setBlock(new net.minecraft.core.BlockPos(
+                outdoorStart.getX(), y, outdoorStart.getZ()),
+                net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+        }
+
+        // Let the queued skylight/heightmap updates from the shelter blocks settle before testing visibility.
         helper.runAfterDelay(20, () -> {
+            net.minecraft.core.BlockPos coveredStand = helper.absolutePos(
+                new net.minecraft.core.BlockPos(34, 2, 28));
+            net.minecraft.core.BlockPos coveredFloor = coveredStand.below(2);
+            net.minecraft.core.BlockPos coveredRoof = coveredStand.above(2);
+            helper.assertTrue(helper.getLevel().getBlockState(coveredRoof)
+                    .is(net.minecraft.world.level.block.Blocks.STONE),
+                "the shelter roof is present at the expected absolute world position "
+                    + coveredRoof + ": " + helper.getLevel().getBlockState(coveredRoof));
+            helper.assertTrue(helper.getLevel().getBlockState(coveredFloor)
+                    .is(net.minecraft.world.level.block.Blocks.STONE),
+                "the shelter floor is present at the expected absolute world position "
+                    + coveredFloor + ": " + helper.getLevel().getBlockState(coveredFloor));
+            helper.assertTrue(!helper.getLevel().canSeeSky(coveredStand),
+                "the expected interior stand position is actually covered; position="
+                    + coveredStand + ", above=" + helper.getLevel().getBlockState(coveredStand.above())
+                    + ", roof=" + helper.getLevel().getBlockState(coveredRoof));
             helper.assertTrue(npc.level().canSeeSky(npc.blockPosition()),
-                "the NPC starts outdoors after the test-world lighting settles; position=" + npc.position());
+                "the NPC starts outdoors before its source goal is allowed to tick; position="
+                    + npc.position() + ", startBlock=" + helper.getLevel().getBlockState(outdoorStart)
+                    + ", above=" + helper.getLevel().getBlockState(outdoorStart.above()));
             npc.setNoAi(false);
             helper.assertTrue(npc.hasBedrockGoal(CoreCraftEntity.BedrockMoveIndoorsGoal.class),
                 "the source move_indoors component registers its goal");
             helper.runAfterDelay(160, () -> {
-            helper.assertTrue(!npc.level().canSeeSky(npc.blockPosition()),
-                "the NPC reaches a covered position using a reachable path; goal="
-                    + npc.getBedrockMoveIndoorsDebugState()
-                    + ", position=" + npc.position());
+                net.minecraft.world.level.pathfinder.Path adjacentProbe =
+                    npc.getNavigation().createPath(outdoorStart.offset(2, 0, 0), 0);
+                net.minecraft.world.level.pathfinder.Path shelterProbe =
+                    npc.getNavigation().createPath(coveredStand.below(), 0);
+                net.minecraft.core.BlockPos selectedIndoorDestination =
+                    npc.getBedrockMoveIndoorsLastSelectedDestination();
+                helper.assertTrue(selectedIndoorDestination != null
+                        && !helper.getLevel().canSeeSky(selectedIndoorDestination),
+                    "the selected navigation path itself ends in a covered stand position; destination="
+                        + selectedIndoorDestination + ", goal=" + npc.getBedrockMoveIndoorsDebugState());
+                net.minecraft.core.BlockPos firstRejectedCandidate =
+                    npc.getBedrockMoveIndoorsFirstRejectedCandidate();
+                net.minecraft.world.level.pathfinder.Path firstRejectedProbe = firstRejectedCandidate == null
+                    ? null : npc.getNavigation().createPath(firstRejectedCandidate, 0);
+                String adjacentProbeState = adjacentProbe == null ? "null"
+                    : "reachable=" + adjacentProbe.canReach() + ", end=" + adjacentProbe.getEndNode();
+                String shelterProbeState = shelterProbe == null ? "null"
+                    : "reachable=" + shelterProbe.canReach() + ", end=" + shelterProbe.getEndNode();
+                String firstRejectedProbeState = firstRejectedCandidate == null ? "none"
+                    : firstRejectedCandidate + " -> "
+                        + (firstRejectedProbe == null ? "null"
+                            : "reachable=" + firstRejectedProbe.canReach()
+                                + ", end=" + firstRejectedProbe.getEndNode());
+                helper.assertTrue(!npc.level().canSeeSky(npc.blockPosition()),
+                    "the NPC reaches a covered position using a reachable path; goal="
+                        + npc.getBedrockMoveIndoorsDebugState()
+                        + ", selector=" + npc.getBedrockGoalSelectorDebugState()
+                        + ", adjacentProbe=" + adjacentProbeState
+                        + ", shelterProbe=" + shelterProbeState
+                        + ", firstRejectedProbe=" + firstRejectedProbeState
+                        + ", position=" + npc.position());
                 helper.succeed();
             });
         });
@@ -890,12 +958,14 @@ public final class CoreCraftEntityAiGameTests {
     public static void goHomeReturnsToSpawnAndDispatchesSourceEvent(GameTestHelper helper) {
         ResourceLocation cassowaryId = ResourceLocation.tryParse("corecraft:cassowary");
         CoreCraftEntity cassowary = (CoreCraftEntity) helper.spawn(
-            BuiltInRegistries.ENTITY_TYPE.get(cassowaryId), new Vec3(28.5D, 1.0D, 28.5D));
+            BuiltInRegistries.ENTITY_TYPE.get(cassowaryId),
+            new Vec3(28.5D, 1.0D, 28.5D));
         net.minecraft.core.BlockPos expectedHome = cassowary.blockPosition();
-        net.minecraft.core.BlockPos floorOrigin = cassowary.blockPosition();
         for (int dx = -1; dx <= 14; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
-                helper.getLevel().setBlock(floorOrigin.offset(dx, -1, dz),
+                net.minecraft.core.BlockPos floorPosition = helper.absolutePos(
+                    new net.minecraft.core.BlockPos(28 + dx, 0, 28 + dz));
+                helper.getLevel().setBlock(floorPosition,
                     net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
             }
         }
@@ -909,7 +979,10 @@ public final class CoreCraftEntityAiGameTests {
             net.minecraft.nbt.CompoundTag savedHome = new net.minecraft.nbt.CompoundTag();
             cassowary.addAdditionalSaveData(savedHome);
             helper.assertTrue(savedHome.contains("CoreCraftBedrockHomePosition", net.minecraft.nbt.Tag.TAG_LONG),
-                "go_home must persist its captured home anchor");
+                "go_home must persist its captured home anchor (tickCount=" + cassowary.tickCount
+                    + ", clientSide=" + cassowary.level().isClientSide
+                    + ", hasHome=" + cassowary.hasBedrockComponent("minecraft:home")
+                    + ", position=" + cassowary.blockPosition() + ")");
             helper.assertTrue(savedHome.getLong("CoreCraftBedrockHomePosition") == expectedHome.asLong(),
                 "go_home must persist the original home block position");
             Vec3 away = helper.absoluteVec(new Vec3(40.5D, 1.0D, 28.5D));
@@ -934,6 +1007,119 @@ public final class CoreCraftEntityAiGameTests {
                         + ", position=" + cassowary.position()
                         + ", home=" + expectedHome
                         + ", goal=" + cassowary.getBedrockGoHomeDebugState() + ")");
+                helper.succeed();
+            });
+        });
+    }
+
+
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft_restrict_open_door", timeoutTicks = 80)
+    public static void restrictOpenDoorKeepsCoveredNpcInsideAtNight(GameTestHelper helper) {
+        for (int x = 26; x <= 31; x++) {
+            for (int z = 26; z <= 30; z++) {
+                helper.setBlock(new net.minecraft.core.BlockPos(x, 0, z),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                helper.setBlock(new net.minecraft.core.BlockPos(x, 4, z),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+        }
+        for (int y = 1; y <= 3; y++) {
+            for (int z = 26; z <= 30; z++) {
+                if (z != 28) {
+                    helper.setBlock(new net.minecraft.core.BlockPos(31, y, z),
+                        net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                }
+                helper.setBlock(new net.minecraft.core.BlockPos(26, y, z),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+            for (int x = 26; x <= 31; x++) {
+                helper.setBlock(new net.minecraft.core.BlockPos(x, y, 26),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                helper.setBlock(new net.minecraft.core.BlockPos(x, y, 30),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+        }
+
+        net.minecraft.world.level.block.state.BlockState door = 
+            net.minecraft.world.level.block.Blocks.OAK_DOOR.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.DoorBlock.FACING,
+                    net.minecraft.core.Direction.NORTH)
+                .setValue(net.minecraft.world.level.block.DoorBlock.OPEN, false)
+                .setValue(net.minecraft.world.level.block.DoorBlock.HINGE,
+                    net.minecraft.world.level.block.state.properties.DoorHingeSide.LEFT);
+        helper.setBlock(new net.minecraft.core.BlockPos(31, 1, 28),
+            door.setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER));
+        helper.setBlock(new net.minecraft.core.BlockPos(31, 2, 28),
+            door.setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+
+        ResourceLocation npcId = ResourceLocation.tryParse("corecraft:adventure_1_1_quest_npc");
+        CoreCraftEntity npc = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(29.5D, 1.0D, 28.5D));
+        helper.getLevel().setDayTime(1000L);
+
+        // Let the roof's skylight propagate while the test remains in daytime,
+        // so the goal has not yet changed the navigation flags.
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(!helper.getLevel().canSeeSky(npc.blockPosition()),
+                "the NPC begins inside a roofed room");
+            helper.assertTrue(npc.hasBedrockGoal(CoreCraftEntity.BedrockRestrictOpenDoorGoal.class),
+                "the root restrict_open_door behavior registers for the quest NPC");
+            helper.assertTrue(npc.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation,
+                "the test NPC uses ground navigation");
+            net.minecraft.world.entity.ai.navigation.GroundPathNavigation navigation =
+                (net.minecraft.world.entity.ai.navigation.GroundPathNavigation) npc.getNavigation();
+            helper.assertTrue(navigation.canOpenDoors() && navigation.canPassDoors(),
+                "source walk navigation starts with door interaction enabled");
+
+            helper.getLevel().setDayTime(14000L);
+            helper.runAfterDelay(6, () -> {
+                helper.assertTrue(!navigation.canOpenDoors() && !navigation.canPassDoors(),
+                    "restrict_open_door disables opening and passing while the NPC is indoors at night");
+
+                helper.getLevel().setDayTime(1000L);
+                helper.runAfterDelay(5, () -> {
+                    helper.assertTrue(navigation.canOpenDoors() && navigation.canPassDoors(),
+                        "restrict_open_door restores the original navigation flags at daytime");
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft_restrict_open_door", timeoutTicks = 35)
+    public static void restrictOpenDoorDoesNotDisableOutdoorNightNavigation(GameTestHelper helper) {
+        ResourceLocation npcId = ResourceLocation.tryParse("corecraft:adventure_1_1_quest_npc");
+        CoreCraftEntity npc = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(28.5D, 1.0D, 28.5D));
+        helper.getLevel().setDayTime(14000L);
+        net.minecraft.core.BlockPos outdoorStart = npc.blockPosition();
+        for (int y = outdoorStart.getY(); y < helper.getLevel().getMaxBuildHeight(); y++) {
+            helper.getLevel().setBlock(new net.minecraft.core.BlockPos(
+                outdoorStart.getX(), y, outdoorStart.getZ()),
+                net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+        }
+
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(helper.getLevel().canSeeSky(npc.blockPosition()),
+                "the negative test NPC begins outdoors after skylight updates");
+            helper.assertTrue(npc.getNavigation()
+                    instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation,
+                "the outdoor NPC uses ground navigation");
+            net.minecraft.world.entity.ai.navigation.GroundPathNavigation navigation =
+                (net.minecraft.world.entity.ai.navigation.GroundPathNavigation) npc.getNavigation();
+            helper.assertTrue(navigation.canOpenDoors() && navigation.canPassDoors(),
+                "outdoor nighttime navigation begins with door access enabled");
+
+            helper.runAfterDelay(8, () -> {
+                helper.assertTrue(navigation.canOpenDoors() && navigation.canPassDoors(),
+                    "restrict_open_door leaves outdoor nighttime door navigation unchanged");
                 helper.succeed();
             });
         });
