@@ -71,15 +71,19 @@ stand position with solid floor support, verifies a complete navigation path,
 and uses the source speed and failure cooldown. It validates the actual path endpoint
 as well as the requested candidate: a path is rejected if its endpoint is not a
 loaded, collision-free, supported covered stand position. Its 8-block horizontal
-and 3-block vertical search bounds, plus the cap of 12 path attempts, are Java-side
+and 3-block vertical search bounds, plus the cap of 64 path candidates, are Java-side
 safety limits; they are not inferred Bedrock settings. The Java goal claims movement
 control while navigating so its path is not overwritten by another movement goal.
 
 Forge 1.20.1 and NeoForge 1.21.1 GameTests construct a roofed room and verify that
 a generic quest NPC moves indoors. This is a pragmatic behavior adapter, not proof
-of byte-for-byte Bedrock AI parity. Dedicated classes such as advanced villagers
-and soldiers still require their own integration where the same source behavior
-is defined on them.
+of byte-for-byte Bedrock AI parity. Dedicated `AdvancedVillager` and `AbstractSoldier` runtimes use the separate
+`BedrockDedicatedMoveIndoorsGoal` adapter where the same source behavior is defined.
+It reads active root/component-group options, uses source priority with a safe
+fallback during superclass construction, searches up to 64 loaded candidates, and
+attempts at most one path per tick. The selected endpoint is validated as a covered,
+collision-free stand position with floor support. These limits are Java-side safety
+controls, not additional Bedrock source settings.
 
 ## Bedrock move_outdoors adapter
 

@@ -81,12 +81,18 @@ public final class WebProjectileGameTests {
     public static void bedrockEntityStatePersistsAndExecutesSupportedActions(GameTestHelper helper) {
         helper.assertTrue(!EntityRegistry.GENERATED_BULK.isEmpty(),
             "at least one source-profiled generic entity must be registered");
-        var entityType = EntityRegistry.GENERATED_BULK.get(0).get();
+        var entityRegistration = EntityRegistry.GENERATED_BULK.stream()
+            .filter(entry -> "capybara".equals(entry.getId().getPath()))
+            .findFirst()
+            .orElseThrow();
+        var entityType = entityRegistration.get();
         CoreCraftEntity source = helper.spawn(entityType, new Vec3(1.5D, 1.0D, 1.5D));
+        helper.assertTrue(!source.hasBedrockComponentGroup("cc:look_for_mud"),
+            "the source test group is inactive before the event action");
 
         JsonElement action = JsonParser.parseString("""
             {
-              "add": { "component_groups": ["corecraft:test_active_group"] },
+              "add": { "component_groups": ["cc:look_for_mud"] },
               "set_property": {
                 "corecraft:charge": 17,
                 "corecraft:mode": "charged",
@@ -97,7 +103,7 @@ public final class WebProjectileGameTests {
         BedrockEntityEventRuntime.ExecutionResult applied = BedrockEntityEventRuntime.execute(source, action);
         helper.assertTrue(applied.appliedOperations() == 4 && applied.unsupportedOperations() == 0,
             "supported add and primitive property actions must be fully applied");
-        helper.assertTrue(source.hasBedrockComponentGroup("corecraft:test_active_group"),
+        helper.assertTrue(source.hasBedrockComponentGroup("cc:look_for_mud"),
             "add action must activate its Bedrock component group");
 
         helper.assertTrue(source.getBedrockProperty("corecraft:charge") instanceof IntTag charge
@@ -123,7 +129,7 @@ public final class WebProjectileGameTests {
         source.addAdditionalSaveData(savedState);
         CoreCraftEntity restored = helper.spawn(entityType, new Vec3(3.5D, 1.0D, 1.5D));
         restored.readAdditionalSaveData(savedState);
-        helper.assertTrue(restored.hasBedrockComponentGroup("corecraft:test_active_group"),
+        helper.assertTrue(restored.hasBedrockComponentGroup("cc:look_for_mud"),
             "active Bedrock component groups must survive save/load");
         helper.assertTrue(restored.getBedrockProperty("corecraft:charge") instanceof IntTag restoredCharge
                 && restoredCharge.getAsInt() == 17,
@@ -136,13 +142,13 @@ public final class WebProjectileGameTests {
             "compound Bedrock properties must survive save/load without exposing mutable state");
 
         JsonElement removeAction = JsonParser.parseString("""
-            { "remove": { "component_groups": "corecraft:test_active_group" } }
+            { "remove": { "component_groups": "cc:look_for_mud" } }
             """);
         BedrockEntityEventRuntime.ExecutionResult removed =
             BedrockEntityEventRuntime.execute(restored, removeAction);
         helper.assertTrue(removed.appliedOperations() == 1 && removed.unsupportedOperations() == 0,
             "supported remove actions must report successful execution");
-        helper.assertTrue(!restored.hasBedrockComponentGroup("corecraft:test_active_group"),
+        helper.assertTrue(!restored.hasBedrockComponentGroup("cc:look_for_mud"),
             "remove action must deactivate its Bedrock component group");
 
         JsonElement filteredAction = JsonParser.parseString("""
@@ -248,8 +254,12 @@ public final class WebProjectileGameTests {
 
     @GameTest(template = "empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockBiomeTagFiltersUseCurrentEntityBiome(GameTestHelper helper) {
+        var capybaraRegistration = EntityRegistry.GENERATED_BULK.stream()
+            .filter(entry -> "capybara".equals(entry.getId().getPath()))
+            .findFirst()
+            .orElseThrow();
         CoreCraftEntity entity = helper.spawn(
-            EntityRegistry.GENERATED_BULK.get(0).get(), new Vec3(1.5D, 1.0D, 1.5D)
+            capybaraRegistration.get(), new Vec3(1.5D, 1.0D, 1.5D)
         );
         TagKey<Biome> desertTag = TagKey.create(
             Registries.BIOME, ResourceLocation.tryParse("corecraft:bedrock_biome_tags/desert")
@@ -265,7 +275,7 @@ public final class WebProjectileGameTests {
                 "operator": "MATCH_OPERATOR",
                 "value": "desert"
               },
-              "add": { "component_groups": ["corecraft:matching_bedrock_biome_tag"] }
+              "add": { "component_groups": ["cc:look_for_mud"] }
             }
             """.replace("MATCH_OPERATOR", matchingOperator));
         BedrockEntityEventRuntime.ExecutionResult matchingResult =
@@ -273,10 +283,10 @@ public final class WebProjectileGameTests {
         helper.assertTrue(matchingResult.appliedOperations() == 2
                 && matchingResult.unsupportedOperations() == 0,
             "the has_biome_tag filter must execute when its operator matches the entity's actual biome");
-        helper.assertTrue(entity.hasBedrockComponentGroup("corecraft:matching_bedrock_biome_tag"),
+        helper.assertTrue(entity.hasBedrockComponentGroup("cc:look_for_mud"),
             "a matching Bedrock biome tag must execute its guarded action");
 
-        entity.removeBedrockComponentGroup("corecraft:matching_bedrock_biome_tag");
+        entity.removeBedrockComponentGroup("cc:look_for_mud");
         JsonElement nonMatchingFilter = JsonParser.parseString("""
             {
               "filters": {
@@ -284,7 +294,7 @@ public final class WebProjectileGameTests {
                 "operator": "NON_MATCHING_OPERATOR",
                 "value": "desert"
               },
-              "add": { "component_groups": ["corecraft:nonmatching_bedrock_biome_tag"] }
+              "add": { "component_groups": ["cc:look_for_mud"] }
             }
             """.replace("NON_MATCHING_OPERATOR", nonMatchingOperator));
         BedrockEntityEventRuntime.ExecutionResult nonMatchingResult =
@@ -292,7 +302,7 @@ public final class WebProjectileGameTests {
         helper.assertTrue(nonMatchingResult.appliedOperations() == 1
                 && nonMatchingResult.unsupportedOperations() == 0,
             "a supported nonmatching biome-tag predicate must count its evaluation without executing the guarded action");
-        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:nonmatching_bedrock_biome_tag"),
+        helper.assertTrue(!entity.hasBedrockComponentGroup("cc:look_for_mud"),
             "a nonmatching Bedrock biome tag must not execute its guarded action");
 
         JsonElement unknownTag = JsonParser.parseString("""
@@ -316,9 +326,11 @@ public final class WebProjectileGameTests {
 
     @GameTest(template = "empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockTypedPropertyFiltersEvaluateSafely(GameTestHelper helper) {
-        CoreCraftEntity entity = helper.spawn(
-            EntityRegistry.GENERATED_BULK.get(0).get(), new Vec3(1.5D, 1.0D, 1.5D)
-        );
+        var registration = EntityRegistry.GENERATED_BULK.stream()
+            .filter(entry -> "capybara".equals(entry.getId().getPath()))
+            .findFirst()
+            .orElseThrow();
+        CoreCraftEntity entity = helper.spawn(registration.get(), new Vec3(1.5D, 1.0D, 1.5D));
         entity.setBedrockProperty("corecraft:charge", IntTag.valueOf(7));
         entity.setBedrockProperty("corecraft:mode", StringTag.valueOf("ranged"));
         entity.setBedrockProperty("corecraft:enabled", ByteTag.valueOf((byte) 1));
@@ -351,15 +363,16 @@ public final class WebProjectileGameTests {
                   ]
                 }
               ],
-              "add": { "component_groups": ["corecraft:typed_filters_match"] }
+              "add": { "component_groups": ["cc:look_for_mud"] }
             }
             """);
         BedrockEntityEventRuntime.ExecutionResult matched =
             BedrockEntityEventRuntime.execute(entity, matching);
         helper.assertTrue(matched.appliedOperations() == 2 && matched.unsupportedOperations() == 0,
             "nested all_of/any_of integer, enum and default-true boolean filters must evaluate");
-        helper.assertTrue(entity.hasBedrockComponentGroup("corecraft:typed_filters_match"),
+        helper.assertTrue(entity.hasBedrockComponentGroup("cc:look_for_mud"),
             "matching typed property filters must execute their guarded action");
+        entity.removeBedrockComponentGroup("cc:look_for_mud");
 
         JsonElement noneOf = JsonParser.parseString("""
             {
@@ -385,15 +398,16 @@ public final class WebProjectileGameTests {
         JsonElement difficulty = JsonParser.parseString(
             "{\"filters\":{\"test\":\"is_difficulty\",\"value\":\""
                 + entity.level().getDifficulty().name().toLowerCase(java.util.Locale.ROOT)
-                + "\"},\"add\":{\"component_groups\":[\"corecraft:difficulty_filter_match\"]}}"
+                + "\"},\"add\":{\"component_groups\":[\"cc:look_for_mud\"]}}"
         );
         BedrockEntityEventRuntime.ExecutionResult difficultyResult =
             BedrockEntityEventRuntime.execute(entity, difficulty);
         helper.assertTrue(difficultyResult.appliedOperations() == 2
                 && difficultyResult.unsupportedOperations() == 0,
             "is_difficulty must compare against the active Java world difficulty");
-        helper.assertTrue(entity.hasBedrockComponentGroup("corecraft:difficulty_filter_match"),
+        helper.assertTrue(entity.hasBedrockComponentGroup("cc:look_for_mud"),
             "matching difficulty filter must execute the guarded action");
+        entity.removeBedrockComponentGroup("cc:look_for_mud");
 
         JsonElement unsetProperty = JsonParser.parseString("""
             {
@@ -436,9 +450,11 @@ public final class WebProjectileGameTests {
 
     @GameTest(template = "empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockHasEquipmentFiltersEvaluateCurrentEntityHand(GameTestHelper helper) {
-        CoreCraftEntity entity = helper.spawn(
-            EntityRegistry.GENERATED_BULK.get(0).get(), new Vec3(1.5D, 1.0D, 1.5D)
-        );
+        var registration = EntityRegistry.GENERATED_BULK.stream()
+            .filter(entry -> "capybara".equals(entry.getId().getPath()))
+            .findFirst()
+            .orElseThrow();
+        CoreCraftEntity entity = helper.spawn(registration.get(), new Vec3(1.5D, 1.0D, 1.5D));
         entity.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
 
         JsonElement mainHand = JsonParser.parseString("""
@@ -448,7 +464,7 @@ public final class WebProjectileGameTests {
                 "domain": "hand",
                 "value": "minecraft:bow"
               },
-              "add": { "component_groups": ["corecraft:has_bow_main_hand"] }
+              "add": { "component_groups": ["cc:look_for_mud"] }
             }
             """);
         BedrockEntityEventRuntime.ExecutionResult mainResult =
@@ -456,10 +472,10 @@ public final class WebProjectileGameTests {
         helper.assertTrue(mainResult.appliedOperations() == 2
                 && mainResult.unsupportedOperations() == 0,
             "a matching main-hand item must satisfy the default-self has_equipment filter");
-        helper.assertTrue(entity.hasBedrockComponentGroup("corecraft:has_bow_main_hand"),
+        helper.assertTrue(entity.hasBedrockComponentGroup("cc:look_for_mud"),
             "main-hand equipment matches must execute the guarded action");
 
-        entity.removeBedrockComponentGroup("corecraft:has_bow_main_hand");
+        entity.removeBedrockComponentGroup("cc:look_for_mud");
         entity.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         entity.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.BOW));
         JsonElement offHand = JsonParser.parseString("""
@@ -471,7 +487,7 @@ public final class WebProjectileGameTests {
                 "operator": "equals",
                 "value": "minecraft:bow"
               },
-              "add": { "component_groups": ["corecraft:has_bow_off_hand"] }
+              "add": { "component_groups": ["cc:look_for_mud"] }
             }
             """);
         BedrockEntityEventRuntime.ExecutionResult offResult =
@@ -479,9 +495,10 @@ public final class WebProjectileGameTests {
         helper.assertTrue(offResult.appliedOperations() == 2
                 && offResult.unsupportedOperations() == 0,
             "the general hand domain must match a bow held in the off hand");
-        helper.assertTrue(entity.hasBedrockComponentGroup("corecraft:has_bow_off_hand"),
+        helper.assertTrue(entity.hasBedrockComponentGroup("cc:look_for_mud"),
             "off-hand equipment matches must execute the guarded action");
 
+        entity.removeBedrockComponentGroup("cc:look_for_mud");
         entity.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
         JsonElement missingNot = JsonParser.parseString("""
             {
@@ -491,7 +508,7 @@ public final class WebProjectileGameTests {
                 "operator": "not",
                 "value": "minecraft:bow"
               },
-              "add": { "component_groups": ["corecraft:no_bow_held"] }
+              "add": { "component_groups": ["cc:look_for_mud"] }
             }
             """);
         BedrockEntityEventRuntime.ExecutionResult notResult =
@@ -499,9 +516,10 @@ public final class WebProjectileGameTests {
         helper.assertTrue(notResult.appliedOperations() == 2
                 && notResult.unsupportedOperations() == 0,
             "the not operator must match when neither hand contains the requested item");
-        helper.assertTrue(entity.hasBedrockComponentGroup("corecraft:no_bow_held"),
+        helper.assertTrue(entity.hasBedrockComponentGroup("cc:look_for_mud"),
             "a negative equipment predicate must execute its guarded action when no match exists");
 
+        entity.removeBedrockComponentGroup("cc:look_for_mud");
         entity.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(
             BuiltInRegistries.ITEM.get(ResourceLocation.tryParse("corecraft:slingshot"))
         ));
@@ -512,7 +530,7 @@ public final class WebProjectileGameTests {
                 "domain": "hand",
                 "value": "cc:slingshot"
               },
-              "add": { "component_groups": ["corecraft:has_bedrock_slingshot"] }
+              "add": { "component_groups": ["cc:look_for_mud"] }
             }
             """);
         BedrockEntityEventRuntime.ExecutionResult slingshotResult =
@@ -520,9 +538,10 @@ public final class WebProjectileGameTests {
         helper.assertTrue(slingshotResult.appliedOperations() == 2
                 && slingshotResult.unsupportedOperations() == 0,
             "Bedrock cc item identifiers must resolve to their corecraft Java registry entries");
-        helper.assertTrue(entity.hasBedrockComponentGroup("corecraft:has_bedrock_slingshot"),
+        helper.assertTrue(entity.hasBedrockComponentGroup("cc:look_for_mud"),
             "the source cc:slingshot predicate must match the Java corecraft:slingshot item");
 
+        entity.removeBedrockComponentGroup("cc:look_for_mud");
         JsonElement unknownItem = JsonParser.parseString("""
             {
               "filters": {
@@ -530,7 +549,7 @@ public final class WebProjectileGameTests {
                 "domain": "hand",
                 "value": "cc:item_that_does_not_exist"
               },
-              "add": { "component_groups": ["corecraft:unknown_item_must_not_match"] }
+              "add": { "component_groups": ["cc:look_for_mud"] }
             }
             """);
         BedrockEntityEventRuntime.ExecutionResult unknownItemResult =
@@ -538,7 +557,7 @@ public final class WebProjectileGameTests {
         helper.assertTrue(unknownItemResult.appliedOperations() == 0
                 && unknownItemResult.unsupportedOperations() == 1,
             "unknown Java item mappings must report unsupported instead of becoming false matches");
-        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:unknown_item_must_not_match"),
+        helper.assertTrue(!entity.hasBedrockComponentGroup("cc:look_for_mud"),
             "unknown item mappings must not execute guarded actions");
 
         JsonElement unsupportedSubject = JsonParser.parseString("""
@@ -549,7 +568,7 @@ public final class WebProjectileGameTests {
                 "domain": "hand",
                 "value": "minecraft:bow"
               },
-              "add": { "component_groups": ["corecraft:other_equipment_must_not_match"] }
+              "add": { "component_groups": ["cc:look_for_mud"] }
             }
             """);
         BedrockEntityEventRuntime.ExecutionResult otherResult =
@@ -557,7 +576,7 @@ public final class WebProjectileGameTests {
         helper.assertTrue(otherResult.appliedOperations() == 0
                 && otherResult.unsupportedOperations() == 1,
             "other-entity equipment subjects must remain unsupported and fail closed");
-        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:other_equipment_must_not_match"),
+        helper.assertTrue(!entity.hasBedrockComponentGroup("cc:look_for_mud"),
             "an unsupported other-entity equipment predicate must not run its guarded action");
 
         JsonElement unsupportedDomain = JsonParser.parseString("""
@@ -567,7 +586,7 @@ public final class WebProjectileGameTests {
                 "domain": "inventory",
                 "value": "minecraft:bow"
               },
-              "add": { "component_groups": ["corecraft:unsupported_equipment_domain"] }
+              "add": { "component_groups": ["cc:look_for_mud"] }
             }
             """);
         BedrockEntityEventRuntime.ExecutionResult domainResult =
@@ -575,7 +594,7 @@ public final class WebProjectileGameTests {
         helper.assertTrue(domainResult.appliedOperations() == 0
                 && domainResult.unsupportedOperations() == 1,
             "equipment domains other than the source-used hand domain must fail closed");
-        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:unsupported_equipment_domain"),
+        helper.assertTrue(!entity.hasBedrockComponentGroup("cc:look_for_mud"),
             "unsupported equipment domains must not execute guarded actions");
 
         JsonElement sourceOtherTorso = JsonParser.parseString("""
@@ -587,7 +606,7 @@ public final class WebProjectileGameTests {
                 "operator": "not",
                 "value": "cc:shark_tooth_chestplate"
               },
-              "add": { "component_groups": ["corecraft:other_torso_must_not_match"] }
+              "add": { "component_groups": ["cc:look_for_mud"] }
             }
             """);
         BedrockEntityEventRuntime.ExecutionResult torsoResult =
@@ -595,7 +614,7 @@ public final class WebProjectileGameTests {
         helper.assertTrue(torsoResult.appliedOperations() == 0
                 && torsoResult.unsupportedOperations() == 1,
             "the source-used other-entity torso equipment predicate must fail closed");
-        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:other_torso_must_not_match"),
+        helper.assertTrue(!entity.hasBedrockComponentGroup("cc:look_for_mud"),
             "unsupported other-entity torso predicates must not execute guarded actions");
         helper.succeed();
     }
@@ -613,10 +632,10 @@ public final class WebProjectileGameTests {
               "randomize": [
                 {
                   "weight": 0,
-                  "add": { "component_groups": ["corecraft:randomize_zero_weight"] }
+                  "add": { "component_groups": ["cc:look_for_mud"] }
                 },
                 {
-                  "add": { "component_groups": ["corecraft:randomize_default_weight"] }
+                  "add": { "component_groups": ["cc:bath_timer"] }
                 }
               ]
             }
@@ -625,9 +644,10 @@ public final class WebProjectileGameTests {
             BedrockEntityEventRuntime.execute(entity, rawRandomize);
         helper.assertTrue(rawResult.appliedOperations() == 1 && rawResult.unsupportedOperations() == 0,
             "raw randomize must select exactly one positive branch and default missing weights to one");
-        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:randomize_zero_weight")
-                && entity.hasBedrockComponentGroup("corecraft:randomize_default_weight"),
+        helper.assertTrue(!entity.hasBedrockComponentGroup("cc:look_for_mud")
+                && entity.hasBedrockComponentGroup("cc:bath_timer"),
             "zero-weight branches must never execute and the default-weight branch must execute");
+        entity.removeBedrockComponentGroup("cc:bath_timer");
 
         JsonElement compiledRandomize = JsonParser.parseString("""
             {
@@ -638,7 +658,7 @@ public final class WebProjectileGameTests {
                   "action": {
                     "kind": "operation",
                     "operation": "add",
-                    "payload": { "component_groups": ["corecraft:compiled_randomize_zero"] }
+                    "payload": { "component_groups": ["cc:look_for_mud"] }
                   }
                 },
                 {
@@ -646,7 +666,7 @@ public final class WebProjectileGameTests {
                   "action": {
                     "kind": "operation",
                     "operation": "add",
-                    "payload": { "component_groups": ["corecraft:compiled_randomize_selected"] }
+                    "payload": { "component_groups": ["cc:bath_timer"] }
                   }
                 }
               ]
@@ -656,16 +676,17 @@ public final class WebProjectileGameTests {
             BedrockEntityEventRuntime.execute(entity, compiledRandomize);
         helper.assertTrue(compiledResult.appliedOperations() == 1 && compiledResult.unsupportedOperations() == 0,
             "compiled plans must treat a preserved null weight as the default weight of one");
-        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:compiled_randomize_zero")
-                && entity.hasBedrockComponentGroup("corecraft:compiled_randomize_selected"),
+        helper.assertTrue(!entity.hasBedrockComponentGroup("cc:look_for_mud")
+                && entity.hasBedrockComponentGroup("cc:bath_timer"),
             "compiled randomize must preserve weighted branch selection");
+        entity.removeBedrockComponentGroup("cc:bath_timer");
 
         JsonElement invalidRandomize = JsonParser.parseString("""
             {
               "randomize": [
                 {
                   "weight": -1,
-                  "add": { "component_groups": ["corecraft:invalid_randomize_weight"] }
+                  "add": { "component_groups": ["cc:look_for_mud"] }
                 }
               ]
             }
@@ -674,7 +695,7 @@ public final class WebProjectileGameTests {
             BedrockEntityEventRuntime.execute(entity, invalidRandomize);
         helper.assertTrue(invalidResult.appliedOperations() == 0 && invalidResult.unsupportedOperations() == 1,
             "negative randomize weights must be rejected");
-        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:invalid_randomize_weight"),
+        helper.assertTrue(!entity.hasBedrockComponentGroup("cc:look_for_mud"),
             "invalid randomize branches must not apply effects");
         helper.succeed();
     }
