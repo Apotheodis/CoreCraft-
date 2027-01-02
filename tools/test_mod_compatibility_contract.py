@@ -95,6 +95,11 @@ class ModCompatibilityContractTests(unittest.TestCase):
                 )
                 self.assertIn('"dev.ftb.mods.ftbquests.quest.ServerQuestFile"', bridge)
 
+    def test_forge_build_includes_the_forge_maven_for_modlauncher(self):
+        forge_build = read_text(ROOT / "forge-1.20.1/build.gradle")
+        self.assertIn('name = "MinecraftForge"', forge_build)
+        self.assertIn('url = "https://maven.minecraftforge.net/"', forge_build)
+
     def test_compatibility_docs_do_not_claim_unimplemented_integrations(self):
         compatibility = read_text(ROOT / "docs/COMPATIBILITY.md")
         ftb = read_text(ROOT / "docs/FTB_QUESTS.md")
