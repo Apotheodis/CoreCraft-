@@ -613,7 +613,9 @@ public final class WebProjectileGameTests {
         helper.assertTrue(!entity.hasBedrockComponentGroup("cc:look_for_mud"),
             "unsupported other-entity torso predicates must not execute guarded actions");
         helper.succeed();
-    }    @GameTest(template = "empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
+    }
+
+    @GameTest(template = "empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockRandomizeSelectsOneWeightedBranch(GameTestHelper helper) {
         var registration = EntityRegistry.GENERATED_BULK.stream()
             .filter(entry -> "capybara".equals(entry.getId().getPath()))
