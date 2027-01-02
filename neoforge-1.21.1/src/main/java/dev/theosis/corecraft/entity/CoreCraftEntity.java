@@ -2407,14 +2407,6 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                     this.firstRejectedPathEnd = "null-path";
                 }
                 this.attemptsForCandidate++;
-            } else if (!path.canReach()) {
-                this.unreachablePaths++;
-                if (this.firstRejectedCandidate == null) {
-                    this.firstRejectedCandidate = candidate.immutable();
-                    net.minecraft.world.level.pathfinder.Node end = path.getEndNode();
-                    this.firstRejectedPathEnd = end == null ? "no-end-node" : end.toString();
-                }
-                this.attemptsForCandidate++;
             } else {
                 net.minecraft.world.level.pathfinder.Node selectedEnd = path.getEndNode();
                 net.minecraft.core.BlockPos pathEnd = selectedEnd == null ? null
@@ -2422,7 +2414,8 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
                 // Path.canReach() only means the pathfinder found a reachable endpoint;
                 // it does not guarantee that the endpoint is the requested covered block.
                 // Never accept a path that terminates outdoors or in an unsafe stand cell.
-                if (pathEnd == null || !isSafeIndoorPosition(pathEnd)) {
+                if (pathEnd == null || !isSafeIndoorPosition(pathEnd)
+                    || pathEnd.distManhattan(candidate) > 2) {
                     this.unsafePathEndpoints++;
                     if (this.firstRejectedCandidate == null) {
                         this.firstRejectedCandidate = candidate.immutable();
