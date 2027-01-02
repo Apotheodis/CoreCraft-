@@ -137,6 +137,41 @@ class EntityBehaviorAuditTests(unittest.TestCase):
             },
         ])
 
+    def test_ai_goal_audit_preserves_home_and_dweller_components(self):
+        home = {
+            "home_block_list": ["minecraft:bed", "minecraft:bell"],
+            "restriction_radius": 64,
+            "restriction_type": "all",
+        }
+        dweller = {
+            "dwelling_type": "village",
+            "can_find_poi": True,
+        }
+        root = {
+            "minecraft:home": home,
+            "minecraft:dweller": dweller,
+        }
+        groups = {
+            "night": {
+                "minecraft:behavior.move_towards_home_restriction": {
+                    "priority": 3,
+                    "speed_multiplier": 0.6,
+                },
+            },
+        }
+
+        result = source_audit.collect_ai_goal_definitions(root, groups)
+
+        self.assertEqual(result, [
+            {"component": "minecraft:home", "scope": "root", "options": home},
+            {"component": "minecraft:dweller", "scope": "root", "options": dweller},
+            {
+                "component": "minecraft:behavior.move_towards_home_restriction",
+                "scope": "component_group:night",
+                "options": groups["night"]["minecraft:behavior.move_towards_home_restriction"],
+            },
+        ])
+
     def test_ai_goal_audit_ignores_non_target_goals_and_malformed_sections(self):
         self.assertEqual(
             source_audit.collect_ai_goal_definitions(
