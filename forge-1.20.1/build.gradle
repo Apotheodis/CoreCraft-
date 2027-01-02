@@ -87,6 +87,12 @@ minecraft {
 
 repositories {
     mavenCentral()
+    // ForgeGradle's transitive runtime and compile dependencies (including ModLauncher)
+    // are published here; Maven Central and Modrinth alone are insufficient.
+    maven {
+        name = "MinecraftForge"
+        url = "https://maven.minecraftforge.net/"
+    }
 }
 
 repositories {
