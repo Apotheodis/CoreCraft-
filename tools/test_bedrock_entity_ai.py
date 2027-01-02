@@ -176,6 +176,16 @@ class GenericBedrockAiTests(unittest.TestCase):
             self.assertIn("soldier selected path endpoint is covered", gametests)
 
 
+    def test_biome_filter_gametest_uses_a_source_defined_component_group(self):
+        relative = Path("src/main/java/dev/theosis/corecraft/gametest/WebProjectileGameTests.java")
+        for loader in LOADERS:
+            source = (ROOT / loader / relative).read_text(encoding="utf-8")
+            self.assertIn('"capybara".equals(entry.getId().getPath())', source)
+            self.assertIn('"cc:look_for_mud"', source)
+            self.assertNotIn("corecraft:matching_bedrock_biome_tag", source)
+            self.assertNotIn("corecraft:nonmatching_bedrock_biome_tag", source)
+
+
 
 if __name__ == "__main__":
     unittest.main()
