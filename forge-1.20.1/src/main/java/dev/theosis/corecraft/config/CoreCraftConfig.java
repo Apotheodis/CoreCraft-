@@ -14,7 +14,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Core Craft configuration persisted as JSON at {@code config/corecraft.json}.
@@ -48,6 +50,8 @@ public final class CoreCraftConfig {
         public List<String> legendaryWeapons = new ArrayList<>();
         /** Extra item ids accepted for soldier recruitment, in addition to #corecraft:soldier_weapons. */
         public List<String> extraSoldierWeapons = new ArrayList<>();
+        /** Core Craft quest ID -> FTB Quests quest ID (16 hexadecimal digits). Empty by default. */
+        public Map<String, String> ftbQuestMappings = new LinkedHashMap<>();
 
         public Values copy() {
             Values v = new Values();
@@ -63,6 +67,7 @@ public final class CoreCraftConfig {
             v.goatHornRallyRadius = goatHornRallyRadius;
             v.legendaryWeapons = new ArrayList<>(legendaryWeapons);
             v.extraSoldierWeapons = new ArrayList<>(extraSoldierWeapons);
+            v.ftbQuestMappings = new LinkedHashMap<>(ftbQuestMappings);
             return v;
         }
 
@@ -76,6 +81,7 @@ public final class CoreCraftConfig {
             goatHornRallyRadius = Math.max(8, Math.min(96, goatHornRallyRadius));
             legendaryWeapons = cleanIds(legendaryWeapons);
             extraSoldierWeapons = cleanIds(extraSoldierWeapons);
+            ftbQuestMappings = cleanFtbQuestMappings(ftbQuestMappings);
         }
     }
 
@@ -113,6 +119,21 @@ public final class CoreCraftConfig {
             String t = id.trim().toLowerCase(java.util.Locale.ROOT);
             if (!t.isEmpty() && !out.contains(t)) {
                 out.add(t);
+            }
+        }
+        return out;
+    }
+
+    static Map<String, String> cleanFtbQuestMappings(Map<String, String> mappings) {
+        Map<String, String> out = new LinkedHashMap<>();
+        if (mappings == null) return out;
+        for (Map.Entry<String, String> entry : mappings.entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null) continue;
+            String coreCraftId = entry.getKey().trim().toLowerCase(java.util.Locale.ROOT);
+            String ftbQuestId = entry.getValue().trim();
+            if (coreCraftId.matches("[a-z0-9_.-]{1,64}")
+                && ftbQuestId.matches("(?i)[0-9a-f]{16}")) {
+                out.put(coreCraftId, ftbQuestId.toUpperCase(java.util.Locale.ROOT));
             }
         }
         return out;
@@ -175,24 +196,30 @@ public final class CoreCraftConfig {
         v.goatHornRallyRadius = (int) getDouble(o, "goatHornRallyRadius", v.goatHornRallyRadius);
         v.legendaryWeapons = getStrings(o, "legendaryWeapons");
         v.extraSoldierWeapons = getStrings(o, "extraSoldierWeapons");
+        v.ftbQuestMappings = getStringMap(o, "ftbQuestMappings");
         v.clamp();
         return v;
     }
 
     public static String toJson(Values v) {
+        // Serialize a normalized copy so the first save is already canonical and
+        // callers do not observe their mutable config values being changed.
+        Values normalized = v.copy();
+        normalized.clamp();
         JsonObject o = new JsonObject();
-        o.addProperty("soldierSpawnScaling", v.soldierSpawnScaling);
-        o.addProperty("soldierHealthMultiplier", v.soldierHealthMultiplier);
-        o.addProperty("soldierDamageMultiplier", v.soldierDamageMultiplier);
-        o.addProperty("soldierPatrolRadius", v.soldierPatrolRadius);
-        o.addProperty("soldierGuardHostiles", v.soldierGuardHostiles);
-        o.addProperty("portalCooldownTicks", v.portalCooldownTicks);
-        o.addProperty("particleDensity", v.particleDensity);
-        o.addProperty("enableFtbQuestsBridge", v.enableFtbQuestsBridge);
-        o.addProperty("enableFancyTabSections", v.enableFancyTabSections);
-        o.addProperty("goatHornRallyRadius", v.goatHornRallyRadius);
-        o.add("legendaryWeapons", strings(v.legendaryWeapons));
-        o.add("extraSoldierWeapons", strings(v.extraSoldierWeapons));
+        o.addProperty("soldierSpawnScaling", normalized.soldierSpawnScaling);
+        o.addProperty("soldierHealthMultiplier", normalized.soldierHealthMultiplier);
+        o.addProperty("soldierDamageMultiplier", normalized.soldierDamageMultiplier);
+        o.addProperty("soldierPatrolRadius", normalized.soldierPatrolRadius);
+        o.addProperty("soldierGuardHostiles", normalized.soldierGuardHostiles);
+        o.addProperty("portalCooldownTicks", normalized.portalCooldownTicks);
+        o.addProperty("particleDensity", normalized.particleDensity);
+        o.addProperty("enableFtbQuestsBridge", normalized.enableFtbQuestsBridge);
+        o.addProperty("enableFancyTabSections", normalized.enableFancyTabSections);
+        o.addProperty("goatHornRallyRadius", normalized.goatHornRallyRadius);
+        o.add("legendaryWeapons", strings(normalized.legendaryWeapons));
+        o.add("extraSoldierWeapons", strings(normalized.extraSoldierWeapons));
+        o.add("ftbQuestMappings", stringMap(normalized.ftbQuestMappings));
         return GSON.toJson(o) + "\n";
     }
 
@@ -224,6 +251,29 @@ public final class CoreCraftConfig {
             }
         }
         return out;
+    }
+
+    private static Map<String, String> getStringMap(JsonObject o, String key) {
+        Map<String, String> out = new LinkedHashMap<>();
+        JsonElement element = o.get(key);
+        if (element == null || !element.isJsonObject()) return out;
+        for (Map.Entry<String, JsonElement> entry : element.getAsJsonObject().entrySet()) {
+            JsonElement value = entry.getValue();
+            if (value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()) {
+                out.put(entry.getKey(), value.getAsString());
+            }
+        }
+        return out;
+    }
+
+    private static JsonObject stringMap(Map<String, String> mappings) {
+        JsonObject result = new JsonObject();
+        if (mappings != null) {
+            for (Map.Entry<String, String> entry : mappings.entrySet()) {
+                result.addProperty(entry.getKey(), entry.getValue());
+            }
+        }
+        return result;
     }
 
     private static JsonArray strings(List<String> ids) {
