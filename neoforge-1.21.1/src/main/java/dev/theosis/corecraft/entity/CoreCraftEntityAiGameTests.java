@@ -95,8 +95,6 @@ public final class CoreCraftEntityAiGameTests {
         });
     }
 
-@PrefixGameTestTemplate(false)
-
     @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 180)
     public static void nearestAttackableTargetUsesSourceFamilyFilters(GameTestHelper helper) {
