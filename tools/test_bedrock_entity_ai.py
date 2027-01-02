@@ -122,5 +122,15 @@ class GenericBedrockAiTests(unittest.TestCase):
             self.assertIn("AvoidEntityGoal.class", source)
 
 
+    def test_indoor_navigation_uses_near_target_path_and_validates_endpoint(self):
+        relative = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
+        sources = [(ROOT / loader / relative).read_text(encoding="utf-8") for loader in LOADERS]
+        self.assertEqual(sources[0], sources[1])
+        for source in sources:
+            self.assertIn("createPath(candidate, 1)", source)
+            self.assertIn("isSafeIndoorPosition(pathEnd)", source)
+            self.assertIn("pathEnd.distManhattan(candidate) > 2", source)
+
+
 if __name__ == "__main__":
     unittest.main()
