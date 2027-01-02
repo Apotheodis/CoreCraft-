@@ -176,6 +176,20 @@ class GenericBedrockAiTests(unittest.TestCase):
             self.assertIn("soldier selected path endpoint is covered", gametests)
 
 
+    def test_equipment_filter_gametest_uses_a_source_defined_component_group(self):
+        for loader in ("forge-1.20.1", "neoforge-1.21.1"):
+            source = read_text(
+                ROOT / loader / "src/main/java/dev/theosis/corecraft/gametest/WebProjectileGameTests.java"
+            )
+            marker = "public static void bedrockHasEquipmentFiltersEvaluateCurrentEntityHand"
+            self.assertIn(marker, source)
+            test_body = source.split(marker, 1)[1].split("\n    @GameTest", 1)[0]
+            self.assertIn('"capybara".equals(entry.getId().getPath())', test_body)
+            self.assertIn('"cc:look_for_mud"', test_body)
+            self.assertNotIn("corecraft:has_bow_main_hand", test_body)
+            self.assertNotIn("corecraft:has_bow_off_hand", test_body)
+            self.assertNotIn("corecraft:no_bow_held", test_body)
+
     def test_biome_filter_gametest_uses_a_source_defined_component_group(self):
         relative = Path("src/main/java/dev/theosis/corecraft/gametest/WebProjectileGameTests.java")
         for loader in LOADERS:
