@@ -632,10 +632,10 @@ public final class WebProjectileGameTests {
               "randomize": [
                 {
                   "weight": 0,
-                  "add": { "component_groups": ["corecraft:randomize_zero_weight"] }
+                  "add": { "component_groups": ["cc:look_for_mud"] }
                 },
                 {
-                  "add": { "component_groups": ["corecraft:randomize_default_weight"] }
+                  "add": { "component_groups": ["cc:bath_timer"] }
                 }
               ]
             }
@@ -644,9 +644,10 @@ public final class WebProjectileGameTests {
             BedrockEntityEventRuntime.execute(entity, rawRandomize);
         helper.assertTrue(rawResult.appliedOperations() == 1 && rawResult.unsupportedOperations() == 0,
             "raw randomize must select exactly one positive branch and default missing weights to one");
-        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:randomize_zero_weight")
-                && entity.hasBedrockComponentGroup("corecraft:randomize_default_weight"),
+        helper.assertTrue(!entity.hasBedrockComponentGroup("cc:look_for_mud")
+                && entity.hasBedrockComponentGroup("cc:bath_timer"),
             "zero-weight branches must never execute and the default-weight branch must execute");
+        entity.removeBedrockComponentGroup("cc:bath_timer");
 
         JsonElement compiledRandomize = JsonParser.parseString("""
             {
@@ -657,7 +658,7 @@ public final class WebProjectileGameTests {
                   "action": {
                     "kind": "operation",
                     "operation": "add",
-                    "payload": { "component_groups": ["corecraft:compiled_randomize_zero"] }
+                    "payload": { "component_groups": ["cc:look_for_mud"] }
                   }
                 },
                 {
@@ -665,7 +666,7 @@ public final class WebProjectileGameTests {
                   "action": {
                     "kind": "operation",
                     "operation": "add",
-                    "payload": { "component_groups": ["corecraft:compiled_randomize_selected"] }
+                    "payload": { "component_groups": ["cc:bath_timer"] }
                   }
                 }
               ]
@@ -675,16 +676,17 @@ public final class WebProjectileGameTests {
             BedrockEntityEventRuntime.execute(entity, compiledRandomize);
         helper.assertTrue(compiledResult.appliedOperations() == 1 && compiledResult.unsupportedOperations() == 0,
             "compiled plans must treat a preserved null weight as the default weight of one");
-        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:compiled_randomize_zero")
-                && entity.hasBedrockComponentGroup("corecraft:compiled_randomize_selected"),
+        helper.assertTrue(!entity.hasBedrockComponentGroup("cc:look_for_mud")
+                && entity.hasBedrockComponentGroup("cc:bath_timer"),
             "compiled randomize must preserve weighted branch selection");
+        entity.removeBedrockComponentGroup("cc:bath_timer");
 
         JsonElement invalidRandomize = JsonParser.parseString("""
             {
               "randomize": [
                 {
                   "weight": -1,
-                  "add": { "component_groups": ["corecraft:invalid_randomize_weight"] }
+                  "add": { "component_groups": ["cc:look_for_mud"] }
                 }
               ]
             }
@@ -693,7 +695,7 @@ public final class WebProjectileGameTests {
             BedrockEntityEventRuntime.execute(entity, invalidRandomize);
         helper.assertTrue(invalidResult.appliedOperations() == 0 && invalidResult.unsupportedOperations() == 1,
             "negative randomize weights must be rejected");
-        helper.assertTrue(!entity.hasBedrockComponentGroup("corecraft:invalid_randomize_weight"),
+        helper.assertTrue(!entity.hasBedrockComponentGroup("cc:look_for_mud"),
             "invalid randomize branches must not apply effects");
         helper.succeed();
     }
