@@ -81,12 +81,18 @@ public final class WebProjectileGameTests {
     public static void bedrockEntityStatePersistsAndExecutesSupportedActions(GameTestHelper helper) {
         helper.assertTrue(!EntityRegistry.GENERATED_BULK.isEmpty(),
             "at least one source-profiled generic entity must be registered");
-        var entityType = EntityRegistry.GENERATED_BULK.get(0).get();
+        var entityRegistration = EntityRegistry.GENERATED_BULK.stream()
+            .filter(entry -> "capybara".equals(entry.getId().getPath()))
+            .findFirst()
+            .orElseThrow();
+        var entityType = entityRegistration.get();
         CoreCraftEntity source = helper.spawn(entityType, new Vec3(1.5D, 1.0D, 1.5D));
+        helper.assertTrue(!source.hasBedrockComponentGroup("cc:look_for_mud"),
+            "the source test group is inactive before the event action");
 
         JsonElement action = JsonParser.parseString("""
             {
-              "add": { "component_groups": ["corecraft:test_active_group"] },
+              "add": { "component_groups": ["cc:look_for_mud"] },
               "set_property": {
                 "corecraft:charge": 17,
                 "corecraft:mode": "charged",
@@ -97,7 +103,7 @@ public final class WebProjectileGameTests {
         BedrockEntityEventRuntime.ExecutionResult applied = BedrockEntityEventRuntime.execute(source, action);
         helper.assertTrue(applied.appliedOperations() == 4 && applied.unsupportedOperations() == 0,
             "supported add and primitive property actions must be fully applied");
-        helper.assertTrue(source.hasBedrockComponentGroup("corecraft:test_active_group"),
+        helper.assertTrue(source.hasBedrockComponentGroup("cc:look_for_mud"),
             "add action must activate its Bedrock component group");
 
         helper.assertTrue(source.getBedrockProperty("corecraft:charge") instanceof IntTag charge
@@ -123,7 +129,7 @@ public final class WebProjectileGameTests {
         source.addAdditionalSaveData(savedState);
         CoreCraftEntity restored = helper.spawn(entityType, new Vec3(3.5D, 1.0D, 1.5D));
         restored.readAdditionalSaveData(savedState);
-        helper.assertTrue(restored.hasBedrockComponentGroup("corecraft:test_active_group"),
+        helper.assertTrue(restored.hasBedrockComponentGroup("cc:look_for_mud"),
             "active Bedrock component groups must survive save/load");
         helper.assertTrue(restored.getBedrockProperty("corecraft:charge") instanceof IntTag restoredCharge
                 && restoredCharge.getAsInt() == 17,
@@ -136,13 +142,13 @@ public final class WebProjectileGameTests {
             "compound Bedrock properties must survive save/load without exposing mutable state");
 
         JsonElement removeAction = JsonParser.parseString("""
-            { "remove": { "component_groups": "corecraft:test_active_group" } }
+            { "remove": { "component_groups": "cc:look_for_mud" } }
             """);
         BedrockEntityEventRuntime.ExecutionResult removed =
             BedrockEntityEventRuntime.execute(restored, removeAction);
         helper.assertTrue(removed.appliedOperations() == 1 && removed.unsupportedOperations() == 0,
             "supported remove actions must report successful execution");
-        helper.assertTrue(!restored.hasBedrockComponentGroup("corecraft:test_active_group"),
+        helper.assertTrue(!restored.hasBedrockComponentGroup("cc:look_for_mud"),
             "remove action must deactivate its Bedrock component group");
 
         JsonElement filteredAction = JsonParser.parseString("""
