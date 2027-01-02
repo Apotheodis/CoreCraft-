@@ -810,6 +810,9 @@ public final class CoreCraftEntityAiGameTests {
         ResourceLocation npcId = ResourceLocation.tryParse("corecraft:adventure_1_1_quest_npc");
         CoreCraftEntity npc = (CoreCraftEntity) helper.spawn(
             BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(28.5D, 1.0D, 28.5D));
+        // Keep the entity at its test spawn while heightmap and skylight updates settle.
+        npc.setNoAi(true);
+        npc.setNoGravity(true);
         helper.getLevel().setDayTime(14000L);
         net.minecraft.core.BlockPos outdoorStart = npc.blockPosition();
         for (int y = outdoorStart.getY(); y < helper.getLevel().getMaxBuildHeight(); y++) {
@@ -818,9 +821,12 @@ public final class CoreCraftEntityAiGameTests {
                 net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
         }
 
-        helper.runAfterDelay(2, () -> {
+        helper.runAfterDelay(20, () -> {
             helper.assertTrue(helper.getLevel().canSeeSky(npc.blockPosition()),
                 "the negative test NPC begins outdoors after skylight updates");
+            helper.assertTrue(npc.blockPosition().equals(outdoorStart),
+                "the negative test NPC remains at the cleared outdoor test position");
+            npc.setNoAi(false);
             helper.assertTrue(npc.getNavigation()
                     instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation,
                 "the outdoor NPC uses ground navigation");
