@@ -96,6 +96,47 @@ public final class CoreCraftEntityAiGameTests {
         });
     }
 
+    @PrefixGameTestTemplate(false)
+    @GameTest(template = "bedrockaigametests.empty", templateNamespace = "corecraft", batch = "corecraft_move_indoors", timeoutTicks = 100)
+    public static void moveIndoorsAndGoHomeArbitrateSharedMovementControl(GameTestHelper helper) {
+        buildRoofedMoveOutdoorsRoom(helper, 32);
+        for (int x = 22; x <= 46; x++) {
+            for (int z = 24; z <= 33; z++) {
+                helper.setBlock(new net.minecraft.core.BlockPos(x, 0, z),
+                    net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+        }
+
+        ResourceLocation npcId = ResourceLocation.tryParse("corecraft:adventure_1_1_quest_npc");
+        CoreCraftEntity npc = (CoreCraftEntity) helper.spawn(
+            BuiltInRegistries.ENTITY_TYPE.get(npcId), new Vec3(26.5D, 1.0D, 28.5D));
+        npc.setNoAi(true);
+        npc.moveTo(42.5D, 1.0D, 28.5D, 0.0F, 0.0F);
+
+        helper.assertTrue(npc.hasBedrockComponent("minecraft:home"),
+            "the source NPC has a home anchor for go_home");
+        helper.assertTrue(npc.hasBedrockGoal(CoreCraftEntity.BedrockMoveIndoorsGoal.class),
+            "the source NPC registers move_indoors");
+        helper.assertTrue(npc.hasBedrockGoal(CoreCraftEntity.BedrockGoHomeGoal.class),
+            "the same source NPC registers go_home");
+        npc.setNoAi(false);
+
+        helper.runAfterDelay(10, () -> {
+            String selector = npc.getBedrockGoalSelectorDebugState();
+            boolean indoorsRunning = selector.contains("BedrockMoveIndoorsGoal=true");
+            boolean goHomeRunning = selector.contains("BedrockGoHomeGoal=true");
+            helper.assertTrue(indoorsRunning || goHomeRunning,
+                "at least one eligible source navigation goal acquires movement control; selector="
+                    + selector + ", indoors=" + npc.getBedrockMoveIndoorsDebugState()
+                    + ", goHome=" + npc.getBedrockGoHomeDebugState());
+            helper.assertTrue(!(indoorsRunning && goHomeRunning),
+                "move_indoors and go_home must never run simultaneously while sharing MOVE control; selector="
+                    + selector);
+            helper.succeed();
+        });
+    }
+
+
 @PrefixGameTestTemplate(false)
     @GameTest(template = "webprojectilegametests.empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 180)
     public static void nearestAttackableTargetUsesSourceFamilyFilters(GameTestHelper helper) {
