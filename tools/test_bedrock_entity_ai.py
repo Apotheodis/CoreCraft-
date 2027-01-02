@@ -39,6 +39,21 @@ class GenericBedrockAiTests(unittest.TestCase):
         self.assertIn("isSafeIndoorPosition", source)
         self.assertIn("INDOOR_SEARCH_HORIZONTAL_RADIUS", source)
         self.assertIn("timeout_cooldown", source)
+        self.assertIn("isSafeIndoorPosition(pathEnd)", source)
+        self.assertIn("lastSelectedDestination = pathEnd.immutable()", source)
+        self.assertIn("lastSelectedDestination = null", source)
+        self.assertIn('lastSelectedPathEnd = "none"', source)
+        self.assertIn("unsafePathEndpoints", source)
+
+    def test_go_home_path_accuracy_respects_source_goal_radius(self):
+        relative = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
+        sources = [(ROOT / loader / relative).read_text(encoding="utf-8") for loader in LOADERS]
+        self.assertEqual(sources[0], sources[1])
+        source = sources[0]
+        self.assertIn("private int homePathAccuracy()", source)
+        self.assertIn("Math.ceil(Math.sqrt(this.goalRadiusSqr))", source)
+        self.assertEqual(source.count("createPath(home, homePathAccuracy())"), 2)
+        self.assertNotIn("createPath(home, 0)", source)
 
     def test_move_indoors_gametest_covers_navigation_and_arrival_on_both_loaders(self):
         relative = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntityAiGameTests.java")
@@ -60,6 +75,7 @@ class GenericBedrockAiTests(unittest.TestCase):
             self.assertIn("getMaxBuildHeight()", test_body)
             self.assertIn("the expected interior stand position is actually covered", test_body)
             self.assertIn("the NPC starts outdoors", test_body)
+
 
     def test_bedrock_event_runtime_accepts_persisted_advanced_villager_subjects(self):
         interface_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventSubject.java")
@@ -120,8 +136,10 @@ class GenericBedrockAiTests(unittest.TestCase):
         self.assertIn("unsafePathEndpoints", goal)
         self.assertIn("Math.max(Math.abs(dx), Math.abs(dz)) != radius", goal)
         self.assertIn("scannedPositions >= MAX_SCANNED_POSITIONS", goal)
-        self.assertIn("candidates.sort(", goal)
-        self.assertIn("comparingDouble(candidate ->", goal)
+        self.assertIn("orderCandidatesAcrossDirections(candidates, origin)", goal)
+        self.assertIn("lastPathAttempts", goal)
+        self.assertIn("lastNullPathCount", goal)
+        self.assertNotIn("candidates.sort(", goal)
         self.assertIn("timeout_cooldown", goal)
         self.assertIn("BedrockMoveOutdoorsGoal", core_sources[0])
         self.assertIn('"minecraft:behavior.move_outdoors"', core_sources[0])
@@ -167,6 +185,41 @@ class GenericBedrockAiTests(unittest.TestCase):
             self.assertIn("avoidMobTypeUsesSourceFilters", source)
             self.assertIn("hurtByTargetHonorsSourceEntityFilters", source)
             self.assertIn("AvoidEntityGoal.class", source)
+
+
+    def test_indoor_navigation_uses_near_target_path_and_validates_endpoint(self):
+        relative = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
+        sources = [(ROOT / loader / relative).read_text(encoding="utf-8") for loader in LOADERS]
+        self.assertEqual(sources[0], sources[1])
+        for source in sources:
+            self.assertIn("createPath(candidate, 1)", source)
+            self.assertIn("isSafeIndoorPosition(pathEnd)", source)
+            self.assertIn("pathEnd.distManhattan(candidate) > 2", source)
+
+
+    def test_outdoor_navigation_uses_near_target_path_and_validates_endpoint(self):
+        relative = Path("src/main/java/dev/theosis/corecraft/entity/BedrockMoveOutdoorsGoal.java")
+        sources = [(ROOT / loader / relative).read_text(encoding="utf-8") for loader in LOADERS]
+        self.assertEqual(sources[0], sources[1])
+        for source in sources:
+            self.assertIn("createPath(candidate, 1)", source)
+            self.assertIn("isSafeOutdoorPosition(pathEnd)", source)
+            self.assertIn("pathEnd.distManhattan(candidate) > 2", source)
+
+
+    def test_move_outdoors_candidate_attempts_cover_directions_with_source_limit(self):
+        relative = Path("src/main/java/dev/theosis/corecraft/entity/BedrockMoveOutdoorsGoal.java")
+        sources = [(ROOT / loader / relative).read_text(encoding="utf-8") for loader in LOADERS]
+        self.assertEqual(sources[0], sources[1])
+        for source in sources:
+            self.assertIn("orderCandidatesAcrossDirections(candidates, origin)", source)
+            self.assertIn("Math.min(8, Math.max(1, this.searchCount))", source)
+            self.assertIn("index < orderedCandidates.size() && index < this.searchCount", source)
+            self.assertIn("this.lastPathAttempts++", source)
+            self.assertIn("this.lastNullPathCount++", source)
+            self.assertIn("this.lastCandidateCount = candidates.size()", source)
+            self.assertIn("pathEnd.distManhattan(candidate) > 2", source)
+            self.assertNotIn("candidates.sort(", source)
 
 
     def test_dedicated_move_indoors_adapter_is_shared_and_registered(self):
@@ -227,7 +280,6 @@ class GenericBedrockAiTests(unittest.TestCase):
             self.assertIn("this.lastCandidateCount = candidates.size()", source)
             self.assertIn("pathEnd.distManhattan(candidate) > 2", source)
             self.assertNotIn("candidates.sort(", source)
-
 
 if __name__ == "__main__":
     unittest.main()
