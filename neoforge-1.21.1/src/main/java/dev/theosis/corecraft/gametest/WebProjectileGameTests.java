@@ -326,9 +326,11 @@ public final class WebProjectileGameTests {
 
     @GameTest(template = "empty", templateNamespace = "corecraft", batch = "corecraft", timeoutTicks = 40)
     public static void bedrockTypedPropertyFiltersEvaluateSafely(GameTestHelper helper) {
-        CoreCraftEntity entity = helper.spawn(
-            EntityRegistry.GENERATED_BULK.get(0).get(), new Vec3(1.5D, 1.0D, 1.5D)
-        );
+        var registration = EntityRegistry.GENERATED_BULK.stream()
+            .filter(entry -> "capybara".equals(entry.getId().getPath()))
+            .findFirst()
+            .orElseThrow();
+        CoreCraftEntity entity = helper.spawn(registration.get(), new Vec3(1.5D, 1.0D, 1.5D));
         entity.setBedrockProperty("corecraft:charge", IntTag.valueOf(7));
         entity.setBedrockProperty("corecraft:mode", StringTag.valueOf("ranged"));
         entity.setBedrockProperty("corecraft:enabled", ByteTag.valueOf((byte) 1));
@@ -361,15 +363,16 @@ public final class WebProjectileGameTests {
                   ]
                 }
               ],
-              "add": { "component_groups": ["corecraft:typed_filters_match"] }
+              "add": { "component_groups": ["cc:look_for_mud"] }
             }
             """);
         BedrockEntityEventRuntime.ExecutionResult matched =
             BedrockEntityEventRuntime.execute(entity, matching);
         helper.assertTrue(matched.appliedOperations() == 2 && matched.unsupportedOperations() == 0,
             "nested all_of/any_of integer, enum and default-true boolean filters must evaluate");
-        helper.assertTrue(entity.hasBedrockComponentGroup("corecraft:typed_filters_match"),
+        helper.assertTrue(entity.hasBedrockComponentGroup("cc:look_for_mud"),
             "matching typed property filters must execute their guarded action");
+        entity.removeBedrockComponentGroup("cc:look_for_mud");
 
         JsonElement noneOf = JsonParser.parseString("""
             {
@@ -395,15 +398,16 @@ public final class WebProjectileGameTests {
         JsonElement difficulty = JsonParser.parseString(
             "{\"filters\":{\"test\":\"is_difficulty\",\"value\":\""
                 + entity.level().getDifficulty().name().toLowerCase(java.util.Locale.ROOT)
-                + "\"},\"add\":{\"component_groups\":[\"corecraft:difficulty_filter_match\"]}}"
+                + "\"},\"add\":{\"component_groups\":[\"cc:look_for_mud\"]}}"
         );
         BedrockEntityEventRuntime.ExecutionResult difficultyResult =
             BedrockEntityEventRuntime.execute(entity, difficulty);
         helper.assertTrue(difficultyResult.appliedOperations() == 2
                 && difficultyResult.unsupportedOperations() == 0,
             "is_difficulty must compare against the active Java world difficulty");
-        helper.assertTrue(entity.hasBedrockComponentGroup("corecraft:difficulty_filter_match"),
+        helper.assertTrue(entity.hasBedrockComponentGroup("cc:look_for_mud"),
             "matching difficulty filter must execute the guarded action");
+        entity.removeBedrockComponentGroup("cc:look_for_mud");
 
         JsonElement unsetProperty = JsonParser.parseString("""
             {
