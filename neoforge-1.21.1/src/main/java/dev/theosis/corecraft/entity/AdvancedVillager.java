@@ -37,6 +37,7 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject,
 
     private final Set<String> bedrockComponentGroups = new LinkedHashSet<>();
     private final CompoundTag bedrockProperties = new CompoundTag();
+    private final CompoundTag bedrockRuntimeData = new CompoundTag();
 
     @Override
     public final Entity getBedrockEntity() {
@@ -64,6 +65,11 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject,
     @Override
     public final boolean hasBedrockComponentGroup(String groupId) {
         return groupId != null && this.bedrockComponentGroups.contains(groupId);
+    }
+
+    @Override
+    public final CompoundTag getBedrockRuntimeData() {
+        return this.bedrockRuntimeData;
     }
 
     @Override
@@ -103,6 +109,12 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject,
 
     public AdvancedVillager(EntityType<? extends Villager> type, Level level) {
         super(type, level);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        BedrockCelebrationRuntime.tick(this);
     }
 
     /** Adds a source-defined Bedrock component group to this villager. */
@@ -182,6 +194,7 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject,
         }
         tag.put(BEDROCK_GROUPS_TAG, groups);
         tag.put("CoreCraftBedrockProperties", this.bedrockProperties.copy());
+        tag.put("CoreCraftBedrockRuntime", this.bedrockRuntimeData.copy());
     }
 
     @Override
@@ -198,6 +211,12 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject,
         }
         if (tag.contains("CoreCraftBedrockProperties", Tag.TAG_COMPOUND)) {
             this.bedrockProperties.merge(tag.getCompound("CoreCraftBedrockProperties").copy());
+        }
+        for (String key : Set.copyOf(this.bedrockRuntimeData.getAllKeys())) {
+            this.bedrockRuntimeData.remove(key);
+        }
+        if (tag.contains("CoreCraftBedrockRuntime", Tag.TAG_COMPOUND)) {
+            this.bedrockRuntimeData.merge(tag.getCompound("CoreCraftBedrockRuntime").copy());
         }
     }
 

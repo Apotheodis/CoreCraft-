@@ -63,6 +63,19 @@ class GenericBedrockAiTests(unittest.TestCase):
             self.assertIn("the NPC starts outdoors", source)
             self.assertIn("the NPC reaches a covered position using a reachable path", source)
 
+    def test_move_indoors_fixture_uses_source_entity_and_loaded_floor(self):
+        relative = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntityAiGameTests.java")
+        for loader in LOADERS:
+            source = (ROOT / loader / relative).read_text(encoding="utf-8")
+            marker = "public static void moveIndoorsFindsAndReachesNearbyCoveredPosition"
+            self.assertIn(marker, source)
+            test_body = source.split(marker, 1)[1].split("\n    @PrefixGameTestTemplate", 1)[0]
+            self.assertIn('"corecraft:quest_master_adventure"', test_body)
+            self.assertIn("outdoorStart.below()", test_body)
+            self.assertIn("getMaxBuildHeight()", test_body)
+            self.assertIn("the expected interior stand position is actually covered", test_body)
+            self.assertIn("the NPC starts outdoors", test_body)
+
     def test_bedrock_event_runtime_accepts_persisted_advanced_villager_subjects(self):
         interface_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventSubject.java")
         runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
@@ -112,6 +125,16 @@ class GenericBedrockAiTests(unittest.TestCase):
             self.assertIn("avoidMobTypeUsesSourceFilters", source)
             self.assertIn("hurtByTargetHonorsSourceEntityFilters", source)
             self.assertIn("AvoidEntityGoal.class", source)
+
+
+    def test_indoor_navigation_uses_near_target_path_and_validates_endpoint(self):
+        relative = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
+        sources = [(ROOT / loader / relative).read_text(encoding="utf-8") for loader in LOADERS]
+        self.assertEqual(sources[0], sources[1])
+        for source in sources:
+            self.assertIn("createPath(candidate, 1)", source)
+            self.assertIn("isSafeIndoorPosition(pathEnd)", source)
+            self.assertIn("pathEnd.distManhattan(candidate) > 2", source)
 
 
 if __name__ == "__main__":

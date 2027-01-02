@@ -54,6 +54,7 @@ import net.minecraft.world.SimpleContainer;
 public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubject, BedrockFamilySubject, BedrockEntityEventSubject, OwnableEntity, InventoryCarrier {
     private static final String BEDROCK_GROUPS_TAG = "CoreCraftBedrockGroups";
     private static final String BEDROCK_PROPERTIES_TAG = "CoreCraftBedrockProperties";
+    private static final String BEDROCK_RUNTIME_TAG = "CoreCraftBedrockRuntime";
     private static final String BEDROCK_OWNER_TAG = "CoreCraftBedrockOwner";
     private static final String BEDROCK_TIMERS_TAG = "CoreCraftBedrockTimers";
     private static final String BEDROCK_ROOT_TIMERS_INITIALIZED_TAG = "CoreCraftBedrockRootTimersInitialized";
@@ -61,6 +62,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
     private final Set<String> bedrockComponentGroups = new LinkedHashSet<>();
     private final CompoundTag bedrockProperties = new CompoundTag();
+    private final CompoundTag bedrockRuntimeData = new CompoundTag();
     private final Map<String, Integer> bedrockTimerState = new java.util.LinkedHashMap<>();
     private final Set<Class<?>> bedrockGoalTypes = new LinkedHashSet<>();
     private boolean bedrockNavigationDefaultsCaptured;
@@ -601,6 +603,11 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         return value == null ? null : value.copy();
     }
 
+    @Override
+    public final CompoundTag getBedrockRuntimeData() {
+        return this.bedrockRuntimeData;
+    }
+
     public final boolean removeBedrockProperty(String propertyId) {
         String key = requireBedrockKey(propertyId);
         if (!this.bedrockProperties.contains(key)) {
@@ -694,6 +701,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
         }
         tag.put(BEDROCK_GROUPS_TAG, groups);
         tag.put(BEDROCK_PROPERTIES_TAG, this.bedrockProperties.copy());
+        tag.put(BEDROCK_RUNTIME_TAG, this.bedrockRuntimeData.copy());
         CompoundTag timers = new CompoundTag();
         for (Map.Entry<String, Integer> timer : this.bedrockTimerState.entrySet()) {
             if (timer.getValue() != null && timer.getValue() >= 0) {
@@ -721,6 +729,12 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
 
         this.bedrockComponentGroups.clear();
         this.bedrockTimerState.clear();
+        for (String key : Set.copyOf(this.bedrockRuntimeData.getAllKeys())) {
+            this.bedrockRuntimeData.remove(key);
+        }
+        if (tag.contains(BEDROCK_RUNTIME_TAG, Tag.TAG_COMPOUND)) {
+            this.bedrockRuntimeData.merge(tag.getCompound(BEDROCK_RUNTIME_TAG).copy());
+        }
         this.bedrockRootTimerInitialized = tag.getBoolean(BEDROCK_ROOT_TIMERS_INITIALIZED_TAG);
         if (tag.contains(BEDROCK_TIMERS_TAG, Tag.TAG_COMPOUND)) {
             CompoundTag timers = tag.getCompound(BEDROCK_TIMERS_TAG);

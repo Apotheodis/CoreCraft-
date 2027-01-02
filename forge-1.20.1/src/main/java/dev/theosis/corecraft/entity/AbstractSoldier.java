@@ -8,6 +8,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
@@ -40,6 +43,9 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import dev.theosis.corecraft.systems.SoldierRules;
 
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.UUID;
 
@@ -48,12 +54,15 @@ import java.util.UUID;
  * when hurt (alerting nearby soldiers), optionally engages hostile monsters, and applies the
  * configurable combat scaling from {@link CoreCraftConfig}.
  */
-public abstract class AbstractSoldier extends PathfinderMob implements RangedAttackMob {
+public abstract class AbstractSoldier extends PathfinderMob implements RangedAttackMob, BedrockEntityEventSubject {
     public static final double BASE_HEALTH = 24.0D;
     public static final double BASE_SPEED = 0.28D;
     public static final double BASE_DAMAGE = 4.0D;
     public static final double BASE_FOLLOW_RANGE = 24.0D;
     private static final String HOME_TAG = "CoreCraftHome";
+    private static final String BEDROCK_GROUPS_TAG = "CoreCraftBedrockGroups";
+    private static final String BEDROCK_PROPERTIES_TAG = "CoreCraftBedrockProperties";
+    private static final String BEDROCK_RUNTIME_TAG = "CoreCraftBedrockRuntime";
     private static final String RALLY_OWNER_TAG = "CoreCraftRallyOwner";
     private static final String BEDROCK_EQUIPMENT_ROLE_TAG = "CoreCraftBedrockEquipmentRole";
     private static final String ROLE_NO_WEAPON = "no_weapon";
@@ -66,6 +75,9 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
         EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
     };
 
+    private final Set<String> bedrockComponentGroups = new LinkedHashSet<>();
+    private final CompoundTag bedrockProperties = new CompoundTag();
+    private final CompoundTag bedrockRuntimeData = new CompoundTag();
     private BlockPos home;
     private UUID rallyOwner;
     private int rallyTicks;
@@ -126,6 +138,77 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
 
     protected AbstractSoldier(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
+    }
+
+    @Override
+    public final Entity getBedrockEntity() {
+        return this;
+    }
+
+    @Override
+    public final String getBedrockEntityId() {
+        var key = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType());
+        return key == null ? "" : key.toString();
+    }
+
+    @Override
+    public final Set<String> getBedrockComponentGroups() {
+        return Collections.unmodifiableSet(this.bedrockComponentGroups);
+    }
+
+    @Override
+    public final Set<String> getBedrockComponentIds() {
+        Set<String> components = new LinkedHashSet<>(
+            BedrockEntityEventRegistry.getRootComponentKeys(getBedrockEntityId()));
+        for (String groupId : this.bedrockComponentGroups) {
+            com.google.gson.JsonElement group = BedrockEntityEventRegistry.getComponentGroup(
+                getBedrockEntityId(), groupId);
+            if (group != null && group.isJsonObject()) {
+                components.addAll(group.getAsJsonObject().keySet());
+            }
+        }
+        return Collections.unmodifiableSet(components);
+    }
+
+    @Override
+    public final boolean hasBedrockComponentGroup(String groupId) {
+        return groupId != null && this.bedrockComponentGroups.contains(groupId);
+    }
+
+    @Override
+    public final boolean addBedrockComponentGroup(String groupId) {
+        if (groupId == null || groupId.isBlank()) {
+            throw new IllegalArgumentException("Bedrock component-group identifiers must not be blank");
+        }
+        return this.bedrockComponentGroups.add(groupId);
+    }
+
+    @Override
+    public final boolean removeBedrockComponentGroup(String groupId) {
+        if (groupId == null || groupId.isBlank()) {
+            throw new IllegalArgumentException("Bedrock component-group identifiers must not be blank");
+        }
+        return this.bedrockComponentGroups.remove(groupId);
+    }
+
+    @Override
+    public final Tag getBedrockProperty(String propertyId) {
+        if (propertyId == null || propertyId.isBlank()) return null;
+        Tag value = this.bedrockProperties.get(propertyId);
+        return value == null ? null : value.copy();
+    }
+
+    @Override
+    public final void setBedrockProperty(String propertyId, Tag value) {
+        if (propertyId == null || propertyId.isBlank() || value == null) {
+            throw new IllegalArgumentException("Bedrock properties require a non-blank id and value");
+        }
+        this.bedrockProperties.put(propertyId, value.copy());
+    }
+
+    @Override
+    public final CompoundTag getBedrockRuntimeData() {
+        return this.bedrockRuntimeData;
     }
 
     private boolean isRangedWeaponEquipped() {
@@ -268,6 +351,7 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
             return;
         }
         tickShieldBehavior();
+        BedrockCelebrationRuntime.tick(this);
         if (home == null) {
             setHome(this.blockPosition());
         }
@@ -706,6 +790,13 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
+        ListTag bedrockGroups = new ListTag();
+        for (String group : this.bedrockComponentGroups) {
+            bedrockGroups.add(StringTag.valueOf(group));
+        }
+        tag.put(BEDROCK_GROUPS_TAG, bedrockGroups);
+        tag.put(BEDROCK_PROPERTIES_TAG, this.bedrockProperties.copy());
+        tag.put(BEDROCK_RUNTIME_TAG, this.bedrockRuntimeData.copy());
         if (home != null) {
             tag.putLong(HOME_TAG, home.asLong());
         }
@@ -729,6 +820,20 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        this.bedrockComponentGroups.clear();
+        ListTag bedrockGroups = tag.getList(BEDROCK_GROUPS_TAG, Tag.TAG_STRING);
+        for (int index = 0; index < bedrockGroups.size(); index++) {
+            String group = bedrockGroups.getString(index);
+            if (!group.isBlank()) this.bedrockComponentGroups.add(group);
+        }
+        for (String key : Set.copyOf(this.bedrockProperties.getAllKeys())) this.bedrockProperties.remove(key);
+        if (tag.contains(BEDROCK_PROPERTIES_TAG, Tag.TAG_COMPOUND)) {
+            this.bedrockProperties.merge(tag.getCompound(BEDROCK_PROPERTIES_TAG).copy());
+        }
+        for (String key : Set.copyOf(this.bedrockRuntimeData.getAllKeys())) this.bedrockRuntimeData.remove(key);
+        if (tag.contains(BEDROCK_RUNTIME_TAG, Tag.TAG_COMPOUND)) {
+            this.bedrockRuntimeData.merge(tag.getCompound(BEDROCK_RUNTIME_TAG).copy());
+        }
         if (tag.contains(HOME_TAG)) {
             this.home = BlockPos.of(tag.getLong(HOME_TAG));
             applyRestriction();
