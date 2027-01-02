@@ -178,9 +178,8 @@ class GenericBedrockAiTests(unittest.TestCase):
 
     def test_equipment_filter_gametest_uses_a_source_defined_component_group(self):
         for loader in ("forge-1.20.1", "neoforge-1.21.1"):
-            source = read_text(
-                ROOT / loader / "src/main/java/dev/theosis/corecraft/gametest/WebProjectileGameTests.java"
-            )
+            relative = Path("src/main/java/dev/theosis/corecraft/gametest/WebProjectileGameTests.java")
+            source = (ROOT / loader / relative).read_text(encoding="utf-8")
             marker = "public static void bedrockHasEquipmentFiltersEvaluateCurrentEntityHand"
             self.assertIn(marker, source)
             test_body = source.split(marker, 1)[1].split("\n    @GameTest", 1)[0]
