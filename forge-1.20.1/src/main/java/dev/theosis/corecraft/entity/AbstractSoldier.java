@@ -9,6 +9,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -41,6 +44,9 @@ import net.minecraft.sounds.SoundSource;
 import dev.theosis.corecraft.systems.SoldierRules;
 
 import java.util.List;
+import java.util.Set;
+import java.util.LinkedHashSet;
+import java.util.ArrayList;
 import java.util.UUID;
 
 /**
@@ -48,7 +54,7 @@ import java.util.UUID;
  * when hurt (alerting nearby soldiers), optionally engages hostile monsters, and applies the
  * configurable combat scaling from {@link CoreCraftConfig}.
  */
-public abstract class AbstractSoldier extends PathfinderMob implements RangedAttackMob {
+public abstract class AbstractSoldier extends PathfinderMob implements RangedAttackMob, BedrockVariantSubject, BedrockFamilySubject, BedrockEntityEventSubject {
     public static final double BASE_HEALTH = 24.0D;
     public static final double BASE_SPEED = 0.28D;
     public static final double BASE_DAMAGE = 4.0D;
@@ -77,6 +83,154 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
     private int shieldBlockTicks;
     private int shieldBlockDurationTicks;
     private double shieldOriginalMovementSpeed = Double.NaN;
+
+    private static final String BEDROCK_GROUPS_TAG = "CoreCraftBedrockGroups";
+    private static final String BEDROCK_PROPERTIES_TAG = "CoreCraftBedrockProperties";
+    private final Set<String> bedrockComponentGroups = new LinkedHashSet<>();
+    private final CompoundTag bedrockProperties = new CompoundTag();
+
+    @Override
+    public final Entity getBedrockEntity() {
+        return this;
+    }
+
+    @Override
+    public final String getBedrockEntityId() {
+        var key = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType());
+        return key == null ? "" : key.toString();
+    }
+
+    @Override
+    public final Set<String> getBedrockComponentGroups() {
+        return java.util.Collections.unmodifiableSet(this.bedrockComponentGroups);
+    }
+
+    @Override
+    public final Set<String> getBedrockComponentIds() {
+        Set<String> componentIds = new java.util.LinkedHashSet<>(
+            BedrockEntityEventRegistry.getRootComponentKeys(getBedrockEntityId()));
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(getBedrockEntityId(), groupId);
+            if (group != null && group.isJsonObject()) {
+                componentIds.addAll(group.getAsJsonObject().keySet());
+            }
+        }
+        return java.util.Collections.unmodifiableSet(componentIds);
+    }
+
+    @Override
+    public final boolean hasBedrockComponentGroup(String groupId) {
+        return groupId != null && this.bedrockComponentGroups.contains(groupId);
+    }
+
+    @Override
+    public final boolean addBedrockComponentGroup(String groupId) {
+        if (groupId == null || groupId.isBlank()) {
+            throw new IllegalArgumentException("Bedrock component-group identifiers must not be blank");
+        }
+        return this.bedrockComponentGroups.add(groupId);
+    }
+
+    @Override
+    public final boolean removeBedrockComponentGroup(String groupId) {
+        if (groupId == null || groupId.isBlank()) {
+            throw new IllegalArgumentException("Bedrock component-group identifiers must not be blank");
+        }
+        return this.bedrockComponentGroups.remove(groupId);
+    }
+
+    @Override
+    public final void setBedrockProperty(String propertyId, Tag value) {
+        if (propertyId == null || propertyId.isBlank() || value == null) {
+            throw new IllegalArgumentException("Bedrock properties require a non-blank id and value");
+        }
+        this.bedrockProperties.put(propertyId, value.copy());
+    }
+
+    @Override
+    public final Tag getBedrockProperty(String propertyId) {
+        if (propertyId == null || propertyId.isBlank()) return null;
+        Tag value = this.bedrockProperties.get(propertyId);
+        return value == null ? null : value.copy();
+    }
+
+    public final boolean removeBedrockProperty(String propertyId) {
+        if (propertyId == null || propertyId.isBlank() || !this.bedrockProperties.contains(propertyId)) return false;
+        this.bedrockProperties.remove(propertyId);
+        return true;
+    }
+
+    @Override
+    public final Set<String> getBedrockFamilies() {
+        Set<String> families = new java.util.LinkedHashSet<>();
+        JsonElement rootTypeFamily = BedrockEntityEventRegistry.getRootComponent(
+            getBedrockEntityId(), "minecraft:type_family");
+        if (rootTypeFamily != null) {
+            JsonObject rootComponents = new JsonObject();
+            rootComponents.add("minecraft:type_family", rootTypeFamily);
+            CoreCraftEntity.collectBedrockFamilies(families, rootComponents);
+        }
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(getBedrockEntityId(), groupId);
+            CoreCraftEntity.collectBedrockFamilies(families, group);
+        }
+        return java.util.Collections.unmodifiableSet(families);
+    }
+
+    @Override
+    public final Integer getBedrockVariant() {
+        return getBedrockIntegerComponent("minecraft:variant");
+    }
+
+    @Override
+    public final Integer getBedrockSkinId() {
+        return getBedrockIntegerComponent("minecraft:skin_id");
+    }
+
+    @Override
+    public final Integer getBedrockMarkVariant() {
+        return getBedrockIntegerComponent("minecraft:mark_variant");
+    }
+
+    private Integer getBedrockIntegerComponent(String componentId) {
+        List<JsonElement> activeGroupComponents = new ArrayList<>();
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(getBedrockEntityId(), groupId);
+            if (group != null) activeGroupComponents.add(group);
+        }
+        JsonElement rootComponent = BedrockEntityEventRegistry.getRootComponent(
+            getBedrockEntityId(), componentId);
+        return CoreCraftEntity.resolveBedrockIntegerComponent(
+            rootComponent, activeGroupComponents, componentId);
+    }
+
+    public final BedrockEntityEventRuntime.ExecutionResult triggerBedrockEvent(String eventName) {
+        return triggerBedrockEvent(eventName, null);
+    }
+
+    public final BedrockEntityEventRuntime.ExecutionResult triggerBedrockEvent(String eventName, Entity other) {
+        if (this.level().isClientSide || eventName == null || eventName.isBlank()) {
+            return new BedrockEntityEventRuntime.ExecutionResult(0, 1);
+        }
+        JsonElement action = BedrockEntityEventRegistry.getEventAction(getBedrockEntityId(), eventName);
+        return action == null
+            ? new BedrockEntityEventRuntime.ExecutionResult(0, 1)
+            : BedrockEntityEventRuntime.execute(this, other, action);
+    }
+
+    private JsonObject getActiveBedrockMoveOutdoorsOptions() {
+        JsonElement behavior = BedrockEntityEventRegistry.getRootComponent(
+            getBedrockEntityId(), "minecraft:behavior.move_outdoors");
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(getBedrockEntityId(), groupId);
+            if (group == null || !group.isJsonObject()) continue;
+            JsonElement groupBehavior = group.getAsJsonObject().get("minecraft:behavior.move_outdoors");
+            if (groupBehavior != null) behavior = groupBehavior;
+        }
+        return behavior != null && behavior.isJsonObject() ? behavior.getAsJsonObject() : null;
+    }
+
+
 
     /** Observable combat state used by runtime GameTests and debugging. */
     public final boolean isShieldBlocking() {
@@ -138,9 +292,29 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
         return itemId != null && SoldierRules.isSlingshotId(itemId.toString());
     }
 
+    final String getBedrockMoveOutdoorsDebugState() {
+        for (var wrapped : this.goalSelector.getAvailableGoals()) {
+            if (wrapped.getGoal() instanceof BedrockMoveOutdoorsGoal moveOutdoors) {
+                return moveOutdoors.getDebugState();
+            }
+        }
+        return "move-outdoors-goal-not-registered";
+    }
+
+    final net.minecraft.core.BlockPos getBedrockMoveOutdoorsLastSelectedDestination() {
+        for (var wrapped : this.goalSelector.getAvailableGoals()) {
+            if (wrapped.getGoal() instanceof BedrockMoveOutdoorsGoal moveOutdoors) {
+                return moveOutdoors.getLastSelectedDestination();
+            }
+        }
+        return null;
+    }
+
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
+        this.goalSelector.addGoal(2,
+            new BedrockMoveOutdoorsGoal(this, this::getActiveBedrockMoveOutdoorsOptions));
         // Bedrock archer groups use a 30-block attack radius and a minimum range of 8 blocks.
         this.goalSelector.addGoal(1, new RangedAttackGoal(this, 1.0D, 30, 30.0F) {
             @Override
@@ -706,6 +880,12 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
+        ListTag bedrockGroups = new ListTag();
+        for (String group : this.bedrockComponentGroups) {
+            bedrockGroups.add(StringTag.valueOf(group));
+        }
+        tag.put(BEDROCK_GROUPS_TAG, bedrockGroups);
+        tag.put(BEDROCK_PROPERTIES_TAG, this.bedrockProperties.copy());
         if (home != null) {
             tag.putLong(HOME_TAG, home.asLong());
         }
@@ -729,6 +909,18 @@ public abstract class AbstractSoldier extends PathfinderMob implements RangedAtt
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        this.bedrockComponentGroups.clear();
+        ListTag bedrockGroups = tag.getList(BEDROCK_GROUPS_TAG, Tag.TAG_STRING);
+        for (int index = 0; index < bedrockGroups.size(); index++) {
+            String group = bedrockGroups.getString(index);
+            if (!group.isBlank()) this.bedrockComponentGroups.add(group);
+        }
+        for (String key : Set.copyOf(this.bedrockProperties.getAllKeys())) {
+            this.bedrockProperties.remove(key);
+        }
+        if (tag.contains(BEDROCK_PROPERTIES_TAG, Tag.TAG_COMPOUND)) {
+            this.bedrockProperties.merge(tag.getCompound(BEDROCK_PROPERTIES_TAG).copy());
+        }
         if (tag.contains(HOME_TAG)) {
             this.home = BlockPos.of(tag.getLong(HOME_TAG));
             applyRestriction();

@@ -81,6 +81,43 @@ of byte-for-byte Bedrock AI parity. Dedicated classes such as advanced villagers
 and soldiers still require their own integration where the same source behavior
 is defined on them.
 
+## Bedrock move_outdoors adapter
+
+The source pack defines `minecraft:behavior.move_outdoors` in the
+`minecraft:celebrate` component group for 20 advanced soldier/villager entities.
+The audited source options use priority 2, speed multiplier 0.8, and an
+8-second timeout cooldown. The behavior becomes eligible only while the relevant
+component group is active.
+
+The Java adapter is shared by generic mobs and the dedicated AdvancedVillager /
+AbstractSoldier runtimes. Because the source component omits its search fields, the
+adapter follows the documented Bedrock defaults: goal radius 2, search count 10,
+search height 5, and search range 15. It searches only loaded chunks for a dry,
+collision-free stand position with solid floor support and sky visibility, and
+requires a complete reachable path. Candidate positions are inspected in expanding
+horizontal rings, with the current level before alternating vertical offsets. Each
+activation is capped at 8,192 world-position checks and 64 safe candidates; the
+source `search_count` then caps actual pathfinding attempts. This avoids scanning
+and sorting the entire configured volume on every goal evaluation. The ring order
+is deterministic and near-first, but is a Java adaptation rather than Bedrock's
+random-position selection. Unsupported or unsafe values fail closed. Removing the
+celebrate group disables an active goal on the next goal-selector check.
+
+Forge 1.20.1 and NeoForge 1.21.1 GameTests activate the real Bedrock component
+group through the event executor and verify both a dedicated advanced villager
+and soldier leave a roofed test room. This is an explicit, bounded adapter rather
+than a claim of exact Bedrock-native path-search parity.
+
+The dedicated villager and soldier adapters also validate the actual navigation
+path endpoint, not only the requested outdoor candidate. Per-attempt endpoint
+diagnostics are reset before each new search, preventing a failed retry from
+reporting an endpoint selected by an earlier successful attempt. A candidate is accepted
+only when the path endpoint is within two blocks of it and independently passes
+the loaded-chunk, sky-visibility, collision, fluid, and solid-floor checks. The
+selected endpoint and rejected-endpoint diagnostics are exposed to GameTests.
+This prevents a reachable path that terminates at a different, covered node from
+being reported as a successful outdoor destination.
+
 ## Validation
 
 The Python CI test suite verifies that both loader manifests are byte-identical,

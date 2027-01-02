@@ -233,9 +233,43 @@ public class AdvancedVillager extends Villager implements BedrockVariantSubject,
     }
 
 
+    private JsonObject getActiveBedrockMoveOutdoorsOptions() {
+        String entityId = getBedrockEntityId();
+        JsonElement behavior = BedrockEntityEventRegistry.getRootComponent(
+            entityId, "minecraft:behavior.move_outdoors");
+        for (String groupId : this.bedrockComponentGroups) {
+            JsonElement group = BedrockEntityEventRegistry.getComponentGroup(entityId, groupId);
+            if (group == null || !group.isJsonObject()) continue;
+            JsonElement groupBehavior = group.getAsJsonObject().get("minecraft:behavior.move_outdoors");
+            if (groupBehavior != null) behavior = groupBehavior;
+        }
+        return behavior != null && behavior.isJsonObject() ? behavior.getAsJsonObject() : null;
+    }
+
+    final String getBedrockMoveOutdoorsDebugState() {
+        for (var wrapped : this.goalSelector.getAvailableGoals()) {
+            if (wrapped.getGoal() instanceof BedrockMoveOutdoorsGoal moveOutdoors) {
+                return moveOutdoors.getDebugState();
+            }
+        }
+        return "move-outdoors-goal-not-registered";
+    }
+
+    final net.minecraft.core.BlockPos getBedrockMoveOutdoorsLastSelectedDestination() {
+        for (var wrapped : this.goalSelector.getAvailableGoals()) {
+            if (wrapped.getGoal() instanceof BedrockMoveOutdoorsGoal moveOutdoors) {
+                return moveOutdoors.getLastSelectedDestination();
+            }
+        }
+        return null;
+    }
+
     @Override
     protected void registerGoals() {
         super.registerGoals();
+
+        this.goalSelector.addGoal(2,
+            new BedrockMoveOutdoorsGoal(this, this::getActiveBedrockMoveOutdoorsOptions));
 
         String entityId = BuiltInRegistries.ENTITY_TYPE.getKey(this.getType()).toString();
         JsonElement behavior = BedrockEntityEventRegistry.getRootComponent(

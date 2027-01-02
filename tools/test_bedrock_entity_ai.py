@@ -91,6 +91,65 @@ class GenericBedrockAiTests(unittest.TestCase):
             self.assertIn("minecraft:celebrate", source)
             self.assertIn("source event properties survive entity save/load", source)
 
+    def test_event_component_groups_are_validated_against_each_entity_source(self):
+        runtime_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
+        test_path = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntityAiGameTests.java")
+        runtimes = [(ROOT / loader / runtime_path).read_text(encoding="utf-8") for loader in LOADERS]
+        self.assertEqual(runtimes[0], runtimes[1])
+        self.assertIn("BedrockEntityEventRegistry.getComponentGroup(", runtimes[0])
+        self.assertIn("sourceGroup == null || !sourceGroup.isJsonObject()", runtimes[0])
+        for loader in LOADERS:
+            source = (ROOT / loader / test_path).read_text(encoding="utf-8")
+            self.assertIn("corecraft:not_a_source_group", source)
+            self.assertIn("events cannot persist misspelled or cross-entity component groups", source)
+
+    def test_move_outdoors_source_adapter_is_shared_and_registered(self):
+        goal_path = Path("src/main/java/dev/theosis/corecraft/entity/BedrockMoveOutdoorsGoal.java")
+        core_path = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
+        goal_sources = [(ROOT / loader / goal_path).read_text(encoding="utf-8") for loader in LOADERS]
+        core_sources = [(ROOT / loader / core_path).read_text(encoding="utf-8") for loader in LOADERS]
+        self.assertEqual(goal_sources[0], goal_sources[1])
+        self.assertEqual(core_sources[0], core_sources[1])
+        goal = goal_sources[0]
+        self.assertIn("isSafeOutdoorPosition", goal)
+        self.assertIn("MAX_PATH_CANDIDATES", goal)
+        self.assertIn("MAX_SCANNED_POSITIONS = 8192", goal)
+        self.assertIn("path.getEndNode()", goal)
+        self.assertIn("isSafeOutdoorPosition(pathEnd)", goal)
+        self.assertIn("lastSelectedDestination = this.destination", goal)
+        self.assertIn("this.lastSelectedDestination = null", goal)
+        self.assertIn("firstRejectedPathEnd = \"none\"", goal)
+        self.assertIn("unsafePathEndpoints", goal)
+        self.assertIn("Math.max(Math.abs(dx), Math.abs(dz)) != radius", goal)
+        self.assertIn("scannedPositions >= MAX_SCANNED_POSITIONS", goal)
+        self.assertIn("orderCandidatesAcrossDirections(candidates, origin)", goal)
+        self.assertIn("lastPathAttempts", goal)
+        self.assertIn("lastNullPathCount", goal)
+        self.assertNotIn("candidates.sort(", goal)
+        self.assertIn("timeout_cooldown", goal)
+        self.assertIn("BedrockMoveOutdoorsGoal", core_sources[0])
+        self.assertIn('"minecraft:behavior.move_outdoors"', core_sources[0])
+
+    def test_dedicated_mobs_follow_live_celebrate_group_for_move_outdoors(self):
+        villager_path = Path("src/main/java/dev/theosis/corecraft/entity/AdvancedVillager.java")
+        soldier_path = Path("src/main/java/dev/theosis/corecraft/entity/AbstractSoldier.java")
+        for loader in LOADERS:
+            villager = (ROOT / loader / villager_path).read_text(encoding="utf-8")
+            soldier = (ROOT / loader / soldier_path).read_text(encoding="utf-8")
+            self.assertIn("BedrockMoveOutdoorsGoal", villager)
+            self.assertIn("getActiveBedrockMoveOutdoorsOptions", villager)
+            self.assertIn("implements RangedAttackMob, BedrockVariantSubject, BedrockFamilySubject, BedrockEntityEventSubject", soldier)
+            self.assertIn("BedrockMoveOutdoorsGoal", soldier)
+            self.assertIn("CoreCraftBedrockProperties", soldier)
+
+    def test_move_outdoors_gametest_covers_advanced_villager_and_soldier(self):
+        relative = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntityAiGameTests.java")
+        for loader in LOADERS:
+            source = (ROOT / loader / relative).read_text(encoding="utf-8")
+            self.assertIn("advancedVillagersAndSoldiersMoveOutdoorsWhenCelebrateActivates", source)
+            self.assertIn("advanced villager exits to a reachable outdoor position", source)
+            self.assertIn("advanced soldier exits to a reachable outdoor position", source)
+
     def test_target_filters_support_vanilla_family_aliases(self):
         relative = Path("src/main/java/dev/theosis/corecraft/entity/BedrockEntityEventRuntime.java")
         sources = [(ROOT / loader / relative).read_text(encoding="utf-8") for loader in LOADERS]
@@ -112,6 +171,41 @@ class GenericBedrockAiTests(unittest.TestCase):
             self.assertIn("avoidMobTypeUsesSourceFilters", source)
             self.assertIn("hurtByTargetHonorsSourceEntityFilters", source)
             self.assertIn("AvoidEntityGoal.class", source)
+
+
+    def test_indoor_navigation_uses_near_target_path_and_validates_endpoint(self):
+        relative = Path("src/main/java/dev/theosis/corecraft/entity/CoreCraftEntity.java")
+        sources = [(ROOT / loader / relative).read_text(encoding="utf-8") for loader in LOADERS]
+        self.assertEqual(sources[0], sources[1])
+        for source in sources:
+            self.assertIn("createPath(candidate, 1)", source)
+            self.assertIn("isSafeIndoorPosition(pathEnd)", source)
+            self.assertIn("pathEnd.distManhattan(candidate) > 2", source)
+
+
+    def test_outdoor_navigation_uses_near_target_path_and_validates_endpoint(self):
+        relative = Path("src/main/java/dev/theosis/corecraft/entity/BedrockMoveOutdoorsGoal.java")
+        sources = [(ROOT / loader / relative).read_text(encoding="utf-8") for loader in LOADERS]
+        self.assertEqual(sources[0], sources[1])
+        for source in sources:
+            self.assertIn("createPath(candidate, 1)", source)
+            self.assertIn("isSafeOutdoorPosition(pathEnd)", source)
+            self.assertIn("pathEnd.distManhattan(candidate) > 2", source)
+
+
+    def test_move_outdoors_candidate_attempts_cover_directions_with_source_limit(self):
+        relative = Path("src/main/java/dev/theosis/corecraft/entity/BedrockMoveOutdoorsGoal.java")
+        sources = [(ROOT / loader / relative).read_text(encoding="utf-8") for loader in LOADERS]
+        self.assertEqual(sources[0], sources[1])
+        for source in sources:
+            self.assertIn("orderCandidatesAcrossDirections(candidates, origin)", source)
+            self.assertIn("Math.min(8, Math.max(1, this.searchCount))", source)
+            self.assertIn("index < orderedCandidates.size() && index < this.searchCount", source)
+            self.assertIn("this.lastPathAttempts++", source)
+            self.assertIn("this.lastNullPathCount++", source)
+            self.assertIn("this.lastCandidateCount = candidates.size()", source)
+            self.assertIn("pathEnd.distManhattan(candidate) > 2", source)
+            self.assertNotIn("candidates.sort(", source)
 
 
 if __name__ == "__main__":
