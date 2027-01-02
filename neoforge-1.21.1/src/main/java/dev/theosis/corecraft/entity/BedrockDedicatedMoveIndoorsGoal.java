@@ -129,7 +129,7 @@ final class BedrockDedicatedMoveIndoorsGoal extends Goal {
             BlockPos candidate = this.candidates.get(this.candidateIndex++);
             this.attemptsThisTick++;
             Path path = this.mob.getNavigation().createPath(candidate, 0);
-            if (path == null || !path.canReach()) continue;
+            if (path == null) continue;
             Node end = path.getEndNode();
             BlockPos pathEnd = end == null ? null : new BlockPos(end.x, end.y, end.z);
             if (pathEnd == null || !isSafeIndoorPosition(pathEnd)
