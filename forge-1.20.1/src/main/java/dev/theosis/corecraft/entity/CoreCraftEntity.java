@@ -2327,7 +2327,7 @@ public class CoreCraftEntity extends PathfinderMob implements BedrockVariantSubj
             for (net.minecraft.core.BlockPos candidate : candidates) {
                 if (pathAttempts++ >= MAX_PATH_CANDIDATES) break;
                 net.minecraft.world.level.pathfinder.Path path =
-                    this.mob.getNavigation().createPath(candidate, 0);
+                    this.mob.getNavigation().createPath(candidate, 1);
                 if (path == null || !path.canReach()) continue;
                 this.destination = candidate;
                 this.destinationPath = path;
