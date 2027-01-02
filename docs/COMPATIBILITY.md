@@ -23,7 +23,7 @@ This document deliberately separates **implemented**, **automatically checked**,
 | AzureLib 3.2+ | Required | Required | Runtime dependency for the current animated entity renderer pipeline. |
 | Better Combat | Resource-based | Resource-based | Core Craft weapon-attribute JSON is present for both loaders; Python tests validate the full weapon mapping and loader-resource parity. Real attack arcs, hitboxes, offhand handling, and multiplayer combat still need mixed-mod runtime tests. |
 | Fancy Tab Sections 7.0+ | Optional, client | Optional, client | Direct creative-tab extension is isolated behind config + mod-ID detection. Registration now catches optional API linkage/runtime failures and falls back to the standard Core Craft tab. |
-| FTB Quests | Optional, 2001.4+ | Optional, 2101.1+ | The bridge currently detects known API classes reflectively. It does **not** yet create FTB quests or report turn-ins to the FTB quest progress API; Core Craft progression remains available through its own vanilla advancement path. |
+| FTB Quests | Optional, 2001.4+ | Optional, 2101.1+ | The bridge remains optional and submits the documented FTB progress command only for explicitly configured quest ID mappings when a Core Craft quest is turned in. No mappings are assumed or generated, and Core Craft does not independently verify external command acceptance; Core Craft progression and Ruby rewards remain authoritative when FTB Quests is absent or fails. |
 | Curios API | Candidate | Candidate | No direct API integration yet. Inventory/equipment behavior must not assume Curios slots exist. |
 | JEI / EMI | Candidate | Candidate | No direct viewer plugin yet. Recipes/items are registered through normal game registries; recipe-display behavior with both viewers remains to be smoke-tested. |
 | Jade | Candidate | Candidate | No provider/plugin yet. Standard entity/block data is the expected baseline; custom tooltip integration is not implemented. |
@@ -60,7 +60,7 @@ Run the following in both loader lanes where a compatible release exists. Use a 
 
 - Core Craft + AzureLib only.
 - Fancy Tab Sections absent, present, disabled by config, and deliberately API-incompatible: Core Craft must start; the standard creative tab remains available.
-- FTB Quests absent and present. Verify Core Craft advancement progression either way; record that the FTB bridge is detection-only until a real quest API mapping is implemented.
+- FTB Quests absent and present. Verify Core Craft progression either way; with a configured mapping, confirm the mapped FTB quest completes for the correct player and that Core Craft rewards are delivered exactly once.
 - Dedicated server with no client-only mods installed; client with the same required content set plus client-only UI/rendering mods.
 
 ### Content and gameplay
